@@ -1,0 +1,15 @@
+{
+  "type": "PSAR",
+  "order": 20,
+  "description": "Parabolic stop and reverse trend overlay",
+  "configInputs": {
+    "start": "length"
+  },
+  "styleDefaults": {
+    "plot:1": "upColor"
+  },
+  "hiddenInputs": {
+    "upColor": true,
+    "downColor": true
+  }
+}

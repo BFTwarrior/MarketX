@@ -1,0 +1,24 @@
+{
+  "type": "BOLL",
+  "order": 7,
+  "description": "Bollinger Bands with configurable basis MA, StdDev multiplier, and channel fill",
+  "configInputs": {
+    "length": "length",
+    "basisColor": "color",
+    "upperColor": "color2",
+    "lowerColor": "color2"
+  },
+  "inputAliases": {
+    "length": "length"
+  },
+  "styleDefaults": {
+    "plot:1": "basisColor",
+    "plot:2": "upperColor",
+    "plot:3": "lowerColor"
+  },
+  "hiddenInputs": {
+    "basisColor": true,
+    "upperColor": true,
+    "lowerColor": true
+  }
+}

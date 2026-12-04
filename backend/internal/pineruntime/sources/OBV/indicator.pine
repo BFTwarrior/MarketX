@@ -1,0 +1,15 @@
+//@version=6
+indicator("On Balance Volume", shorttitle = "OBV", overlay = false, format = format.volume)
+showMA = input.bool(false, "Show Moving Average")
+maLength = input.int(20, "MA Length", minval = 1)
+lineColor = input.color(#089981, "OBV Color")
+
+direction = close > close[1] ? 1 : close < close[1] ? -1 : 0
+signedVolume = direction * volume
+
+var float obvValue = 0.0
+obvValue := nz(obvValue[1]) + signedVolume
+obvMA = showMA ? ta.sma(obvValue, maLength) : na
+
+plot(obvValue, "OBV", color = lineColor, linewidth = 2)
+plot(obvMA, "OBV MA", color = #f23645, linewidth = 1)

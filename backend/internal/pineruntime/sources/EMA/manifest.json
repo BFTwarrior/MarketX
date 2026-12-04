@@ -1,0 +1,21 @@
+{
+  "type": "EMA",
+  "order": 1,
+  "description": "Exponential moving average",
+  "configInputs": {
+    "length": "length",
+    "lineColor": "color"
+  },
+  "inputAliases": {
+    "length": "length"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1"
+  },
+  "styleDefaults": {
+    "plot:1": "lineColor"
+  },
+  "hiddenInputs": {
+    "lineColor": true
+  }
+}

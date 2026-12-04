@@ -1,0 +1,24 @@
+{
+  "type": "KDJ",
+  "order": 8,
+  "description": "Classic KDJ oscillator with RMA/SMA smoothing and J line",
+  "configInputs": {
+    "period": "length",
+    "kColor": "color",
+    "dColor": "color2",
+    "jColor": "color2"
+  },
+  "inputAliases": {
+    "length": "period"
+  },
+  "styleDefaults": {
+    "plot:1": "kColor",
+    "plot:2": "dColor",
+    "plot:3": "jColor"
+  },
+  "hiddenInputs": {
+    "kColor": true,
+    "dColor": true,
+    "jColor": true
+  }
+}

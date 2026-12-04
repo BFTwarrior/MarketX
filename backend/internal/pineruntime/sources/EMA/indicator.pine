@@ -1,0 +1,14 @@
+//@version=6
+indicator("Moving Average Exponential", shorttitle = "EMA", overlay = true)
+length = input.int(9, "Length", minval = 1, maxval = 5000)
+src = input.source(close, "Source")
+offset = input.int(0, "Offset", minval = -500, maxval = 500)
+maType = input.string("None", "Type", group = "Smoothing", options = ["None", "SMA", "EMA", "SMMA (RMA)", "WMA", "VWMA"])
+maLength = input.int(14, "Length", minval = 1, maxval = 5000, group = "Smoothing")
+lineColor = input.color(#2962ff, "Color")
+
+out = ta.ema(src, length)
+smoothOut = maType == "None" ? na : maType == "EMA" ? ta.ema(out, maLength) : maType == "SMMA (RMA)" ? ta.rma(out, maLength) : maType == "WMA" ? ta.wma(out, maLength) : maType == "VWMA" ? ta.vwma(out, maLength) : ta.sma(out, maLength)
+
+plot(out, "ema", color = lineColor, linewidth = 2, offset = offset)
+plot(smoothOut, "Smoothing", color = #f37f20, linewidth = 1, offset = offset)

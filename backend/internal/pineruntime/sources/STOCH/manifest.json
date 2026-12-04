@@ -1,0 +1,21 @@
+{
+  "type": "STOCH",
+  "order": 10,
+  "description": "Stochastic oscillator with %K and %D lines",
+  "configInputs": {
+    "kLength": "length",
+    "kColor": "color",
+    "dColor": "color2"
+  },
+  "inputAliases": {
+    "length": "kLength"
+  },
+  "styleDefaults": {
+    "plot:1": "kColor",
+    "plot:2": "dColor"
+  },
+  "hiddenInputs": {
+    "kColor": true,
+    "dColor": true
+  }
+}

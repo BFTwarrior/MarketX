@@ -1,0 +1,18 @@
+{
+  "type": "OBV",
+  "order": 13,
+  "description": "On balance volume cumulative flow",
+  "configInputs": {
+    "lineColor": "color"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1",
+    "builtin:secondary": "plot:2"
+  },
+  "styleDefaults": {
+    "plot:1": "lineColor"
+  },
+  "hiddenInputs": {
+    "lineColor": true
+  }
+}

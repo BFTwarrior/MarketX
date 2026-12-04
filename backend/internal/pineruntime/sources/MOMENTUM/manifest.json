@@ -1,0 +1,21 @@
+{
+  "type": "MOMENTUM",
+  "order": 16,
+  "description": "Momentum as the price difference over a lookback",
+  "configInputs": {
+    "length": "length",
+    "lineColor": "color"
+  },
+  "inputAliases": {
+    "length": "length"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1"
+  },
+  "styleDefaults": {
+    "plot:1": "lineColor"
+  },
+  "hiddenInputs": {
+    "lineColor": true
+  }
+}

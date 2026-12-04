@@ -1,0 +1,17 @@
+{
+  "type": "VWAP",
+  "order": 3,
+  "description": "Volume-weighted average price with anchor periods and volatility bands",
+  "configInputs": {
+    "lineColor": "color"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1"
+  },
+  "styleDefaults": {
+    "plot:1": "lineColor"
+  },
+  "hiddenInputs": {
+    "lineColor": true
+  }
+}

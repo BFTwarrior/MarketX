@@ -1,0 +1,26 @@
+//@version=6
+indicator("Volume Weighted Average Price", shorttitle = "VWAP", overlay = true)
+anchor = input.string("Session", "Anchor Period", options = ["Session", "Week", "Month", "Quarter", "Year"])
+src = input.source(hlc3, "Source")
+offset = input.int(0, "Offset", minval = -500, maxval = 500)
+calcMode = input.string("Standard Deviation", "Bands Calculation Mode", group = "Bands Settings", options = ["Standard Deviation", "Percentage"])
+showBand1 = input.bool(true, "Bands Multiplier #1", group = "Bands Settings")
+bandMult1 = input.float(1.0, "Band #1 Mult", minval = 0.0, step = 0.5, group = "Bands Settings")
+showBand2 = input.bool(false, "Bands Multiplier #2", group = "Bands Settings")
+bandMult2 = input.float(2.0, "Band #2 Mult", minval = 0.0, step = 0.5, group = "Bands Settings")
+showBand3 = input.bool(false, "Bands Multiplier #3", group = "Bands Settings")
+bandMult3 = input.float(3.0, "Band #3 Mult", minval = 0.0, step = 0.5, group = "Bands Settings")
+lineColor = input.color(#2962ff, "Color")
+
+vwapValue = ta.vwap(src, anchor)
+stdevValue = ta.vwap_stdev(src, anchor)
+bandBasis = calcMode == "Percentage" ? vwapValue * 0.01 : stdevValue
+
+plot(vwapValue, "vwap", color = lineColor, linewidth = 2, offset = offset)
+pUpper1 = plot(showBand1 ? vwapValue + bandBasis * bandMult1 : na, "Upper Band #1", color = #4caf50, linewidth = 1, offset = offset)
+pLower1 = plot(showBand1 ? vwapValue - bandBasis * bandMult1 : na, "Lower Band #1", color = #4caf50, linewidth = 1, offset = offset)
+fill(pUpper1, pLower1, title = "Bands Fill #1", color = color.new(#4caf50, 95))
+plot(showBand2 ? vwapValue + bandBasis * bandMult2 : na, "Upper Band #2", color = #808000, linewidth = 1, offset = offset)
+plot(showBand2 ? vwapValue - bandBasis * bandMult2 : na, "Lower Band #2", color = #808000, linewidth = 1, offset = offset)
+plot(showBand3 ? vwapValue + bandBasis * bandMult3 : na, "Upper Band #3", color = #00897b, linewidth = 1, offset = offset)
+plot(showBand3 ? vwapValue - bandBasis * bandMult3 : na, "Lower Band #3", color = #00897b, linewidth = 1, offset = offset)

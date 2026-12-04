@@ -1,0 +1,21 @@
+{
+  "type": "KELTNER",
+  "order": 18,
+  "description": "Keltner channel built from a moving average and ATR",
+  "configInputs": {
+    "length": "length"
+  },
+  "inputAliases": {
+    "length": "length"
+  },
+  "styleDefaults": {
+    "plot:1": "upperColor",
+    "plot:2": "lowerColor",
+    "plot:3": "basisColor"
+  },
+  "hiddenInputs": {
+    "upperColor": true,
+    "lowerColor": true,
+    "basisColor": true
+  }
+}

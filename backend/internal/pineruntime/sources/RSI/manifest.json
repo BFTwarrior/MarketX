@@ -1,0 +1,21 @@
+{
+  "type": "RSI",
+  "order": 5,
+  "description": "Relative Strength Index with smoothing MA and 70/50/30 reference bands",
+  "configInputs": {
+    "myPeriod": "length",
+    "lineColor": "color"
+  },
+  "inputAliases": {
+    "length": "myPeriod"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1"
+  },
+  "styleDefaults": {
+    "plot:1": "lineColor"
+  },
+  "hiddenInputs": {
+    "lineColor": true
+  }
+}

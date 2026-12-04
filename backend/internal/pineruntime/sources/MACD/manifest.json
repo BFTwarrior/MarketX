@@ -1,0 +1,29 @@
+{
+  "type": "MACD",
+  "order": 6,
+  "description": "Trend and momentum oscillator with 4-color histogram",
+  "configInputs": {
+    "fastLength": "length",
+    "slowLength": "length3",
+    "signalLength": "length2",
+    "macdColor": "color",
+    "signalColor": "color2"
+  },
+  "inputAliases": {
+    "length": "fastLength",
+    "length3": "slowLength",
+    "length2": "signalLength"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1",
+    "builtin:secondary": "plot:2"
+  },
+  "styleDefaults": {
+    "plot:1": "macdColor",
+    "plot:2": "signalColor"
+  },
+  "hiddenInputs": {
+    "macdColor": true,
+    "signalColor": true
+  }
+}

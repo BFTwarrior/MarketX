@@ -1,0 +1,21 @@
+{
+  "type": "WMA",
+  "order": 2,
+  "description": "Weighted moving average that emphasizes recent prices",
+  "configInputs": {
+    "length": "length",
+    "lineColor": "color"
+  },
+  "inputAliases": {
+    "length": "length"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1"
+  },
+  "styleDefaults": {
+    "plot:1": "lineColor"
+  },
+  "hiddenInputs": {
+    "lineColor": true
+  }
+}

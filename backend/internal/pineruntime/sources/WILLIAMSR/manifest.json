@@ -1,0 +1,21 @@
+{
+  "type": "WILLIAMSR",
+  "order": 12,
+  "description": "Williams percent range oscillator",
+  "configInputs": {
+    "length": "length",
+    "lineColor": "color"
+  },
+  "inputAliases": {
+    "length": "length"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1"
+  },
+  "styleDefaults": {
+    "plot:1": "lineColor"
+  },
+  "hiddenInputs": {
+    "lineColor": true
+  }
+}

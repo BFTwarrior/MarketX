@@ -1,0 +1,26 @@
+//@version=6
+indicator("Directional Movement Index", shorttitle = "DMI", overlay = false, format = format.price, precision = 2)
+length = input.int(14, "DI Length", minval = 1)
+smoothing = input.int(14, "ADX Smoothing", minval = 1)
+plusColor = input.color(#089981, "+DI Color")
+minusColor = input.color(#f23645, "-DI Color")
+adxColor = input.color(#2962ff, "ADX Color")
+
+upMove = high - high[1]
+downMove = low[1] - low
+plusDM = upMove > downMove and upMove > 0 ? upMove : 0
+minusDM = downMove > upMove and downMove > 0 ? downMove : 0
+
+trueRange = ta.tr(true)
+plusDI = trueRange == 0 ? 0 : 100 * ta.rma(plusDM, length) / ta.rma(trueRange, length)
+minusDI = trueRange == 0 ? 0 : 100 * ta.rma(minusDM, length) / ta.rma(trueRange, length)
+diSum = plusDI + minusDI
+dx = diSum == 0 ? 0 : 100 * math.abs(plusDI - minusDI) / diSum
+adxValue = ta.rma(dx, smoothing)
+
+plot(plusDI, "+DI", color = plusColor, linewidth = 2)
+plot(minusDI, "-DI", color = minusColor, linewidth = 2)
+plot(adxValue, "ADX", color = adxColor, linewidth = 2)
+
+hline(25, "Trend Threshold", color = color.new(#787b86, 50), linestyle = hline.style_dashed)
+hline(20, "Weak Threshold", color = color.new(#787b86, 70), linestyle = hline.style_dotted)

@@ -1,0 +1,21 @@
+{
+  "type": "ATR",
+  "order": 9,
+  "description": "Average true range volatility measurement",
+  "configInputs": {
+    "length": "length",
+    "lineColor": "color"
+  },
+  "inputAliases": {
+    "length": "length"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1"
+  },
+  "styleDefaults": {
+    "plot:1": "lineColor"
+  },
+  "hiddenInputs": {
+    "lineColor": true
+  }
+}

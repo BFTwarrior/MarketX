@@ -1,0 +1,18 @@
+{
+  "type": "SUPERTREND",
+  "order": 19,
+  "description": "SuperTrend trend-following overlay driven by ATR",
+  "configInputs": {
+    "atrLength": "length"
+  },
+  "inputAliases": {
+    "length": "atrLength"
+  },
+  "styleDefaults": {
+    "plot:1": "upColor"
+  },
+  "hiddenInputs": {
+    "upColor": true,
+    "downColor": true
+  }
+}

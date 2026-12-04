@@ -1,0 +1,10 @@
+//@version=6
+indicator("Momentum", shorttitle = "Mom", overlay = false, format = format.price, precision = 4)
+length = input.int(10, "Length", minval = 1)
+src = input.source(close, "Source")
+lineColor = input.color(#2196f3, "Momentum Color")
+
+momentumValue = ta.change(src, length)
+
+plot(momentumValue, "Momentum", color = lineColor, linewidth = 2)
+hline(0, "Zero Line", color = #787b86)

@@ -1,0 +1,21 @@
+{
+  "type": "DMI",
+  "order": 22,
+  "description": "Directional movement index with +DI, -DI, and ADX",
+  "configInputs": {
+    "length": "length"
+  },
+  "inputAliases": {
+    "length": "length"
+  },
+  "styleDefaults": {
+    "plot:1": "plusColor",
+    "plot:2": "minusColor",
+    "plot:3": "adxColor"
+  },
+  "hiddenInputs": {
+    "plusColor": true,
+    "minusColor": true,
+    "adxColor": true
+  }
+}

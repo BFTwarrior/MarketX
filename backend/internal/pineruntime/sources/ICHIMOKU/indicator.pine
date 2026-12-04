@@ -1,0 +1,24 @@
+//@version=6
+indicator("Ichimoku Cloud", shorttitle = "Ichimoku", overlay = true)
+conversionLength = input.int(9, "Conversion Line Length", minval = 1)
+baseLength = input.int(26, "Base Line Length", minval = 1)
+spanBLength = input.int(52, "Leading Span B Length", minval = 1)
+displacement = input.int(26, "Lagging Span Offset", minval = 1)
+conversionColor = input.color(#2962ff, "Conversion Color")
+baseColor = input.color(#f23645, "Base Color")
+spanAColor = input.color(#089981, "Span A Color")
+spanBColor = input.color(#e91e63, "Span B Color")
+
+donchianMid(sourceLength) =>
+    (ta.highest(high, sourceLength) + ta.lowest(low, sourceLength)) / 2
+
+conversionLine = donchianMid(conversionLength)
+baseLine = donchianMid(baseLength)
+spanA = (conversionLine + baseLine) / 2
+spanB = donchianMid(spanBLength)
+
+plot(conversionLine, "Conversion Line", color = conversionColor, linewidth = 1)
+plot(baseLine, "Base Line", color = baseColor, linewidth = 1)
+pSpanA = plot(spanA, "Leading Span A", color = spanAColor, linewidth = 1, offset = displacement)
+pSpanB = plot(spanB, "Leading Span B", color = spanBColor, linewidth = 1, offset = displacement)
+fill(pSpanA, pSpanB, title = "Cloud", color = color.new(#2962ff, 92))

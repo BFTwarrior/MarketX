@@ -1,0 +1,15 @@
+//@version=6
+indicator("Donchian Channels", shorttitle = "DC", overlay = true)
+length = input.int(20, "Length", minval = 1)
+upperColor = input.color(#f23645, "Upper Color")
+lowerColor = input.color(#089981, "Lower Color")
+basisColor = input.color(#2962ff, "Basis Color")
+
+upperValue = ta.highest(high, length)
+lowerValue = ta.lowest(low, length)
+basisValue = (upperValue + lowerValue) / 2
+
+pUpper = plot(upperValue, "Upper", color = upperColor, linewidth = 1)
+pLower = plot(lowerValue, "Lower", color = lowerColor, linewidth = 1)
+plot(basisValue, "Basis", color = basisColor, linewidth = 1)
+fill(pUpper, pLower, title = "Channel Fill", color = color.new(#2962ff, 95))

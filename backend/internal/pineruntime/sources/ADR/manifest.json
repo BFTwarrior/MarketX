@@ -1,0 +1,58 @@
+{
+  "type": "ADR",
+  "order": 23,
+  "description": "ADR 50 support/resistance levels, zones, labels, distances, and dashboard",
+  "configInputs": {
+    "adrPeriod": "length",
+    "colHigh": "color",
+    "colLow": "color2"
+  },
+  "inputAliases": {
+    "length": "adrPeriod"
+  },
+  "styleColorInputs": {
+    "builtin:adr-high": "colHigh",
+    "builtin:adr-low": "colLow"
+  },
+  "styleFieldInputs": {
+    "builtin:adr-high": {
+      "lineWidth": "lineWidth"
+    },
+    "builtin:adr-low": {
+      "lineWidth": "lineWidth"
+    }
+  },
+  "hiddenInputs": {
+    "colHigh": true,
+    "colLow": true,
+    "lineWidth": true
+  },
+  "styles": [
+    {
+      "key": "builtin:adr-high",
+      "title": "ADR H50",
+      "target": "line",
+      "group": "Style",
+      "defaultVisible": true,
+      "defaultColor": "#f44336",
+      "supportsColor": true,
+      "defaultLineWidth": 2,
+      "supportsLineWidth": true,
+      "defaultLineStyle": 0,
+      "supportsLineStyle": true
+    },
+    {
+      "key": "builtin:adr-low",
+      "title": "ADR L50",
+      "target": "line",
+      "group": "Style",
+      "defaultVisible": true,
+      "defaultColor": "#4caf50",
+      "supportsColor": true,
+      "defaultLineWidth": 2,
+      "supportsLineWidth": true,
+      "defaultLineStyle": 0,
+      "supportsLineStyle": true
+    }
+  ]
+}

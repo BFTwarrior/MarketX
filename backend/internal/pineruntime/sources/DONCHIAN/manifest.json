@@ -1,0 +1,18 @@
+{
+  "type": "DONCHIAN",
+  "order": 17,
+  "description": "Donchian channel of highest high and lowest low",
+  "configInputs": {
+    "length": "length"
+  },
+  "styleDefaults": {
+    "plot:1": "upperColor",
+    "plot:2": "lowerColor",
+    "plot:3": "basisColor"
+  },
+  "hiddenInputs": {
+    "upperColor": true,
+    "lowerColor": true,
+    "basisColor": true
+  }
+}

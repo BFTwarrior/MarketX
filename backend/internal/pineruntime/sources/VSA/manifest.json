@@ -1,0 +1,15 @@
+{
+  "type": "VSA",
+  "order": 4,
+  "description": "Wyckoff volume classification with per-bar volume palette",
+  "configInputs": {
+    "lengthVolumeMA": "length"
+  },
+  "inputAliases": {
+    "length": "lengthVolumeMA"
+  },
+  "styleAliases": {
+    "builtin:primary": "plot:1",
+    "builtin:secondary": "plot:2"
+  }
+}

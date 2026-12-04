@@ -1,0 +1,22 @@
+//@version=6
+indicator("MACD", shorttitle = "MACD", overlay = false)
+src = input.source(close, "Source")
+fastLength = input.int(12, "Fast Length", minval = 1)
+slowLength = input.int(26, "Slow Length", minval = 1)
+signalLength = input.int(9, "Signal Smoothing", minval = 1, maxval = 50)
+oscMaType = input.string("EMA", "Oscillator MA Type", options = ["EMA", "SMA"])
+sigMaType = input.string("EMA", "Signal Line MA Type", options = ["EMA", "SMA"])
+macdColor = input.color(#2962ff, "MACD Color")
+signalColor = input.color(#ff6d00, "Signal Color")
+
+fastMA = oscMaType == "SMA" ? ta.sma(src, fastLength) : ta.ema(src, fastLength)
+slowMA = oscMaType == "SMA" ? ta.sma(src, slowLength) : ta.ema(src, slowLength)
+macd = fastMA - slowMA
+signal = sigMaType == "SMA" ? ta.sma(macd, signalLength) : ta.ema(macd, signalLength)
+hist = macd - signal
+histColor = hist >= 0 ? (hist[1] < hist ? #26a69a : #b2dfdb) : (hist[1] < hist ? #ffcdd2 : #ff5252)
+
+hline(0, "Zero", color = color.new(#787b86, 50), linestyle = hline.style_dashed)
+plot(macd, "macd", color = macdColor, linewidth = 2)
+plot(signal, "signal", color = signalColor, linewidth = 2)
+plot(hist, "Histogram", color = histColor, style = plot.style_columns)

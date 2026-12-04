@@ -1,0 +1,20 @@
+//@version=6
+indicator("KDJ", shorttitle = "KDJ", overlay = false, format = format.price, precision = 2)
+period = input.int(9, "Period", minval = 1)
+smoothK = input.int(3, "K Smooth", minval = 1)
+smoothD = input.int(3, "D Smooth", minval = 1)
+method = input.string("RMA (Classic KDJ)", "Smoothing Method", options = ["RMA (Classic KDJ)", "SMA (Stochastic)"])
+kColor = input.color(#2962ff, "K Color")
+dColor = input.color(#ff9800, "D Color")
+jColor = input.color(#ab47bc, "J Color")
+
+lowestLow = ta.lowest(low, period)
+highestHigh = ta.highest(high, period)
+rsv = highestHigh != lowestLow ? (close - lowestLow) / (highestHigh - lowestLow) * 100.0 : 50.0
+k = method == "SMA (Stochastic)" ? ta.sma(rsv, smoothK) : ta.rma(rsv, smoothK)
+d = method == "SMA (Stochastic)" ? ta.sma(k, smoothD) : ta.rma(k, smoothD)
+j = 3.0 * k - 2.0 * d
+
+plot(k, "K", color = kColor, linewidth = 2)
+plot(d, "D", color = dColor, linewidth = 2)
+plot(j, "J", color = jColor, linewidth = 1)

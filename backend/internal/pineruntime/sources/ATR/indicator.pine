@@ -1,0 +1,10 @@
+//@version=6
+indicator("Average True Range", shorttitle = "ATR", overlay = false, format = format.price, precision = 4)
+length = input.int(14, "Length", minval = 1)
+smoothing = input.string("RMA", "Smoothing", options = ["RMA", "SMA", "EMA", "WMA"])
+lineColor = input.color(#2962ff, "ATR Color")
+
+trueRange = ta.tr(true)
+atrValue = smoothing == "SMA" ? ta.sma(trueRange, length) : smoothing == "EMA" ? ta.ema(trueRange, length) : smoothing == "WMA" ? ta.wma(trueRange, length) : ta.rma(trueRange, length)
+
+plot(atrValue, "ATR", color = lineColor, linewidth = 2)

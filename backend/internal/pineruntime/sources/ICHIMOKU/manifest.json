@@ -1,0 +1,20 @@
+{
+  "type": "ICHIMOKU",
+  "order": 21,
+  "description": "Ichimoku cloud with conversion, base, and leading spans",
+  "configInputs": {
+    "conversionLength": "length"
+  },
+  "styleDefaults": {
+    "plot:1": "conversionColor",
+    "plot:2": "baseColor",
+    "plot:3": "spanAColor",
+    "plot:4": "spanBColor"
+  },
+  "hiddenInputs": {
+    "conversionColor": true,
+    "baseColor": true,
+    "spanAColor": true,
+    "spanBColor": true
+  }
+}

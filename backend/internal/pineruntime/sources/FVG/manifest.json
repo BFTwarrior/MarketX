@@ -1,0 +1,40 @@
+{
+  "type": "FVG",
+  "order": 24,
+  "description": "Threshold, mitigation, dynamic fair-value-gap zones, and dashboard",
+  "configInputs": {
+    "bullCss": "color",
+    "bearCss": "color2"
+  },
+  "inputAliases": {
+    "timeframe": "tf"
+  },
+  "styleColorInputs": {
+    "builtin:fvg-bull": "bullCss",
+    "builtin:fvg-bear": "bearCss"
+  },
+  "hiddenInputs": {
+    "bullCss": true,
+    "bearCss": true
+  },
+  "styles": [
+    {
+      "key": "builtin:fvg-bull",
+      "title": "Bullish FVG",
+      "target": "box",
+      "group": "Style",
+      "defaultVisible": true,
+      "defaultColor": "#089981",
+      "supportsColor": true
+    },
+    {
+      "key": "builtin:fvg-bear",
+      "title": "Bearish FVG",
+      "target": "box",
+      "group": "Style",
+      "defaultVisible": true,
+      "defaultColor": "#f23645",
+      "supportsColor": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+//@version=6
+indicator("Bollinger Bands", shorttitle = "BB", overlay = true)
+length = input.int(20, "Length", minval = 1)
+maType = input.string("SMA", "Basis MA Type", options = ["SMA", "EMA", "SMMA (RMA)", "WMA", "VWMA"])
+src = input.source(close, "Source")
+mult = input.float(2.0, "StdDev", minval = 0.001, maxval = 50.0, step = 0.1)
+offset = input.int(0, "Offset", minval = -500, maxval = 500)
+basisColor = input.color(#2962ff, "Basis Color")
+upperColor = input.color(#f23645, "Upper Color")
+lowerColor = input.color(#089981, "Lower Color")
+
+basis = maType == "EMA" ? ta.ema(src, length) : maType == "SMMA (RMA)" ? ta.rma(src, length) : maType == "WMA" ? ta.wma(src, length) : maType == "VWMA" ? ta.vwma(src, length) : ta.sma(src, length)
+deviation = mult * ta.stdev(src, length)
+upper = basis + deviation
+lower = basis - deviation
+
+plot(basis, "Basis", color = basisColor, linewidth = 1, offset = offset)
+pUpper = plot(upper, "Upper", color = upperColor, linewidth = 1, offset = offset)
+pLower = plot(lower, "Lower", color = lowerColor, linewidth = 1, offset = offset)
+fill(pUpper, pLower, title = "Background", color = color.new(#2196f3, 95))
