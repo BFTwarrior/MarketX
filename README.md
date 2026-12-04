@@ -24,16 +24,18 @@ Market X is an independently developed build derived from [MarketLens](https://g
 
 ## Repository contents
 
-This repository currently distributes the build as a source snapshot:
+The full source tree of the 2026-12-03 working-tree snapshot lives directly in this repository:
 
-| File | What it is |
+| Path | What it is |
 |---|---|
-| `MarketLens-workspace-2026-12-03.zip` | Full working-tree snapshot (2,075 files: Next.js frontend, Go backend, docs, tools) |
-| `SHA256SUMS.txt` | SHA256 checksum of the snapshot zip |
+| `frontend/` | Next.js 16 / React 19 / TypeScript frontend — charting engine, drawing tools, Pine compiler UI |
+| `backend/` | Go backend — APIs, Pine runtime, MT5 bridges, database migrations |
+| `docs/` | Design notes, runbooks, security and architecture documents |
+| `tools/` | Managed MT5 worker install/readiness helpers and other tooling |
 | `PR-LIST.md` | Pieces that can be split into small, independently landable PRs for upstream, with ground rules and honest flags |
 | `LICENSE` | MIT License (same as upstream) |
 
-Releases carry the same snapshot as a downloadable asset.
+The original snapshot zip remains available as an asset of Release v0.1.0.
 
 ## Snapshot
 
