@@ -1,0 +1,104 @@
+.dialog {
+  --prompt-surface: #fff;
+  --prompt-ink: #0f0f0f;
+  --prompt-muted: #707070;
+  --prompt-border: #dbdbdb;
+  --prompt-hover: #f2f2f2;
+  --prompt-primary: #222;
+  --prompt-primary-ink: #fff;
+  --prompt-primary-hover: #383838;
+  position: relative;
+  width: min(480px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 40px;
+  border-radius: 6px;
+  background: var(--prompt-surface);
+  color: var(--prompt-ink);
+  font-family: var(--font-sans);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 16%), 0 0 1px rgb(0 0 0 / 16%);
+}
+
+:global(.theme-dark) .dialog {
+  --prompt-surface: #1e1e1e;
+  --prompt-ink: #f2f2f2;
+  --prompt-muted: #a3a3a3;
+  --prompt-border: #4a4a4a;
+  --prompt-hover: #333;
+  --prompt-primary: #f2f2f2;
+  --prompt-primary-ink: #1e1e1e;
+  --prompt-primary-hover: #dedede;
+}
+
+.header { margin-bottom: 16px; padding-right: 20px; }
+.title { font-size: 20px; font-weight: 600; line-height: 24px; }
+.close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 6px;
+}
+.label { display: block; color: var(--prompt-muted); font-size: 14px; line-height: 20px; }
+.input {
+  display: block;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--prompt-border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.input:focus { border-color: #2962ff; box-shadow: inset 0 0 0 1px #2962ff; }
+.footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.footer button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--prompt-border);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.close:hover, .footer button:hover { background: var(--prompt-hover); }
+.footer .primary {
+  border-color: transparent;
+  background: var(--prompt-primary);
+  color: var(--prompt-primary-ink);
+  font-weight: 600;
+}
+.footer .primary:hover:not(:disabled) { background: var(--prompt-primary-hover); }
+.footer .primary:disabled { opacity: .45; cursor: default; }
+.close:focus-visible, .footer button:focus-visible { outline: 2px solid #2962ff; outline-offset: 2px; }
+
+@media (max-width: 480px) {
+  .dialog { padding: 24px; }
+}
+
+.renameOverlay { position: fixed; z-index: 1400; inset: 0; display: grid; place-items: center; padding: 12px; }
+.renameDialog { overflow: visible; font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; }
+.renameDialog .label { line-height: 21px; }
+.renameDialog .close { top: 6px; right: 6px; }
+.renameDialog .footer button { padding-inline: 13px; font-weight: 400; font-size: 14px; }
+.renameDialog .footer .primary { padding-inline: 14px; }
+.emojiInput { display: flex; height: 34px; align-items: center; border: 1px solid #a7a7a7; border-radius: 8px; }
+.emojiInput:has(input:focus) { border-color: #2962ff; box-shadow: inset 0 0 0 1px #2962ff; }
+.emojiInput input { min-width: 0; margin-inline-end: 2px; height: 28px; flex: 1; padding: 0 8px 0 0; font-size: 16px; line-height: 24px; background: transparent; outline: none; }
+.emojiInput input::selection { background: #b9d8fa; color: #000; }
+.emojiAnchor { position: relative; }
+.emojiTrigger { display: grid; width: 30px; height: 32px; place-items: center; border-radius: 6px; font-size: 18px; line-height: 1; }
+.emojiTrigger:hover, .emojiTrigger[aria-expanded="true"] { background: var(--prompt-hover); }
+.emojiTrigger:focus-visible { outline: 1px solid #2962ff; outline-offset: -2px; }
+.emojiPicker { position: absolute; z-index: 1; inset-inline-start: -1px; top: 32px; width: min(355px, calc(100vw - 74px)); height: min(328px, calc(50dvh - 34px)); border-radius: 6px; overflow: hidden; box-shadow: 0 2px 4px rgb(0 0 0 / 16%), 0 0 1px rgb(0 0 0 / 16%); }
+.emojiPicker > :global([data-layout-emoji-picker]) { background: var(--prompt-surface); color: var(--prompt-ink); }
+.emojiPicker > :global([data-layout-emoji-picker]) > div:first-child { background: var(--prompt-surface); color: inherit; padding: 0 7px; }
+.emojiPicker > :global([data-layout-emoji-picker]) > div:first-child button { color: inherit; }
+.emojiPicker > :global([data-layout-emoji-picker]) > div:nth-child(2) { padding: 10px 7px; }
+.emojiPicker :global(h3) { margin: 0 12px 4px; font-size: 11px; font-weight: 400; letter-spacing: normal; text-transform: none; }
+
+:global(.theme-dark) .emojiInput { border-color: var(--prompt-border); }
+:global(.theme-dark) .emojiInput:has(input:focus) { border-color: #2962ff; }

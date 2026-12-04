@@ -1,0 +1,20 @@
+.dialog.dialog {
+  min-height: min(562px, calc(100dvh - 122px));
+  max-height: min(958px, calc(100dvh - 122px));
+}
+
+.swatch {
+  background-image: none !important;
+  background-color: var(--surface-raised, #fff);
+}
+
+.swatch > span:first-child {
+  inset: 4px;
+  border-radius: 3px;
+}
+
+/* Match the app theme even when the operating system prefers dark mode. */
+:global(.theme-light) .referenceTab[aria-selected="true"] {
+  background-color: #f2f2f2 !important;
+  color: #0f0f0f !important;
+}
