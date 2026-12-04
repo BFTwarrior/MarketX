@@ -1,0 +1,344 @@
+import { isKnownChartLayoutPreset } from "../components/chart/chartLayoutGeometry";
+
+import { atom, type Getter } from "jotai";
+import { parseTimeframe, type Timeframe } from "@/types";
+import {
+  applySavedChartLayoutAtom,
+  adoptDrawingLayoutContextAtom,
+  drawingChartIdAtom,
+  drawingLayoutIdAtom,
+  drawingsAtom,
+  indicatorsAtom,
+  symbolAtom,
+  timeframeAtom,
+  setDrawingLayoutContextAtom,
+} from "./chartStore";
+import {
+  applySavedPanelLayoutAtom,
+  bottomOpenAtom,
+  bottomTabAtom,
+  panelsAtom,
+  rightOpenAtom,
+} from "./uiStore";
+import {
+  activeChartSlotAtom,
+  alertChartOwnersAtom,
+  chartLayoutPresetAtom,
+  chartPanesAtom,
+  chartSyncOptionsAtom,
+  normalizeChartPanes,
+  normalizePersistedChartWorkspaceLayout,
+  replayLayoutModeAtom,
+  restoreChartLayoutStateAtom,
+  updatePaneSelection,
+  visibleChartSlots,
+  type ChartLayoutPreset,
+  type ReplayLayoutMode,
+} from "./replayLayoutStore";
+import {
+  createLayout,
+  deleteLayout,
+  updateLayout,
+  type BackendLayout,
+  type LayoutWrite,
+  type SavedLayoutState,
+} from "@/services/api/resources/layoutsApi";
+import { rebindDrawingsToSyncContext } from "@/components/chart/drawing/persistence/drawingSyncScope";
+import {
+  rebindIndicatorsToLayout,
+  selectIndicatorsForLayout,
+} from "@/components/chart/indicators/indicatorChartScope";
+import { uid } from "@/utils/id";
+
+export const layoutsAtom = atom<BackendLayout[]>([]);
+export const activeLayoutIdAtom = atom<string | null>(null);
+
+function sortLayouts(items: BackendLayout[]): BackendLayout[] {
+  return [...items].sort((a, b) => {
+    if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
+    return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+  });
+}
+
+/**
+ * A saved layout may hold any well-formed width, including custom ones such as
+ * "7m". Restricting this to the catalog silently rewrote a saved custom interval
+ * back to the default on every reload.
+ */
+function validTimeframe(value: string | undefined): value is Timeframe {
+  return typeof value === "string" && parseTimeframe(value) !== null;
+}
+
+function capture(get: Getter, drawingContextId = get(drawingLayoutIdAtom)): SavedLayoutState {
+  const chartId = get(drawingChartIdAtom);
+  const symbol = get(symbolAtom);
+  const timeframe = get(timeframeAtom);
+  const activeChartSlot = get(activeChartSlotAtom);
+  return {
+    version: 1,
+    drawingContextId,
+    chartLayoutPreset: get(chartLayoutPresetAtom),
+    replayLayoutMode: get(replayLayoutModeAtom),
+    chartPanes: structuredClone(
+      updatePaneSelection(
+        get(chartPanesAtom),
+        activeChartSlot,
+        { symbol, timeframe },
+      ),
+    ),
+    activeChartSlot,
+    alertChartOwners: { ...get(alertChartOwnersAtom) },
+    chartSyncOptions: { ...get(chartSyncOptionsAtom) },
+    indicators: structuredClone(
+      rebindIndicatorsToLayout(
+        selectIndicatorsForLayout(
+          get(indicatorsAtom),
+          get(drawingLayoutIdAtom),
+        ),
+        { layoutId: drawingContextId, chartId },
+      ),
+    ),
+    drawings: structuredClone(
+      rebindDrawingsToSyncContext(get(drawingsAtom), {
+        symbol,
+        layoutId: drawingContextId,
+        chartId,
+      }),
+    ),
+    panels: {
+      sizes: { ...get(panelsAtom) },
+      rightOpen: get(rightOpenAtom),
+      bottomOpen: get(bottomOpenAtom),
+      bottomTab: get(bottomTabAtom),
+    },
+  };
+}
+
+export function withLayoutNameEmoji(state: SavedLayoutState, emoji: string | undefined): SavedLayoutState {
+  const next = { ...state };
+  if (emoji) next.layoutNameEmoji = emoji;
+  else delete next.layoutNameEmoji;
+  return next;
+}
+
+export function captureLayoutWrite(
+  get: Getter,
+  name: string,
+  isDefault: boolean,
+  drawingContextId = get(drawingLayoutIdAtom),
+): LayoutWrite {
+  return {
+    name,
+    symbol: get(symbolAtom),
+    timeframe: get(timeframeAtom),
+    state: capture(get, drawingContextId),
+    isDefault,
+  };
+}
+
+export function captureBlankLayoutWrite(get: Getter, name: string, isDefault: boolean, drawingContextId: string): LayoutWrite {
+  const current = captureLayoutWrite(get, name, isDefault, drawingContextId);
+  const { version, panels } = current.state;
+  return { ...current, state: {
+    version, drawingContextId, panels, chartLayoutPreset: "single", replayLayoutMode: "single_chart",
+    indicators: [], drawings: [],
+  } };
+}
+
+function replaceLocal(items: BackendLayout[], updated: BackendLayout): BackendLayout[] {
+  return sortLayouts(
+    items.map((item) => ({
+      ...(item.id === updated.id ? updated : item),
+      isDefault: updated.isDefault ? item.id === updated.id : item.isDefault,
+    })),
+  );
+}
+
+export const applyRemoteLayoutsAtom = atom(
+  null,
+  (_get, set, rows: BackendLayout[]) => {
+    set(layoutsAtom, sortLayouts(rows));
+    set(activeLayoutIdAtom, null);
+  },
+);
+
+export const loadLayoutAtom = atom(
+  null,
+  (
+    _get,
+    set,
+    request: BackendLayout | { layout: BackendLayout; persistSymbol?: boolean; selectCloudLayout?: boolean },
+  ) => {
+    const wrapped = "layout" in request;
+    const layout = wrapped ? request.layout : request;
+    const persistSymbol = wrapped ? request.persistSymbol : true;
+    const state = layout.state;
+    if (!state || state.version !== 1) {
+      throw new Error("Unsupported layout snapshot");
+    }
+    const timeframe = validTimeframe(layout.timeframe)
+      ? layout.timeframe
+      : _get(timeframeAtom);
+    const fallback = {
+      symbol: layout.symbol?.trim() || _get(symbolAtom),
+      timeframe,
+    };
+    const preset = isKnownChartLayoutPreset(state.chartLayoutPreset)
+      ? state.chartLayoutPreset
+      : "single";
+    const replayMode: ReplayLayoutMode =
+      state.replayLayoutMode === "all_charts" ? "all_charts" : "single_chart";
+    const panes = normalizeChartPanes(state.chartPanes, fallback);
+    const visibleSlots = visibleChartSlots(preset);
+    const activeChartSlot = visibleSlots.includes(state.activeChartSlot ?? 0)
+      ? state.activeChartSlot ?? 0
+      : visibleSlots[0] ?? 0;
+    const activePane =
+      panes.find((pane) => pane.slot === activeChartSlot) ?? panes[0]!;
+    set(restoreChartLayoutStateAtom, {
+      preset,
+      replayMode,
+      panes,
+      activeSlot: activeChartSlot,
+      fallback,
+      alertChartOwners: state.alertChartOwners,
+      chartSyncOptions: state.chartSyncOptions,
+    });
+    set(applySavedPanelLayoutAtom, state.panels);
+    set(setDrawingLayoutContextAtom, {
+      layoutId: state.drawingContextId || layout.id,
+      chartId: activePane.id,
+    });
+    set(applySavedChartLayoutAtom, {
+      symbol: activePane.symbol || fallback.symbol,
+      timeframe: activePane.timeframe,
+      indicators: state.indicators,
+      drawings: state.drawings,
+      persistSymbol,
+    });
+    set(activeLayoutIdAtom, wrapped && request.selectCloudLayout === false ? null : layout.id);
+  },
+);
+
+export const loadPersistedWorkspaceLayoutAtom = atom(
+  null,
+  (
+    get,
+    set,
+    input:
+      | unknown
+      | {
+          workspaceLayout: unknown;
+          symbol?: unknown;
+        },
+  ) => {
+    const wrapped =
+      Boolean(input) &&
+      typeof input === "object" &&
+      !Array.isArray(input) &&
+      Object.prototype.hasOwnProperty.call(input, "workspaceLayout");
+    const request = wrapped
+      ? (input as { workspaceLayout: unknown; symbol?: unknown })
+      : { workspaceLayout: input, symbol: undefined };
+    const remoteSymbol =
+      typeof request.symbol === "string" ? request.symbol.trim() : "";
+    const fallback = {
+      symbol: remoteSymbol || get(symbolAtom),
+      timeframe: get(timeframeAtom),
+    };
+    const workspace = normalizePersistedChartWorkspaceLayout(
+      request.workspaceLayout,
+      fallback,
+    );
+    if (!workspace) return null;
+    set(restoreChartLayoutStateAtom, {
+      preset: workspace.chartLayoutPreset,
+      replayMode: workspace.replayLayoutMode,
+      panes: workspace.chartPanes,
+      activeSlot: workspace.activeChartSlot,
+      fallback,
+      alertChartOwners: workspace.alertChartOwners,
+      chartSyncOptions: workspace.chartSyncOptions,
+    });
+    const activePane =
+      workspace.chartPanes.find(
+        (pane) => pane.slot === workspace.activeChartSlot,
+      ) ?? workspace.chartPanes[0];
+    if (!activePane) return null;
+    set(setDrawingLayoutContextAtom, {
+      layoutId: get(drawingLayoutIdAtom),
+      chartId: activePane.id,
+    });
+    return activePane;
+  },
+);
+
+export const loadDefaultLayoutAtom = atom(null, (get, set) => {
+  const layout = get(layoutsAtom).find((item) => item.isDefault);
+  if (layout) set(loadLayoutAtom, { layout, persistSymbol: false });
+  return Boolean(layout);
+});
+
+export const createCurrentLayoutAtom = atom(
+  null,
+  async (get, set, input: { name: string; isDefault?: boolean; blank?: boolean }) => {
+    const drawingContextId = uid("layout-scope");
+    const chartId = get(drawingChartIdAtom);
+    const item = await createLayout(
+      (input.blank ? captureBlankLayoutWrite : captureLayoutWrite)(get, input.name, input.isDefault === true, drawingContextId),
+    );
+    const current = input.isDefault
+      ? get(layoutsAtom).map((row) => ({ ...row, isDefault: false }))
+      : get(layoutsAtom);
+    set(layoutsAtom, sortLayouts([...current, item]));
+    set(activeLayoutIdAtom, item.id);
+    if (input.blank) set(loadLayoutAtom, item);
+    else set(adoptDrawingLayoutContextAtom, { layoutId: drawingContextId, chartId });
+    return item;
+  },
+);
+
+export const overwriteActiveLayoutAtom = atom(null, async (get, set) => {
+  const active = get(layoutsAtom).find((item) => item.id === get(activeLayoutIdAtom));
+  if (!active) throw new Error("Select a saved layout first");
+  const payload = captureLayoutWrite(get, active.name, active.isDefault);
+  const updated = await updateLayout(active.id, { ...payload, state: withLayoutNameEmoji(payload.state, active.state.layoutNameEmoji) });
+  set(layoutsAtom, replaceLocal(get(layoutsAtom), updated));
+  return updated;
+});
+
+export const makeActiveLayoutDefaultAtom = atom(null, async (get, set) => {
+  const active = get(layoutsAtom).find((item) => item.id === get(activeLayoutIdAtom));
+  if (!active) throw new Error("Select a saved layout first");
+  const payload: LayoutWrite = {
+    name: active.name,
+    symbol: active.symbol ?? get(symbolAtom),
+    timeframe: active.timeframe ?? get(timeframeAtom),
+    state: active.state,
+    isDefault: true,
+  };
+  const updated = await updateLayout(active.id, payload);
+  set(layoutsAtom, replaceLocal(get(layoutsAtom), updated));
+  return updated;
+});
+
+export const deleteActiveLayoutAtom = atom(null, async (get, set) => {
+  const id = get(activeLayoutIdAtom);
+  if (!id) throw new Error("Select a saved layout first");
+  await deleteLayout(id);
+  const remaining = sortLayouts(get(layoutsAtom).filter((item) => item.id !== id));
+  set(layoutsAtom, remaining);
+  const fallback = remaining.find((item) => item.isDefault) ?? remaining[0];
+  if (fallback) set(loadLayoutAtom, fallback);
+  else set(activeLayoutIdAtom, null);
+});
+
+export const renameCloudLayoutAtom = atom(null, async (get, set, input: { id: string; name: string; emoji?: string }) => {
+  const layout = get(layoutsAtom).find((row) => row.id === input.id);
+  if (!layout) throw new Error("Cloud layout not found");
+  const updated = await updateLayout(layout.id, {
+    name: input.name, symbol: layout.symbol ?? get(symbolAtom), timeframe: layout.timeframe ?? get(timeframeAtom),
+    isDefault: layout.isDefault, state: withLayoutNameEmoji(layout.state, input.emoji),
+  });
+  set(layoutsAtom, replaceLocal(get(layoutsAtom), updated));
+});

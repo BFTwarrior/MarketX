@@ -1,0 +1,30 @@
+{
+ "headers": [
+  {
+   "label": "TICKS",
+   "expanded": "false"
+  },
+  {
+   "label": "SECONDS",
+   "expanded": "false"
+  },
+  {
+   "label": "MINUTES",
+   "expanded": "true"
+  },
+  {
+   "label": "HOURS",
+   "expanded": "true"
+  },
+  {
+   "label": "DAYS",
+   "expanded": "true"
+  },
+  {
+   "label": "RANGE",
+   "expanded": "false"
+  }
+ ],
+ "rangeRows": [],
+ "months": []
+}
