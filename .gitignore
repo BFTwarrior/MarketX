@@ -1,0 +1,86 @@
+# Dependencies
+node_modules/
+.npm-cache/
+.tools/
+
+# Next.js build output
+# `.next/` belongs to `npm run dev`; `next build` writes to `.next-prod/` so a
+# build can never wipe a running dev server (see frontend/next.config.mjs).
+.next/
+.next-prod/
+out/
+
+# Test build output
+.test-build/
+.tools-build/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Data directory
+.data/
+.test-connector-data/
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+.venv-*/
+
+# Next.js env declaration (auto-generated)
+next-env.d.ts
+
+# Environment files
+.env
+.env*.local
+!.env.example
+
+# IDE / editor
+.claude/settings.local.json
+.DS_Store
+
+# Debug logs
+npm-debug.log*
+.runtime-logs/
+.artifacts/migration-0042/
+.artifacts/mt5-baremetal-managed-ea/
+.artifacts/production-worker-host-provision/
+
+# Go
+backend/vendor/
+backend/dist/
+target/
+*.profraw
+.gocache/
+.gotmp/
+.cache/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.ex5
+!frontend/public/downloads/SMCExecutionEA.ex5
+*.compile.log
+go.work
+go.work.sum
+
+# Per-agent isolated test build outputs (see docs: multi-agent parallel rules)
+.test-build-*/
+
+# Local scratch and tool state (never part of the product)
+.tmp/
+.ai-agent-teams/
+config/local.json
+tsc-*.txt
+frontend/gauntlet-*.json
+
+# tsc stray output: a hand-edited tsconfig.test.json (or any bare tsc run that
+# loses outDir) drops compiled .js next to every source file. They are never
+# source, and living beside src/*.tsx they would shadow it once a bundler
+# resolves .js first, so keep them out of the repository.
+frontend/src/**/*.js
+frontend/tests/**/*.js
+frontend/playwright.*.js
