@@ -1,34 +1,57 @@
-# Market X — a MarketLens-derived build
+# Market X
 
-This repository holds the source snapshot of the version of [MarketLens](https://github.com/DEVfancybear/MarketLens) that I (BFTwarrior) have been building on, shared for collaboration with the upstream author. Discussion thread: [DEVfancybear/MarketLens issue #1](https://github.com/DEVfancybear/MarketLens/issues/1).
+**A TradingView-class charting and trading platform — deep charts, Market Replay, risk management and multi-account MT5 execution in one workspace.**
 
-## Contents
+Market X is an independently developed build derived from [MarketLens](https://github.com/DEVfancybear/MarketLens) by [DEVfancybear](https://github.com/DEVfancybear), extended with a compiler-oriented Pine engine, a refactored drawing-interaction layer, a completed managed MT5 worker chain, and a long series of race fixes backed by an expanded test suite. Discussion with upstream: [DEVfancybear/MarketLens issue #1](https://github.com/DEVfancybear/MarketLens/issues/1).
+
+## Highlights
+
+- **Drawing interaction architecture** — chart interaction and drawing interaction stay independent, and control-point rendering is its own layer, measured against the real TradingView UI (anchor radius, midpoint size, hover halo). House rule: no conditional patches for drawing bugs — a fix that causes an interaction regression gets refactored, not patched over.
+- **Pine engine, compiler-oriented** — the Pine compiler is split into feature modules with a built-in indicator manifest, instead of a runtime-oriented evaluator.
+- **Managed MT5 worker** — the execution path that is currently paused upstream is completed here: bare-metal/VM worker installation, image automation, a Windows Credential Manager adapter with fail-closed startup probes, and production readiness gates. Broker and MT5 credentials never reach the browser; the backend guards them and refuses to start when a probe fails.
+- **Race fixes and test coverage** — deterministic fixes with regression tests for watchlist sync, Replay pause, canvas resize, Pine runtime scope and history-merge scheduling; 468 frontend test files and three extra CI checks (tool-import manifest, `"use client"` directive placement, unit-test aggregate).
+- **TradingView parity by measurement** — parity is verified against the real TradingView UI via CDP (pixel dimensions, design tokens, glyph paths), and intentional deviations are documented rather than hidden.
+- **Localization** — Simplified Chinese is the baseline UI language; five locales (en / ja / vi / zh / zh-TW) are gated in CI by an 810-key completeness check.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 16.3.1, React 19, TypeScript 6.0.2, Lightweight Charts 5.2.0 |
+| Backend | Go 1.26.5, PostgreSQL (forward-only migrations) |
+| Execution | MT5 bridge (market data, session, streaming) + managed worker chain |
+| Testing | Frontend unit/architecture suites, Go test suites, CI consistency gates |
+
+## Repository contents
+
+This repository currently distributes the build as a source snapshot:
 
 | File | What it is |
 |---|---|
-| `MarketLens-workspace-2026-12-03.zip` | Full working-tree snapshot of my build (2,075 files: Next.js frontend, Go backend, docs, tools) |
+| `MarketLens-workspace-2026-12-03.zip` | Full working-tree snapshot (2,075 files: Next.js frontend, Go backend, docs, tools) |
 | `SHA256SUMS.txt` | SHA256 checksum of the snapshot zip |
-| `PR-LIST.md` | The pieces I can split into small, independently landable PRs for upstream, with ground rules and honest flags |
+| `PR-LIST.md` | Pieces that can be split into small, independently landable PRs for upstream, with ground rules and honest flags |
+| `LICENSE` | MIT License (same as upstream) |
 
-## Snapshot facts
+Releases carry the same snapshot as a downloadable asset.
 
-- Snapshot date: 2026-12-03 (Asia/Shanghai)
-- My branch: `feat/race-fixes-ci-coverage`
-- Baseline: `d1a17216`; 262 tracked modifications + 137 untracked files relative to it
-- It is a working-tree snapshot, not a clean release. No `.git`, no real `.env` files, keys, certificates, database dumps or logs are included (only `.env.example`-style templates).
+## Snapshot
 
-## How my build differs from upstream (summary)
+- Date: 2026-12-03 (Asia/Shanghai)
+- Branch: `feat/race-fixes-ci-coverage`
+- Baseline: `d1a17216` (262 tracked modifications + 137 untracked files relative to it)
+- SHA256: see `SHA256SUMS.txt`
+- This is a working-tree snapshot, not a clean release. No `.git`, no real `.env` files, keys, certificates, database dumps or logs are included — only `.env.example`-style templates.
 
-1. **Managed MT5 worker** — I kept developing the path currently paused upstream: bare-metal/VM worker installation, image automation, a Windows Credential Manager adapter with fail-closed startup probes, and production readiness gates, including the `tools/` helpers.
-2. **Drawing interaction architecture** — chart interaction and drawing interaction stay independent, control-point rendering is its own layer, and my rule is no conditional patches for drawing bugs.
-3. **Pine runtime** — a compiler-oriented route (compiler split into feature modules + a built-in indicator manifest) instead of upstream's runtime-oriented structure.
-4. **Race fixes and test coverage** — a long series of race fixes (watchlist sync, replay pause, canvas resize, Pine runtime scope) plus expanded test suites and three extra CI checks (tool imports, directive placement, unit tests).
-5. **TradingView parity by measurement** — the real TradingView UI measured via CDP (pixel dimensions, design tokens, glyph paths), with intentional deviations documented rather than hidden.
-6. **Localization** — Simplified Chinese is the baseline UI language, with a five-language key-completeness gate in CI.
+## Relationship to upstream
 
-## Two honest flags
+Market X shares its foundation with MarketLens and diverges in the areas listed under Highlights. Two points need coordination before any direct merge:
 
-- My branch renames the Go module to `github.com/marketx/backend` and the product to Market X.
-- My migration `0043` has different content than upstream's `0043`, so a direct merge needs coordination on the migration chain first.
+- The Go module is renamed to `github.com/marketx/backend` and the product to Market X.
+- Migration `0043` in this build has different content than upstream's `0043` (this build also adds `0044`).
 
-See `PR-LIST.md` for what I can offer as focused PRs. License: same as upstream MarketLens (see `LICENSE` inside the snapshot).
+See `PR-LIST.md` for the pieces offered as focused PRs, in the order suggested.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 DEVfancybear for the upstream MarketLens code; Market X is a derivative work distributed under the same license.
