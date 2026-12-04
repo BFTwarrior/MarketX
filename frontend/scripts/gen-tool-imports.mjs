@@ -136,6 +136,7 @@ function build() {
   const helperFiles = onDisk.filter((name) => !declared.has(name));
   const KNOWN_HELPERS = new Set([
     "axisLabels",
+    "axisSelectionHighlights",
     "channelDataGeometry",
     "channelGeometry",
     "fibGeometry",

@@ -415,7 +415,16 @@ func readRuntimeIndicatorFile(dir, name string, entryInfo fs.FileInfo) (string, 
 	// os.SameFile is the cross-platform identity check: inode on Unix, volume
 	// serial plus file index on Windows. It replaces O_NOFOLLOW (Linux-only) and
 	// refuses a swapped symlink or replacement file without reading a byte.
-	if !os.SameFile(entryInfo, handleInfo) {
+	// Identity alone is not enough, though: a filesystem may recycle the freed
+	// inode (or file index) of a deleted path for the very next file created in
+	// the same directory — ext4 on Linux CI runners does exactly this — which
+	// would make a replacement file look identical to SameFile. The size and
+	// modification time captured in the same listing snapshot must therefore
+	// match too; a file genuinely edited between the listing and the open is
+	// precisely what this layer exists to refuse.
+	if !os.SameFile(entryInfo, handleInfo) ||
+		entryInfo.Size() != handleInfo.Size() ||
+		!entryInfo.ModTime().Equal(handleInfo.ModTime()) {
 		return "", errors.New("changed while being read")
 	}
 	if handleInfo.Size() > maxSourceBytes {
