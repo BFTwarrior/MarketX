@@ -77,7 +77,6 @@ export type TransformPointerSessionOptions = {
   eraseSessionRef: RefObject<any>;
   freezeChartRef: RefObject<any>;
   hoverRafRef: RefObject<any>;
-  isDelegatedDrawingRef: RefObject<any>;
   livePointsRef: RefObject<any>;
   livePointsWorkRef: RefObject<any>;
   livePreviewSessionRef: RefObject<any>;
@@ -90,7 +89,6 @@ export type TransformPointerSessionOptions = {
   pointerClaimedRef: RefObject<any>;
   scheduleRedrawRef: RefObject<any>;
   selectionSessionRef: RefObject<any>;
-  shouldDelegateCursorRef: RefObject<any>;
   snapPointRef: RefObject<any>;
   suppressNativeDoubleClickUntilRef: RefObject<any>;
   transformSessionRef: RefObject<any>;
@@ -133,7 +131,6 @@ export function useTransformPointerSession(options: TransformPointerSessionOptio
     eraseSessionRef,
     freezeChartRef,
     hoverRafRef,
-    isDelegatedDrawingRef,
     livePointsRef,
     livePointsWorkRef,
     livePreviewSessionRef,
@@ -146,7 +143,6 @@ export function useTransformPointerSession(options: TransformPointerSessionOptio
     pointerClaimedRef,
     scheduleRedrawRef,
     selectionSessionRef,
-    shouldDelegateCursorRef,
     snapPointRef,
     suppressNativeDoubleClickUntilRef,
     transformSessionRef,
@@ -222,7 +218,7 @@ export function useTransformPointerSession(options: TransformPointerSessionOptio
         return;
       }
       const legacyDrawings = cur.drawings.filter(
-        (drawing: Drawing) => !isDelegatedDrawingRef.current?.(drawing),
+        () => true,
       );
       const hit = hitTest(legacyDrawings, p, toX, toY, {
         selectedDrawingIds: cur.selectedDrawingIds,
@@ -232,7 +228,6 @@ export function useTransformPointerSession(options: TransformPointerSessionOptio
         paneHeight: cur.paneHeight,
         ...pointerPixelsOption(e, canvas),
       });
-      if (!hit && shouldDelegateCursorRef.current?.()) return;
       if (hit) e.stopPropagation();
       if (e.button === 0 && !e.ctrlKey && !e.metaKey) {
         // User requirement: only a body or endpoint click arms the blank label.
@@ -491,7 +486,7 @@ export function useTransformPointerSession(options: TransformPointerSessionOptio
           // keeps the body hit but drops a nearby handle (that is what hid the
           // trend-line middle-point hover halo).
           const hit = hitTest(
-            state.drawings.filter((drawing: Drawing) => !isDelegatedDrawingRef.current?.(drawing)),
+            state.drawings,
             null,
             toX,
             toY,
@@ -629,7 +624,7 @@ export function useTransformPointerSession(options: TransformPointerSessionOptio
       const p = fromEvent(e as unknown as PointerEvent);
       if (!p) return;
       const hit = hitTest(
-        cur.drawings.filter((drawing: Drawing) => !isDelegatedDrawingRef.current?.(drawing)),
+        cur.drawings,
         p,
         toX,
         toY,

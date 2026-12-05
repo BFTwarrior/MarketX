@@ -128,7 +128,7 @@ export function renderShapeText(
  * uses a localized interactive overlay owned by DrawingLayer.
  *
  * Alignment mirrors TV's `horzLabelsAlign` / `vertLabelsAlign` (the same
- * contract the lightweight-charts-drawing package uses):
+ * shared canvas anchor contract):
  * - `textHAlign` anchors the label on the left anchor, midpoint or right
  *   anchor of the segment and grows the text away from that point.
  * - `textVAlign` aligns the text box edge to the line: `bottom` sits above the

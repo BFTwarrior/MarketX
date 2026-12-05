@@ -144,12 +144,6 @@ export interface DrawingInteractionManagerOpts {
   loadVolumeProfileHistory?: (
     request: VolumeProfileHistoryRequest,
   ) => Promise<readonly Candle[] | undefined>;
-  /** Send supported tools to the host-selected drawing engine when it is mounted. */
-  shouldDelegateTool?: (tool: DrawingTool) => boolean;
-  /** Prevent the legacy hit-test/eraser from taking ownership of external drawings. */
-  isDelegatedDrawing?: (drawing: Drawing) => boolean;
-  /** When an external drawing is selected, let its engine handle empty-space clicks. */
-  shouldDelegateCursor?: () => boolean;
 }
 
 export interface DrawingInteractionHandle {
@@ -205,12 +199,6 @@ export function useDrawingInteractionManager(
   snapPointRef.current = snapPoint;
   const loadVolumeProfileHistoryRef = useRef(loadVolumeProfileHistory);
   loadVolumeProfileHistoryRef.current = loadVolumeProfileHistory;
-  const shouldDelegateToolRef = useRef(opts.shouldDelegateTool);
-  shouldDelegateToolRef.current = opts.shouldDelegateTool;
-  const isDelegatedDrawingRef = useRef(opts.isDelegatedDrawing);
-  isDelegatedDrawingRef.current = opts.isDelegatedDrawing;
-  const shouldDelegateCursorRef = useRef(opts.shouldDelegateCursor);
-  shouldDelegateCursorRef.current = opts.shouldDelegateCursor;
 
   const [machine, setMachine] = useState<Machine>(() => createInitialMachine());
   const [hoveredDrawingId, setHoveredDrawingId] = useState<string | null>(null);
@@ -529,7 +517,6 @@ export function useDrawingInteractionManager(
     previousActiveToolRef,
     previousCancellationKeyRef,
     cancellationKeyRef,
-    shouldDelegateToolRef,
     reset,
     applyCreationOutcome,
     capturePointer,
@@ -547,7 +534,6 @@ export function useDrawingInteractionManager(
     eraseSessionRef,
     freezeChartRef,
     hoverRafRef,
-    isDelegatedDrawingRef,
     livePointsRef,
     livePointsWorkRef,
     livePreviewSessionRef,
@@ -560,7 +546,6 @@ export function useDrawingInteractionManager(
     pointerClaimedRef,
     scheduleRedrawRef,
     selectionSessionRef,
-    shouldDelegateCursorRef,
     snapPointRef,
     suppressNativeDoubleClickUntilRef,
     transformSessionRef,
@@ -593,8 +578,6 @@ export function useDrawingInteractionManager(
     machineRef,
     creationSessionRef: creationSessionRef as Parameters<typeof useDrawingKeyboardShortcuts>[0]["creationSessionRef"],
     clipboardRef,
-    isDelegatedDrawingRef,
-    shouldDelegateToolRef,
     applyCreationOutcome: applyCreationOutcome as Parameters<typeof useDrawingKeyboardShortcuts>[0]["applyCreationOutcome"],
     reset,
     setActiveTool,

@@ -1,6 +1,6 @@
-# MarketLens - Frontend
+# MarketX - Frontend
 
-MarketLens is a bilingual TradingView-inspired web terminal for advanced
+MarketX is a bilingual TradingView-inspired web terminal for advanced
 charting, Smart Money Concept research, synchronized replay, Pine-like
 indicators, alerts, simulated trading, journaling, analytics, centralized risk
 controls, and secure multi-account MT5 execution. Connector availability and

@@ -1,0 +1,103 @@
+"use client";
+
+import { useEffect, useState, type MouseEvent } from "react";
+import type { Candle } from "@/types";
+import type { ChartSettings } from "@/store/chartSettingsModel";
+import type { ChartAxisMenuState } from "../ChartAxisContextMenu";
+import type { ContextMenuState } from "../ChartContextMenu";
+import { hitChartCandle } from "../chartContextMenuModel";
+import { chartPriceScaleRawWidth } from "../chartPriceScaleSide";
+import { readPriceScaleWidth } from "../priceChartModel";
+import type { ChartRuntimeRefs } from "./chartRuntimeRefs";
+
+interface UseChartContextMenusOptions {
+  rt: ChartRuntimeRefs;
+  ready: boolean;
+  candles: Candle[];
+  chartSettings: ChartSettings;
+}
+
+/**
+ * Manages the chart plot and axis context menus, candle-hit detection,
+ * series visibility toggle, and data-table modal state.
+ */
+export function useChartContextMenus(options: UseChartContextMenusOptions) {
+  const { rt, ready, candles, chartSettings } = options;
+
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const [tableOpen, setTableOpen] = useState(false);
+  const [seriesHidden, setSeriesHidden] = useState(false);
+  const [axisMenu, setAxisMenu] = useState<ChartAxisMenuState | null>(null);
+
+  useEffect(() => {
+    rt.candleSeries.current?.applyOptions({ visible: !seriesHidden });
+  }, [rt.candleSeries, ready, seriesHidden]);
+
+  const onContextMenu = (e: MouseEvent) => {
+    const chart = rt.chart.current;
+    const series = rt.candleSeries.current;
+    const container = rt.container.current;
+    if (!chart || !series || !container) return;
+    e.preventDefault();
+
+    const rect = container.getBoundingClientRect();
+    const localX = e.clientX - rect.left;
+    const localY = e.clientY - rect.top;
+
+    const activePriceScale = chartSettings.scales.axisPosition === "left" ? "left" : "right";
+    const activeScaleWidth = readPriceScaleWidth(chart, activePriceScale);
+    const priceAxisWidth = Math.max(activeScaleWidth, 56);
+    const timeAxisHeight = Math.max(chart.timeScale().height(), 24);
+    const onPriceAxis = activePriceScale === "left"
+      ? localX <= priceAxisWidth
+      : rect.width - localX <= priceAxisWidth;
+    const onTimeAxis = rect.height - localY <= timeAxisHeight;
+
+    if (onPriceAxis || onTimeAxis) {
+      setMenu(null);
+      setAxisMenu({
+        axis: onPriceAxis ? "price" : "time",
+        x: e.clientX,
+        y: e.clientY,
+        priceScale: activePriceScale,
+      });
+      return;
+    }
+    setAxisMenu(null);
+
+    const price = series.coordinateToPrice(localY);
+    const timeScale = chart.timeScale();
+    const plotX = localX - chartPriceScaleRawWidth(chart, "left");
+    const t = timeScale.coordinateToTime(plotX);
+    const candle = t == null ? undefined : candles.find((row) => row.time === Number(t));
+    const candleX = t == null ? null : timeScale.timeToCoordinate(t);
+    const highY = candle ? series.priceToCoordinate(candle.high) : null;
+    const lowY = candle ? series.priceToCoordinate(candle.low) : null;
+    const seriesHit = series.options().visible && candleX != null && highY != null && lowY != null &&
+      hitChartCandle({ x: plotX, y: localY }, { x: candleX, highY, lowY, barSpacing: timeScale.options().barSpacing });
+    const fallbackPrice = candles[candles.length - 1]?.close ?? 0;
+    const fallbackTime = candles[candles.length - 1]?.time ?? Math.floor(Date.now() / 1000);
+
+    setMenu({
+      visible: true,
+      x: e.clientX,
+      y: e.clientY,
+      price: price == null ? fallbackPrice : (price as number),
+      time: t == null ? fallbackTime : (t as number),
+      lockTime: candle?.time,
+      target: seriesHit ? "series" : "plot",
+    });
+  };
+
+  return {
+    menu,
+    setMenu,
+    tableOpen,
+    setTableOpen,
+    seriesHidden,
+    setSeriesHidden,
+    axisMenu,
+    setAxisMenu,
+    onContextMenu,
+  };
+}

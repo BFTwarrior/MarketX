@@ -39,7 +39,6 @@ export type DrawingRenderLoopDeps = {
   /** Chart background used to fill anchors (theme dependent, read via ref so a
    *  theme switch repaints with the new fill instead of the captured one). */
   anchorBackgroundRef: RefObject<string>;
-  isDelegatedDrawingRef: RefObject<any>;
   livePointsRef: RefObject<any>;
   machineRef: RefObject<any>;
   markDirtyRef: RefObject<any>;
@@ -61,7 +60,6 @@ export function useDrawingRenderLoop(deps: DrawingRenderLoopDeps) {
     hoveredIdRef,
     hoveredAnchorIndexRef,
     anchorBackgroundRef,
-    isDelegatedDrawingRef,
     livePointsRef,
     machineRef,
     markDirtyRef,
@@ -83,9 +81,7 @@ export function useDrawingRenderLoop(deps: DrawingRenderLoopDeps) {
       toY,
       getData: () => {
         const editingDrawingId = textEditSessionRef.current?.drawingId;
-        const legacyDrawings = stateRef.current.visibleDrawings.filter(
-          (drawing: Drawing) => !isDelegatedDrawingRef.current(drawing),
-        );
+        const legacyDrawings = stateRef.current.visibleDrawings;
         const renderDrawings = editingDrawingId
           ? legacyDrawings.map((drawing: Drawing) =>
               drawing.id === editingDrawingId

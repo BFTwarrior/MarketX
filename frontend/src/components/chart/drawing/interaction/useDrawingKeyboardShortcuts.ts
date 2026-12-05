@@ -40,8 +40,6 @@ export type DrawingKeyboardOptions = {
   machineRef: RefObject<Machine>;
   creationSessionRef: RefObject<{ cancel: () => unknown } | null>;
   clipboardRef: RefObject<Drawing | null>;
-  isDelegatedDrawingRef: RefObject<((drawing: Drawing) => boolean | undefined) | undefined>;
-  shouldDelegateToolRef: RefObject<((tool: DrawingTool) => boolean | undefined) | undefined>;
   applyCreationOutcome: (outcome: unknown) => void;
   reset: () => void;
   setActiveTool: (tool: DrawingTool) => void;
@@ -59,7 +57,7 @@ export type DrawingKeyboardOptions = {
 export function useDrawingKeyboardShortcuts(options: DrawingKeyboardOptions) {
   const {
     getState, machineRef, creationSessionRef, clipboardRef,
-    isDelegatedDrawingRef, shouldDelegateToolRef, applyCreationOutcome,
+    applyCreationOutcome,
     reset, setActiveTool, addDrawing, removeDrawing, selectDrawing,
     commitMoves, scheduleRedraw, undo, redo, selectAll, executeCommand,
   } = options;
@@ -74,13 +72,6 @@ export function useDrawingKeyboardShortcuts(options: DrawingKeyboardOptions) {
         : current.selectedDrawingId
           ? new Set([current.selectedDrawingId])
           : new Set<string>();
-      const hasDelegatedSelection = current.drawings.some(
-        (drawing) => selectedIds.has(drawing.id) && isDelegatedDrawingRef.current?.(drawing),
-      );
-      if (
-        (e.key === "Escape" && shouldDelegateToolRef.current?.(current.activeTool)) ||
-        (hasDelegatedSelection && ["Delete", "Backspace", "d", "c", "v", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key))
-      ) return;
       const mod = e.ctrlKey || e.metaKey;
       const keyLower = e.key.toLowerCase();
       // Match KeyZ under IME ("Process") alongside "z"/"Z" so Ctrl+Z works after Delete.
@@ -242,9 +233,7 @@ export function useDrawingKeyboardShortcuts(options: DrawingKeyboardOptions) {
     applyCreationOutcome,
     clipboardRef,
     creationSessionRef,
-    isDelegatedDrawingRef,
     machineRef,
     scheduleRedraw,
-    shouldDelegateToolRef,
   ]);
 }

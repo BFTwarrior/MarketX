@@ -70,7 +70,6 @@ export type CreationPointerSessionOptions = {
   previousActiveToolRef: RefObject<DrawingTool>;
   previousCancellationKeyRef: RefObject<string | undefined>;
   cancellationKeyRef: RefObject<string | undefined>;
-  shouldDelegateToolRef: RefObject<((tool: DrawingTool) => boolean | undefined) | undefined>;
   reset: () => void;
   applyCreationOutcome: (outcome: CreationSessionOutcome) => void;
   capturePointer: (event: PointerEvent, fallback: Element) => void;
@@ -83,7 +82,7 @@ export function useCreationPointerSession(options: CreationPointerSessionOptions
     creationMoveCoalescerRef, creationReleaseGuardRef, activePointerIdRef,
     pointerClaimedRef, dragActiveRef, freezeChartRef, snapPointRef,
     previousActiveToolRef, previousCancellationKeyRef, cancellationKeyRef,
-    shouldDelegateToolRef, reset, applyCreationOutcome, capturePointer, releaseCapture,
+    reset, applyCreationOutcome, capturePointer, releaseCapture,
   } = options;
 
   // The pointer listeners below are attached once with an empty dependency list,
@@ -113,7 +112,6 @@ export function useCreationPointerSession(options: CreationPointerSessionOptions
       const current = getState();
       const definition = getDrawingToolManifestEntry(current.activeTool);
       if (!definition.persistent) return;
-      if (shouldDelegateToolRef.current?.(current.activeTool)) return;
       // A render caused by the toolbar/symbol update may have committed while
       // its reconciliation layout effect is still queued. This pointer belongs
       // to the values visible now, so acknowledge them before transitioning;
