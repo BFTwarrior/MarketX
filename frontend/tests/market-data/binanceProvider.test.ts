@@ -38,7 +38,9 @@ test("REST fallback uses exchange symbols and publishes both sides of a candle r
   replaceMarketSymbols([BINANCE_BTCUSDT_PREVIEW]);
   const requests: string[] = [];
   const events: import("../../src/types").MarketDataEvent[] = [];
-  const now = Date.now();
+  const previousNow = Date.now;
+  const now = 1_800_000_000_000;
+  Date.now = () => now;
   const start = Math.floor(now / 60_000) * 60_000;
   globalThis.fetch = (async (url) => {
     requests.push(String(url));
@@ -60,6 +62,7 @@ test("REST fallback uses exchange symbols and publishes both sides of a candle r
     ]);
   } finally {
     provider.disconnect();
+    Date.now = previousNow;
     globalThis.WebSocket = previousSocket;
     globalThis.fetch = previousFetch;
   }
