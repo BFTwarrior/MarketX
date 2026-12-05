@@ -1,11 +1,9 @@
-bash: line 1: http://127.0.0.1:3000/: No such file or directory
-bash: line 1: http://127.0.0.1:3000/: No such file or directory
-bash: line 1: 3360281: command not found
 # 垂直网格线间隔过大
 
 - 日期：2026-12-05
 - 状态：问题已记录，按用户要求暂不修复
 - 本地复核：MarketX 本机图表 `http://127.0.0.1:3000/`，AUDJPY、15m
+- 本地源码检查基准：HEAD `3360281`
 
 ## 问题现象
 
@@ -13,13 +11,13 @@ bash: line 1: 3360281: command not found
 
 ## 用户补充的原因与后续要求
 
-用户指出，当前网格密度/间距此前主要按 Binance 的 BTC 图表效果优化，其他交易对没有做相应优化。后续会增加更多交易对，因此需要让网格密度适配不同交易对及其时间周期，而不能只根据 Binance BTC 的表现判断。
+用户指出，当前网格密度和间距此前主要按 Binance 的 BTC 图表效果优化，其他交易对没有做相应优化。后续会增加更多交易对，因此需要让网格密度适配不同交易对及其时间周期，而不能只根据 Binance BTC 的表现判断。
 
 以上原因来自用户补充；不同交易对上的完整复现范围和具体代码根因尚未独立验证。本记录只登记问题和后续要求，不代表已修复。
 
 ## 交易所公开市场数据 API 核查
 
-核查日期：2026-12-05。四家均有公开市场数据 API，可用于读取行情/K 线，不需要 API Key。它们的私有账户和交易接口仍要求认证；公开接口有各自的限频、产品范围及地区访问限制。
+核查日期：2026-12-05。Binance、Bybit、OKX、Bitget 四家均提供公开市场数据 API，可读取行情和 K 线而无需 API Key。私有账户和交易接口仍需认证；公开接口各有频率限制、产品范围及地区访问限制。用户列了两次 Bybit，按四家不同交易所记录。
 
 - Binance：官方 REST 文档把 `NONE` 定义为公开市场数据，并为只读公共行情提供 `https://data-api.binance.vision` 基础地址。参见 [General REST API Information](https://developers.binance.com/en/docs/products/spot/rest-api)。
 - Bybit：官方 V5 提供 `GET /v5/market/kline`，覆盖 Spot、USDT/USDC 合约和 Inverse 合约；公共 WebSocket topics 不要求认证。参见 [Get Kline](https://bybit-exchange.github.io/docs/v5/market/kline) 和 [WebSocket Connect](https://bybit-exchange.github.io/docs/v5/ws/connect)。
