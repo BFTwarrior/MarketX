@@ -22,9 +22,11 @@ function loadDrawingHistoryControlsRuntime() {
   const originalResolveFilename = moduleApi._resolveFilename;
   const hadOriginalTsxExtension = Object.prototype.hasOwnProperty.call(extensions, ".tsx");
   const originalTsxExtension = extensions[".tsx"];
+  const hadOriginalTsExtension = Object.prototype.hasOwnProperty.call(extensions, ".ts");
+  const originalTsExtension = extensions[".ts"];
 
   try {
-    const frontendRoot = path.resolve(__dirname, "../..");
+    const frontendRoot = path.resolve(__dirname, "../../..");
     const resolveFilename = originalResolveFilename.bind(moduleApi);
     moduleApi._resolveFilename = (request, parent, isMain, options) => resolveFilename(
       request.startsWith("@/") ? path.join(frontendRoot, "src", request.slice(2)) : request,
@@ -34,6 +36,19 @@ function loadDrawingHistoryControlsRuntime() {
     );
 
     extensions[".tsx"] = (module, filename) => {
+      const source = fs.readFileSync(filename, "utf8");
+      const output = ts.transpileModule(source, {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+          esModuleInterop: true,
+          jsx: ts.JsxEmit.ReactJSX,
+        },
+      }).outputText;
+      module._compile(output, filename);
+    };
+
+    extensions[".ts"] = (module, filename) => {
       const source = fs.readFileSync(filename, "utf8");
       const output = ts.transpileModule(source, {
         compilerOptions: {
@@ -64,7 +79,7 @@ function loadDrawingHistoryControlsRuntime() {
 
     const React = require("react") as typeof import("react");
     const testingLibrary = require("@testing-library/react") as typeof import("@testing-library/react");
-    const componentModule = require("../../src/components/toolbar/DrawingHistoryControls.tsx") as {
+    const componentModule = require(path.join(frontendRoot, "src", "components", "toolbar", "DrawingHistoryControls.tsx")) as {
       DrawingHistoryControls: ComponentType;
     };
     return {
@@ -81,6 +96,8 @@ function loadDrawingHistoryControlsRuntime() {
     moduleApi._resolveFilename = originalResolveFilename;
     if (hadOriginalTsxExtension) extensions[".tsx"] = originalTsxExtension;
     else delete extensions[".tsx"];
+    if (hadOriginalTsExtension) extensions[".ts"] = originalTsExtension;
+    else delete extensions[".ts"];
   }
 }
 

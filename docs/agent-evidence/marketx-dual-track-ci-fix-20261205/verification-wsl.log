@@ -1,0 +1,36 @@
+MarketX frontend verification (WSL)
+Started: 2026-12-05T09:55:55+00:00
+Node: v22.23.5
+npm: 10.9.9
+
+npm install was run separately and passed; final package-lock was checked with npm ci.
+
+--- npm ci ---
+EXIT CODE: 0
+added 608 packages in 20s
+
+--- npm run test:build ---
+EXIT CODE: 0
+Completed successfully.
+
+--- npm run test:unit ---
+EXIT CODE: 0
+test:unit: 285 test files in 10 directories
+# tests 1515
+# pass 1515
+# fail 0
+# skipped 0
+# duration_ms 8360.51332
+
+--- npm run typecheck ---
+EXIT CODE: 0
+Completed successfully.
+
+--- npm run build ---
+EXIT CODE: 0
+
+--- npm run check:replay-client-boundary ---
+EXIT CODE: 0
+# tests 3
+# pass 3
+# duration_ms 89.896614

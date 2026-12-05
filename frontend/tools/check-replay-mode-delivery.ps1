@@ -35,7 +35,7 @@ try {
   $lintFiles += @(Get-ChildItem src/components/toolbar -Filter '*Layout*' -File | Select-Object -ExpandProperty FullName)
   $lintFiles += @('src/components/toolbar/ReplayModeMenu.tsx','src/components/replay/ReplayTimingMenu.tsx','src/components/replay/ReplayTransportIcon.tsx')
   $lintFiles += @('src/components/chart/PriceChart.tsx','src/components/chart/runtime/useChartInstance.ts','src/components/chart/runtime/chartRuntimeRefs.ts','src/components/chart/replaySelectionProjection.ts','src/components/replay/ReplaySelectionMirrorLayer.tsx','src/components/chart/replaySelectionCursor.ts','src/components/chart/drawing/persistence/drawingSyncScope.ts')
-  $lintFiles += @('src/components/chart/drawing/interaction/drawingLivePreview.ts','src/components/chart/drawing/interaction/useTransformPointerSession.ts','src/components/chart/drawing/interaction/DrawingInteractionManager.ts','src/components/chart/DrawingPreviewLayer.tsx','src/components/chart/drawing/deepentropyLivePreview.ts','src/components/chart/drawing/useDeepentropyDrawingBridge.ts')
+  $lintFiles += @('src/components/chart/drawing/interaction/drawingLivePreview.ts','src/components/chart/drawing/interaction/useTransformPointerSession.ts','src/components/chart/drawing/interaction/DrawingInteractionManager.ts','src/components/chart/DrawingPreviewLayer.tsx')
   $lintFiles += @('src/store/chartPaneCommands.ts','src/components/chart/paneHoverIntent.ts','src/services/market-data/historyRequestFlight.ts')
   & npx.cmd eslint --max-warnings 0 @lintFiles
   if ($LASTEXITCODE -ne 0) { throw 'changed file lint failed' }
@@ -49,8 +49,6 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'replay clock mutation regression failed' }
   & powershell.exe -NoProfile -File tools/check-drawing-live-preview-mutations.ps1
   if ($LASTEXITCODE -ne 0) { throw 'drawing live preview mutation regression failed' }
-  & powershell.exe -NoProfile -File tools/check-delegated-preview-mutations.ps1
-  if ($LASTEXITCODE -ne 0) { throw 'delegated preview mutation regression failed' }
   & python tools/test_replay_delivery_manifest.py
   if ($LASTEXITCODE -ne 0) { throw 'source manifest negative controls failed' }
   & python tools/write-replay-delivery-manifest.py

@@ -1,0 +1,7 @@
+npm run test:build (before deleting the obsolete dual-track files)
+Exit code: 1
+src/components/chart/drawing/deepentropyDrawingAdapter.ts(4,8): error TS2307: Cannot find module 'lightweight-charts-drawing' or its corresponding type declarations.
+src/components/chart/drawing/deepentropyDrawingAdapter.ts(5,48): error TS2307: Cannot find module 'lightweight-charts-drawing' or its corresponding type declarations.
+tests/drawing/deepentropyDrawingAdapter.test.ts(9,8): error TS2307: Cannot find module 'lightweight-charts-drawing' or its corresponding type declarations.
+tests/drawing/deepentropyDrawingAdapter.test.ts(196,6): error TS7006: Parameter 'item' implicitly has an 'any' type.
+tests/drawing/deepentropyDrawingAdapter.test.ts(203,6): error TS7006: Parameter 'item' implicitly has an 'any' type.
