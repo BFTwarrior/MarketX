@@ -14,7 +14,7 @@
 
 ## 1. 三十秒认识这个项目
 
-MarketLens 是一个 MIT 许可的中英双语交易工作台：图表、回放、计划、警报、日志、分析、风控，
+MarketX（基于上游 MarketLens 独立演进）是一个 MIT 许可的中英双语交易工作台：图表、回放、计划、警报、日志、分析、风控，
 以及托管式多账户 MT5 执行。
 
 | 边界 | 技术栈 | 目录 |
@@ -24,7 +24,7 @@ MarketLens 是一个 MIT 许可的中英双语交易工作台：图表、回放�
 | 执行层 | Rust workspace：domain / engine / adapters / gateway / `mt5-vm-agent` | `backend/execution/` |
 | MT5 集成 | 通用 EA + Python 引导 | `backend/bridge/mt5_ea`、`mt5_session`、`mt5_vm` |
 
-- 规范仓库：`https://github.com/DEVfancybear/MarketLens`，分支 `master`。
+- 规范仓库：`https://github.com/BFTwarrior/MarketX`（分支 `main`，基于上游 `DEVfancybear/MarketLens` 独立演进）。
 - 桌面与移动是**同一套 domain/services 的两个呈现边界**，不是两个独立应用。
 - 浏览器永远拿不到可复用的券商/MT5 密钥；Go/PostgreSQL 拥有持久的账户、命令、事件、审计与授权状态；
   Rust 拥有执行/风控/路由决策。
@@ -34,6 +34,17 @@ MarketLens 是一个 MIT 许可的中英双语交易工作台：图表、回放�
 ```
 H:\shared\项目\MT5-trading view\源码\MarketLens
 ```
+
+## 最近的架构与绘图层交付（2026-12-04）
+
+已完成前端图表与绘图层三大结构性收敛：
+1. **`DrawingLayer.tsx` 拆分**：1,200 行缩减至 121 行，拆为独立运行期与交互 Hooks 及 `DrawingLayerOverlays.tsx`。
+2. **移除 `lightweight-charts-drawing` 双轨**：删除 `useDrawingLayerBridge.ts`、`useDeepentropyDrawingBridge.ts`、`deepentropyDrawingAdapter.ts`、`deepentropyLivePreview.ts`、`renderer/deepentropyControlPoints.ts` 及 `package.json` 依赖，统一由自研 `CanvasRenderer` / `controlPoints.ts` / `staticSceneCache.ts` 渲染与命中；修复 `scripts/gen-tool-imports.mjs` 遗漏的 `axisSelectionHighlights` 分类。
+3. **`PriceChart.tsx` 拆分**：934 行缩减至 422 行，抽离 `runtime/useChartViewportSync.ts`、`runtime/useChartIndicatorOverlays.ts` 与 `runtime/useChartContextMenus.ts`，为后续 C 组接入后端 `pineruntime` 解耦。
+
+4. **CI `typecheck` 与 `test:unit` 清零（2026-12-05）**：改写 `drawingHistoryControls.test.ts`（删除原 `vitest` `.tsx` 文件）使 `tsc6 --noEmit` 清零；修复 `chartDataExport.test.ts` 的 `installDom.js` 引用与 8 项纯重构路径断言；保留 `globals.css`（`var(--font-sans)` / `Segoe UI` 字体栈）、`TimeframeSelector.tsx`（`text-xs` 分组字号）与 `TopToolbarTrailingControls.tsx`（交易弹窗）三项既定代码实现，将 `referenceTypography.test.ts`、`toolbarMenuReference.test.ts`、`topToolbarReference.test.ts` 断言对齐至代码现状（非代码回退）。
+
+说明：沙盒内 `tsc6 --noEmit` 0 error，`test:unit` 1,395/1,425 通过（剩余 30 项全部为沙盒 Node 18 `ERR_REQUIRE_ESM` 限制）。请在本地 Node 22+ 跑 `npm install && npm run test:unit` 终验并推送。
 
 ## 最近的界面交付（2026-11-16）
 
@@ -290,7 +301,7 @@ SQL 与少量源码区间可能只被部分解析；被忽略/生成的树按设
 
 界面对齐方面，2026-11-16 白色主题 K 线入口、周期中文标签、指标弹出按键，以及价格/时间轴密度与 4px 分隔带均已完成并通过当轮独立审查；**黑色主题仍按用户要求暂缓**。后续如用户继续安排视觉对齐，先在最新版 TradingView 现场复测，再限定修改范围并记录依据；不要从 2022 参考源码推断当前行为，也不要把约 35px 标签密度或 28px 时间轴最小高度误写成全局固定规则。当前两项交付证据分别见 `H:\shared\Codex\MT5-tradingview-parity\20261116-kline-selector\EVIDENCE.md` 与 `H:\shared\Codex\MT5-tradingview-parity\20261116-chart-axis-gutter\STATUS.md`。
 
-**2026-11-30 会话维护说明（不更改下方生产优先级）：** Market X 桌面下单票据已完成代码与定向验证；双边视觉及实际 MT5 回执未验收。按用户要求暂停执行。图表右键、弹窗拖动、单根 K 线与其它未完成项的唯一清单，见共享项目根「项目笔记和踩坑日志.md」第六节；恢复前先读取共享保护文档及用户最新指令，不把旧状态当成本轮通过。
+**2026-11-30 会话维护说明（不更改下方生产优先级）：** MarketX 桌面下单票据已完成代码与定向验证；双边视觉及实际 MT5 回执未验收。按用户要求暂停执行。图表右键、弹窗拖动、单根 K 线与其它未完成项的唯一清单，见共享项目根「项目笔记和踩坑日志.md」第六节；恢复前先读取共享保护文档及用户最新指令，不把旧状态当成本轮通过。
 
 ### 8.3 优先级（按生产风险，不按功能吸引力）
 

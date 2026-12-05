@@ -36,7 +36,7 @@ Native Binance remains disabled. Treat it as a separate approved security vertic
 storage, signing/time sync, exchange filters, rate limits, idempotency, reconciliation, testnet, and
 minimal mainnet canary evidence. Do not enable the enum/trait stub as production support.
 
-## Market X desktop session queue (paused 2026-11-30)
+## MarketX desktop session queue (paused 2026-11-30)
 
 This is separate from the production activation priorities above. The user
 paused implementation and browser acceptance. The single queue, evidence
@@ -51,3 +51,9 @@ acceptance or broker verification.
 - Keep prior SPEC/EVIDENCE, audits, and phase records immutable.
 - Move durable conclusions into maintained architecture/runbooks and link the historical evidence.
 - Run the documentation link/stale-reference verifier whenever files are renamed or deleted.
+
+## Frontend & MarketX next steps (updated 2026-12-04)
+
+1. Run `npm install` (to drop `lightweight-charts-drawing` from lockfile) and `npm run test:unit` on Node 22+ locally to confirm 0 failures across `ky`-dependent tests.
+2. Complete real-browser (Chrome) visual and interaction QA for **trendline** control points on the unified `CanvasRenderer` pipeline.
+3. Bring up the Go `8080` backend and validate **Group C (indicators / `pineruntime`)** end-to-end against the refactored `PriceChart.tsx`.

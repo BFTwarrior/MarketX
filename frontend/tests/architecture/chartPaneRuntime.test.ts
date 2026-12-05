@@ -17,6 +17,7 @@ test("stable desktop chart separates local gestures from active sync source iden
   const pane = readFileSync("src/components/chart/ChartLayoutWorkspace.tsx", "utf8");
   const priceChart = readFileSync("src/components/chart/PriceChart.tsx", "utf8");
   const instanceRuntime = readFileSync("src/components/chart/runtime/useChartInstance.ts", "utf8");
+  const viewportSync = readFileSync("src/components/chart/runtime/useChartViewportSync.ts", "utf8");
   const sync = readFileSync("src/components/chart/useChartSynchronization.ts", "utf8");
   const runtime = readFileSync("src/components/chart/chartSyncRuntime.ts", "utf8");
   const instance = readFileSync("src/components/chart/runtime/useChartInstance.ts", "utf8");
@@ -25,8 +26,8 @@ test("stable desktop chart separates local gestures from active sync source iden
   assert.match(pane, /<PriceChart/);
   assert.match(pane, /localGestures[\s\S]{0,150}registerAsMain=\{active\}/);
   assert.match(priceChart, /localGestures/);
-  assert.match(priceChart, /if \(interactiveRef\.current\) setCrosshair\(null\)/);
-  assert.match(priceChart, /setMainChart\(chart\)[\s\S]{0,120}setMainChartDefaultViewport\(timeScaleDefaults\(timeframe\)\)/);
+  assert.match(viewportSync, /if \(interactiveRef\.current\) setCrosshair\(null\)/);
+  assert.match(viewportSync, /setMainChart\(chart\)[\s\S]{0,120}setMainChartDefaultViewport\(timeScaleDefaults\(timeframe\)\)/);
   assert.match(instanceRuntime, /data-chart-instance-id/);
   assert.match(instanceRuntime, /chart-runtime-\$\{\+\+chartRuntimeInstanceSequence\}/);
   assert.match(sync, /isActiveSource/);
@@ -37,7 +38,7 @@ test("stable desktop chart separates local gestures from active sync source iden
 });
 
 test("top timeframe command follows the active pane and writes through its slot command", () => {
-  const toolbar = readFileSync("src/components/toolbar/TopToolbar.tsx", "utf8");
+  const toolbar = readFileSync("src/components/toolbar/TopToolbarChartControls.tsx", "utf8");
   const commands = readFileSync("src/store/chartPaneCommands.ts", "utf8");
   assert.match(toolbar, /const activePane = chartPanes\.find\(\(pane\) => pane\.slot === activeChartSlot\)/);
   assert.match(toolbar, /const timeframe = activePane\?\.initialized \? activePane\.timeframe : globalTimeframe/);

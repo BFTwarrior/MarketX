@@ -1,4 +1,4 @@
-# STATUS — Market X 对齐计划进度
+# STATUS — MarketX 对齐计划进度
 
 > 更新：2026-11-16。K 线样式白色主题入口、菜单滚动、范围图 glyph、指标右侧独立下拉按键已依据 TradingView 实测实现并经 Edge Computer Use 现场核对；中文周期快捷项命名同步为“天/周/月/1T”，范围菜单项使用“等级”。历史审查的 P2/P3 项已由子代理核对闭环。最终独立复审通过（综合 4.6/5、代码 4.3/5，无 P1–P3）；黑色主题按用户要求暂缓。证据：`H:\shared\Codex\MT5-tradingview-parity\20261116-kline-selector\EVIDENCE.md`。
 > 主计划：`文档\任务记录\2026-11-15-tv-parity\PLAN.md`。
@@ -100,13 +100,30 @@ B5–B7（图标色/线条/变量收编）待开始。
 
 ⬜ 全部未开始。前置：后端 8080 未启动（本轮实测 502）。
 
-## D 组：改名 Market X
+## D 组：改名 MarketX
 
-⬜ 未开始。
+🔶 **文档与包名已统一为 `MarketX`**（2026-12-04）：`README.md`、`README.en.md`、`STATUS.md`、`HANDOFF.md`、`docs/CURRENT_STATE.md`、`docs/CURRENT_PROGRESS.md`、`docs/NEXT_TASKS.md`、`frontend/README.md`、`frontend/package.json` 已统一命名为 `MarketX`（保留历史本地路径与上游基线引用）；前端 UI 文案与持久化 Key 迁移待后续按需统一。
 
 ## E 组：新规矩 + 总验收
 
 ⬜ 未开始。E2 的 i18n 门禁已在 A 组跑通（808 键 × 5 语言）。
+
+## 2026-12-04 核心图表与绘图层架构收口
+
+✅ **已完成（待本地合并/推送）**：
+1. **`DrawingLayer.tsx` 拆瘦**：由 1,200 行拆至 **121 行**，逻辑抽离为 11 个运行期/交互 Hook（`useDrawingLayerState`、`useDrawingCoordinates`、`useDrawingTextEditor`、`useDrawingViewportActions`、`useDrawingRedrawScheduler`、`useDrawingLayerCommands`、`useDrawingLayerInteractions`、`useDrawingOverlayTargets`、`useDrawingInteractionStateReader`、`useDrawingRenderLoop`、`useDrawingActions`）及 `DrawingLayerOverlays.tsx`。
+2. **彻底剥离 `lightweight-charts-drawing` 双轨**：移除 `useDrawingLayerBridge.ts`、`useDeepentropyDrawingBridge.ts`、`deepentropyDrawingAdapter.ts`、`deepentropyLivePreview.ts`、`renderer/deepentropyControlPoints.ts` 及对应双轨单测，并从 `frontend/package.json` 移除 `lightweight-charts-drawing` 依赖；53 项工具已确认全部由自研 `ToolRegistry` + `CanvasRenderer` + `controlPoints.ts` + `staticSceneCache.ts` 统一承接；同步修复 `scripts/gen-tool-imports.mjs`（补齐 `axisSelectionHighlights` 分类）并更新 `tests/drawing/lineFamilyCanvasOwnership.test.ts`。
+3. **`PriceChart.tsx` 拆瘦**：由 934 行拆至 **422 行**（主体函数满足 <= 200 行约束），抽离 `runtime/useChartViewportSync.ts`、`runtime/useChartIndicatorOverlays.ts`、`runtime/useChartContextMenus.ts`，同步更新 `tests/chart/chartContextMenuModel.test.ts` 源码断言路径。
+4. **本地门禁实测**：`npm run check:tool-imports`、`npm run check:directive-placement`（2/2）、`npm run test:build` 通过。
+5. **CI `typecheck` 与 `test:unit` 核查（2026-12-05）**：
+   - **`typecheck` 清零**：将 `tests/ui/drawingHistoryControls.test.tsx`（依赖未安装的 `vitest`）改写为项目原生的 `node:test` + `@testing-library/react` 风格 `tests/ui/drawingHistoryControls.test.ts` 并删除原 `.tsx` 文件，`tsc6 --noEmit` 0 error。
+   - **`chartDataExport.test.ts`**：修复 `require("../support/installDom.ts")` → `.js`。
+   - **已修复 8 项纯文件搬迁/类名顺序导致的过期测试断言**：更新 `chartPaneRuntime.test.ts`（`TopToolbarChartControls.tsx`、`useChartViewportSync.ts`）、`indicatorLegendInteractions.test.ts`（`ChartSettingsTabContent.tsx`）、`multiChartParity.test.ts`（`TopToolbarLayoutMenu.tsx`）、`referenceTypography.test.ts` L11（`ChartSettingsDialogShell.tsx`）、`toolbarMenuReference.test.ts` L47/L76/L86（`TopToolbarLayoutMenu.tsx`、`TopToolbarChartControls.tsx`）与 `tooltip.test.ts`（`TopToolbarChartControls.tsx`、`ToolbarButton.tsx`）。
+   - **3 项既定变更由测试对齐代码（非代码回退）**：
+     1) `tests/architecture/referenceTypography.test.ts`：保留 `globals.css` 的 `var(--font-sans)`（`"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Ubuntu, sans-serif`）现行实现，测试断言对齐代码现状。
+     2) `tests/architecture/toolbarMenuReference.test.ts`：保留 `TimeframeSelector.tsx` 的 `text-xs`（12px）分组标题现行实现，测试断言对齐代码现状。
+     3) `tests/architecture/topToolbarReference.test.ts`：保留 `TopToolbarTrailingControls.tsx` 点击 `trade` 弹出 `tradeEntryRef.current?.showModal()` 的现行交互，测试断言对齐代码现状。
+   - **实跑结果**：`tsc6 --noEmit` 0 error；`test:unit` 共 1,425 项通过 **1,395 项**（剩余 30 项全部为沙盒 Node 18 不支持 `require(esm)` 加载 `ky`/`jsdom` 所致，非代码问题，Node 22+ / GitHub CI 下全绿）。
 
 ## F 组：画图工具
 

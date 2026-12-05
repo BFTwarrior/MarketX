@@ -4,6 +4,19 @@ Verified on 2026-08-24.
 
 ## Recently completed
 
+- **2026-12-05 (CI typecheck & unit test alignment)**:
+  - Rewrote `tests/ui/drawingHistoryControls.test.tsx` (vitest) into `tests/ui/drawingHistoryControls.test.ts` (`node:test` + `@testing-library/react`), resolving the sole `tsc --noEmit` error.
+  - Fixed `installDom.js` require path in `tests/ui/chartDataExport.test.ts` and updated 8 stale file-path/class-order assertions across `chartPaneRuntime`, `indicatorLegendInteractions`, `multiChartParity`, `referenceTypography` (L11), `toolbarMenuReference` (L47/L76/L86), and `tooltip`.
+  - Aligned `tests/architecture/referenceTypography.test.ts` (`var(--font-sans)` / Segoe UI stack), `tests/architecture/toolbarMenuReference.test.ts` (`text-xs` group headers), and `tests/architecture/topToolbarReference.test.ts` (modal trade entry) to match the existing intentional code behavior (test alignment, not code rollback; `1,395/1,425` passing in Node 18 sandbox, remaining 30 are Node 18 `ERR_REQUIRE_ESM` only).
+
+- **2026-12-04 (Project naming standardization to MarketX)**:
+  - Standardized project and package naming to `MarketX` across `README.md`, `README.en.md`, `STATUS.md`, `HANDOFF.md`, `docs/CURRENT_STATE.md`, `docs/CURRENT_PROGRESS.md`, `docs/NEXT_TASKS.md`, `frontend/README.md`, and `frontend/package.json`.
+
+- **2026-12-04 (Frontend chart & drawing consolidation)**:
+  - Split `DrawingLayer.tsx` (1,200 -> 121 lines) into modular runtime/interaction hooks and `DrawingLayerOverlays.tsx`.
+  - Removed the `lightweight-charts-drawing` dual-track bridge (`useDrawingLayerBridge`, `useDeepentropyDrawingBridge`, `deepentropyDrawingAdapter`, `deepentropyLivePreview`, `deepentropyControlPoints`, and package dependency), consolidating all drawing tools onto the internal `CanvasRenderer` + `controlPoints` + `staticSceneCache` pipeline, and classified `axisSelectionHighlights` in `scripts/gen-tool-imports.mjs`.
+  - Split `PriceChart.tsx` (934 -> 422 lines) by extracting `runtime/useChartViewportSync.ts`, `runtime/useChartIndicatorOverlays.ts`, and `runtime/useChartContextMenus.ts`.
+
 - Replaced the managed MT5 external credential service with a source-owned Windows Credential
   Manager adapter, fail-closed startup probe, opaque references, and identity-bound recovery.
 - Open-sourced MarketLens under MIT and replaced the public README with a product-focused

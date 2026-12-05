@@ -21,7 +21,7 @@ test("active and inactive charts use the same status header instead of a floatin
 });
 
 test("layout menu exposes five independently wired synchronization switches",()=>{
-  const toolbar=readFileSync("src/components/toolbar/TopToolbar.tsx","utf8");
+  const toolbar=readFileSync("src/components/toolbar/TopToolbarLayoutMenu.tsx","utf8");
   for (const key of ["symbol","timeframe","crosshair","time","dateRange"]) {
     assert.match(toolbar,new RegExp(`key: "${key}"`));
   }

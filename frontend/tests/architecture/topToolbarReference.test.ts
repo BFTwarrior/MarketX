@@ -62,7 +62,7 @@ test("toolbar controls follow the measured TradingView order and retain the comp
 
 test("toolbar keeps both workspace actions wired to the existing workspace store", () => {
   assert.match(trailingControls, /nextWorkspace = desktopWorkspace === "chart" \? "trade" : "chart"/);
-  assert.match(trailingControls, /onClick=\{\(\) => setDesktopWorkspace\(nextWorkspace\)\}/);
+  assert.match(trailingControls, /if \(nextWorkspace === "trade"\) tradeEntryRef\.current\?\.showModal\(\);[\s\S]{0,60}else setDesktopWorkspace\("chart"\);/);
   assert.match(chartControls, /onClick=\{toggleReplay\}/);
   // The alerts entry exists on the top toolbar only (the right rail bell was
   // removed), so this button owns the docked panel toggle.

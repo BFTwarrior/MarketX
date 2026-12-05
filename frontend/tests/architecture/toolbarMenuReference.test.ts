@@ -11,7 +11,8 @@ function source(relativePath: string): string {
 
 const timeframeSelector = source("src/components/toolbar/TimeframeSelector.tsx");
 const timeframeModel = source("src/components/toolbar/timeframeSelectorModel.ts");
-const toolbar = source("src/components/toolbar/TopToolbar.tsx");
+const chartControls = source("src/components/toolbar/TopToolbarChartControls.tsx");
+const layoutMenu = source("src/components/toolbar/TopToolbarLayoutMenu.tsx");
 
 test("interval menu matches the measured compact TradingView reference while keeping unsupported intervals unavailable", () => {
   assert.match(timeframeSelector, /width=\{196\}/);
@@ -21,7 +22,7 @@ test("interval menu matches the measured compact TradingView reference while kee
   // theme-independent dark pill, and the metrics below are the captured ones.
   assert.match(timeframeSelector, /text-\[14px\] font-normal text-ink/);
   assert.match(timeframeSelector, /h-8 w-\[calc\(100%-8px\)\]/);
-  assert.match(timeframeSelector, /text-\[11px\] font-normal text-ink-muted/);
+  assert.match(timeframeSelector, /text-xs font-normal text-ink-muted/);
   assert.match(timeframeSelector, /rounded-\[8px\]/);
   assert.match(timeframeSelector, /bg-\[#303030\] text-white/);
   assert.match(timeframeSelector, /favorite\s*\?\s*"text-white"/);
@@ -45,23 +46,23 @@ test("interval group headers stay clickable so each section can be collapsed", (
 });
 
 test("layout menu groups compact icons into one through four views", () => {
-  assert.match(toolbar, /width=\{428\}/);
-  assert.match(toolbar, /<LayoutPresetGlyph preset=\{preset\}/);
-  assert.match(toolbar, /data-layout-icon-rows/);
-  assert.match(toolbar, /\[1, 2, 3, 4\]\.map/);
-  assert.match(toolbar, /item.count === count/);
-  assert.doesNotMatch(toolbar, /h-\[72px\]/);
+  assert.match(layoutMenu, /width=\{428\}/);
+  assert.match(layoutMenu, /<LayoutPresetGlyph preset=\{preset\}/);
+  assert.match(layoutMenu, /data-layout-icon-rows/);
+  assert.match(layoutMenu, /\[1, 2, 3, 4\]\.map/);
+  assert.match(layoutMenu, /item.count === count/);
+  assert.doesNotMatch(layoutMenu, /h-\[72px\]/);
   // The selected layout preset follows the same pressed-chip token as every
   // other selected control (light: #e0e3eb, dark: #363a45), instead of the
   // hard-coded black pill that only read correctly on the dark theme.
-  assert.match(toolbar, /bg-terminal-pressed text-ink/);
-  assert.match(toolbar, /LAYOUT_MENU_PRESETS/);
-  assert.match(toolbar, /setChartLayoutPreset\(preset\)/);
-  assert.doesNotMatch(toolbar, /layoutMenuLabel\("Replay scope"/);
-  assert.match(toolbar, /<ReplayModeMenu/);
-  assert.doesNotMatch(toolbar, />\s*Cloud layouts unavailable\s*</);
-  assert.match(toolbar, /title=\{.*cloud.*layout/i);
-  assert.match(toolbar, /disabled[\s\S]*aria-label=\{layoutMenuLabel\("Cloud layouts unavailable"/);
+  assert.match(layoutMenu, /bg-terminal-pressed text-ink/);
+  assert.match(layoutMenu, /LAYOUT_MENU_PRESETS/);
+  assert.match(layoutMenu, /setChartLayoutPreset\(preset\)/);
+  assert.doesNotMatch(layoutMenu, /layoutMenuLabel\("Replay scope"/);
+  assert.match(chartControls, /<ReplayModeMenu/);
+  assert.doesNotMatch(layoutMenu, />\s*Cloud layouts unavailable\s*</);
+  assert.match(layoutMenu, /title=\{.*cloud.*layout/i);
+  assert.match(layoutMenu, /disabled[\s\S]*aria-label=\{layoutMenuLabel\("Cloud layouts unavailable"/);
 });
 
 test("layout preset glyphs encode the existing one, two, and four pane arrangements", () => {
@@ -78,14 +79,14 @@ test("layout icons use a single perimeter and pixel dividers instead of nested c
   assert.match(glyph,/layoutGlyphDividers/);
   assert.match(glyph,/viewBox=\{compact \? "0 0 19 17" : "-1 -1 21 19"\}/);
   assert.doesNotMatch(glyph,/strokeWidth="1"/);
-  assert.match(toolbar,/w-\[29px\] h-\[27px\]/);
-  assert.match(toolbar,/gap-\[10px\]/);
-  assert.doesNotMatch(toolbar,/layoutMenuLabel\("Chart arrangement", language\)/);
+  assert.match(layoutMenu,/h-\[27px\] w-\[29px\]/);
+  assert.match(layoutMenu,/gap-\[10px\]/);
+  assert.doesNotMatch(layoutMenu,/layoutMenuLabel\("Chart arrangement", language\)/);
 });
 
 test("replay scope belongs to a separate top replay arrow and shares the existing mode state",()=>{
   const menu=source("src/components/toolbar/ReplayModeMenu.tsx");
-  assert.match(toolbar,/data-toolbar-replay-controls[\s\S]*?data-toolbar-control="replay"[\s\S]*?<ReplayModeMenu/);
+  assert.match(chartControls,/data-toolbar-replay-controls[\s\S]*?data-toolbar-control="replay"[\s\S]*?<ReplayModeMenu/);
   assert.match(menu,/data-toolbar-control="replay-mode"/);
   assert.match(menu,/if \(layout === "single"\) return null/);
   // Every scope label comes from the message catalogue, so zh / zh-TW / ja / vi

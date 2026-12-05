@@ -5,9 +5,9 @@ authoritative for details.
 
 ## Product and repository
 
-- MarketLens is an MIT-licensed bilingual trading workspace for charting, replay, planning, alerts,
+- MarketX (forked from MarketLens) is an MIT-licensed bilingual trading workspace for charting, replay, planning, alerts,
   journaling, analytics, risk controls, and managed multi-account MT5 execution.
-- Canonical repository: `https://github.com/DEVfancybear/MarketLens` on branch `master`.
+- Canonical repository: `https://github.com/BFTwarrior/MarketX` on branch `main` (upstream origin: `DEVfancybear/MarketLens`).
 - The monorepo owns independent frontend, Go backend, Rust execution, Python/MT5 integration, and
   shared operational documentation boundaries.
 

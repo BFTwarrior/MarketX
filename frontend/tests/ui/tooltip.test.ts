@@ -45,7 +45,7 @@ test("toolbar and rail buttons wire shared TradingView dark hover tooltips witho
   const drawingRail = readFileSync("src/components/toolbar/DrawingRailControl.tsx", "utf8");
   const rightRail = readFileSync("src/components/layout/RightToolRail.tsx", "utf8");
   const indicatorMenu = readFileSync("src/components/toolbar/IndicatorMenu.tsx", "utf8");
-  const topToolbar = readFileSync("src/components/toolbar/TopToolbar.tsx", "utf8");
+  const topToolbar = readFileSync("src/components/toolbar/TopToolbarChartControls.tsx", "utf8");
   const symbolSearch = readFileSync("src/components/toolbar/SymbolSearch.tsx", "utf8");
   const css = readFileSync("src/app/globals.css", "utf8");
 
@@ -55,7 +55,7 @@ test("toolbar and rail buttons wire shared TradingView dark hover tooltips witho
   assert.match(css, /\[data-tv-tooltip\]/);
 
   assert.match(toolbarButton, /useHoverTooltip/);
-  assert.match(toolbarButton, /title=\{tooltipOpen \? undefined : title\}/);
+  assert.match(toolbarButton, /title=\{(?:rest\.disabled \|\| )?tooltipOpen \? undefined : title\}/);
   assert.match(drawingRail, /placement:\s*"right"/);
   assert.match(drawingRail, /title=\{open \? undefined : \(title \?\? label\)\}/);
   assert.match(rightRail, /placement:\s*"left"/);

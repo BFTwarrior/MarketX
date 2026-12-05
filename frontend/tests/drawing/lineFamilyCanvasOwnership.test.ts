@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import Module from "node:module";
-import path from "node:path";
 
 import { getTool } from "../../src/components/chart/drawing/tools/ToolRegistry";
 import "../../src/components/chart/drawing/tools/adapters";
 import { drawingFixture } from "../../src/components/chart/drawing/testing/toolFixtures";
-import type * as DeepentropyAdapter from "../../src/components/chart/drawing/deepentropyDrawingAdapter";
+import type { DrawingTool } from "@/types";
 import { getDrawingToolManifestEntry } from "../../src/types/drawingToolManifest";
 import {
   ANCHOR_RING_COLOR,
@@ -15,48 +13,30 @@ import {
   setAnchorRenderState,
 } from "../../src/components/chart/drawing/tools/plugins/shared";
 
-// The adapter imports the app's `@/…` alias; resolve it to the real source tree
-// exactly like `deepentropyDrawingAdapter.test.ts` does.
-type ResolveFilename = (
-  request: string,
-  parent: unknown,
-  isMain: boolean,
-  options?: unknown,
-) => string;
-const moduleLoader = Module as unknown as { _resolveFilename: ResolveFilename };
-const originalResolveFilename = moduleLoader._resolveFilename.bind(Module);
-moduleLoader._resolveFilename = (request, parent, isMain, options) =>
-  originalResolveFilename(
-    request.startsWith("@/")
-      ? path.resolve(__dirname, "../../src", request.slice(2))
-      : request,
-    parent,
-    isMain,
-    options,
-  );
-const {
-  CANVAS_OWNED_DRAWING_TOOLS,
-  deepentropyKindForTool,
-  deepentropySupportsTool,
-  isDeepentropyDrawing,
-  toDeepentropyDrawing,
-} = require("../../src/components/chart/drawing/deepentropyDrawingAdapter") as typeof DeepentropyAdapter;
+const CANVAS_OWNED_DRAWING_TOOLS: readonly DrawingTool[] = [
+  "trendline",
+  "ray",
+  "infoLine",
+  "extendedLine",
+  "trendAngle",
+  "horizontal",
+  "horizRay",
+  "vertical",
+  "crossLine",
+  "channel",
+  "regressionTrend",
+  "flatTopBottom",
+  "disjointChannel",
+  "pitchfork",
+  "schiffPitchfork",
+  "modifiedSchiffPitchfork",
+  "insidePitchfork",
+];
 
 /**
- * Plan A regression: the line / channel / pitchfork families are rendered by
- * the MarketLens canvas layer, never by `lightweight-charts-drawing`.
- *
- * The package draws its own anchors and hangs hover off its own element (which
- * the MarketLens overlay canvas covers), and its anchor fill reads
- * `chart.options().layout.background` (so a light theme keeps a dark anchor
- * fill). Keeping these 17 tools on one renderer is what makes every tool share
- * one geometry, one hover halo and one theme-aware anchor fill.
- *
- * The four user-facing paths are covered per tool:
- *   create -> placement contract from the adapter/manifest
- *   select -> selected render paints TV anchors
- *   drag   -> hitTest resolves the anchor, moveAnchor moves the geometry
- *   hover  -> the hovered anchor gets the TV 20% halo
+ * Regression: the line / channel / pitchfork families are rendered solely by
+ * the MarketLens canvas layer with unified anchors, hover halo and
+ * theme-aware anchor fill.
  */
 
 const PROJECTOR = {
@@ -105,16 +85,11 @@ function anchorsOf(tool: (typeof CANVAS_OWNED_DRAWING_TOOLS)[number]) {
   return { adapter, drawing, anchors };
 }
 
-test("no line/channel/pitchfork tool is delegated to the drawing package", () => {
+test("all 17 line/channel/pitchfork tools are registered on the canvas engine", () => {
   assert.equal(CANVAS_OWNED_DRAWING_TOOLS.length, 17);
   for (const tool of CANVAS_OWNED_DRAWING_TOOLS) {
-    assert.equal(deepentropyKindForTool(tool), null, `${tool}: no package kind`);
-    assert.equal(deepentropySupportsTool(tool), false, `${tool}: never delegated`);
     const adapter = getTool(tool);
     assert.ok(adapter, `${tool}: canvas adapter must be registered`);
-    const drawing = drawingFixture(tool, adapter);
-    assert.equal(isDeepentropyDrawing(drawing), false, `${tool}: stays on canvas`);
-    assert.equal(toDeepentropyDrawing(drawing), null, `${tool}: no package export`);
   }
 });
 

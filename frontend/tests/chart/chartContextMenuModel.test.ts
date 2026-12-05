@@ -23,7 +23,7 @@ test("candle geometry distinguishes a wick hit from chart whitespace", () => {
 });
 
 test("right-click candle lookup uses the real left-axis width, not a hidden axis minimum", () => {
-  const source = readFileSync("src/components/chart/PriceChart.tsx", "utf8");
+  const source = readFileSync("src/components/chart/runtime/useChartContextMenus.ts", "utf8");
   const plotXAssignment = source.match(/const plotX = ([^;]+);/)?.[1];
   assert.equal(plotXAssignment, 'localX - chartPriceScaleRawWidth(chart, "left")');
 });

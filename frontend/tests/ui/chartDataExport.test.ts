@@ -8,7 +8,7 @@ import {
   moveChartExportFormatHighlight,
 } from "../../src/components/toolbar/chartDataExportModel";
 
-require("../support/installDom.ts");
+require("../support/installDom.js");
 
 const candles = [{ time: 86400, open: 1, high: 3, low: 0, close: 2, volume: 42 }];
 

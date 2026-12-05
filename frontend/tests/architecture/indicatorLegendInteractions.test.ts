@@ -11,7 +11,7 @@ const featureFlags = source("src/config/featureFlags.ts");
 const chartArea = source("src/components/chart/ChartArea.tsx");
 const layoutWorkspace = source("src/components/chart/ChartLayoutWorkspace.tsx");
 const paneHud = source("src/components/chart/ChartPaneHud.tsx");
-const settingsDialog = source("src/components/chart/settings/ChartSettingsDialog.tsx");
+const settingsDialog = source("src/components/chart/settings/ChartSettingsTabContent.tsx");
 const priceChart = source("src/components/chart/PriceChart.tsx");
 const indicatorLegend = source("src/components/chart/IndicatorLegend.tsx");
 
@@ -29,11 +29,11 @@ test("quick buy/sell HUD buttons are hidden behind the disabled feature flag", (
   // While the flag is off the settings toggles would be dead controls.
   assert.match(
     settingsDialog,
-    /CHART_TRADE_BUTTONS_ENABLED && checkbox\("买\/卖按钮", draft\.status\.buySellButtonsVisible/,
+    /CHART_TRADE_BUTTONS_ENABLED && <SettingsCheckbox label="买\/卖按钮" checked=\{draft\.status\.buySellButtonsVisible/,
   );
   assert.match(
     settingsDialog,
-    /CHART_TRADE_BUTTONS_ENABLED && checkbox\("买\/卖按钮", draft\.trading\.buySellButtonsVisible/,
+    /CHART_TRADE_BUTTONS_ENABLED && <SettingsCheckbox label="买\/卖按钮" checked=\{draft\.trading\.buySellButtonsVisible/,
   );
 });
 
