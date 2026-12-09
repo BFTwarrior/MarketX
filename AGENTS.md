@@ -14,7 +14,10 @@ follow day to day.
   Electron-style bloat; the installer stays in the CC Switch size class
   (a few MB to tens of MB).
 - The previous codebase lives in **BFTwarrior/MarketX-Archive** (private).
-  It is a read-only reference for behavior and regression comparison only.
+  During the transition it remains the owner's live trading version —
+  necessary maintenance only, no new features — and serves as the
+  reference implementation for behavior and regression comparison. It
+  becomes a read-only archive once the new version takes over live trading.
   The upstream project (MarketLens by DEVfancybear) is severed completely:
   no merges, no tracking, no PRs. Only the MIT license notice is retained,
   as the license legally requires.
