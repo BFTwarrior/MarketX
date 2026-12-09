@@ -1,0 +1,16 @@
+/node_modules/
+/target/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+/frontend/.next/
+/frontend/.next-*/
+/frontend/coverage/
+/frontend/playwright-report/
+/frontend/test-results/
+/frontend/.env.local
+/frontend/.env.*.local
+/.env
+/.env.*
+!/.env.example
+*.tsbuildinfo

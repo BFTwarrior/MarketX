@@ -1,0 +1,10 @@
+﻿{
+    "schemaVersion":  2,
+    "fileName":  "MarketLensExecutionEA.ex5",
+    "eaVersion":  "1.26",
+    "compilerVersion":  "5.0.0.6122",
+    "compilerSha256":  "F6423FCDB64D9C47B00FBB5ACD5F6DC64DCE506497E7EA6E7A19C2CB57A7C113",
+    "compilerSignerSubject":  "CN=MetaQuotes Ltd., O=MetaQuotes Ltd., S=Lemesos, C=CY",
+    "sourceSha256":  "6BE082BD48D4BFA312E34E7F0B87BCF2DD6B99AA376901A34D1046BB25B8BBCB",
+    "binarySha256":  "FCF60C64764055A6545BFBA1287C33E3F34F63FAC006F8C04474FD4AD74262E0"
+}

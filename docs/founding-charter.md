@@ -3,10 +3,12 @@
 > 状态：已入新仓（`BFTwarrior/MarketX` 的 `docs/founding-charter.md`，与新仓
 > AGENTS.md 配套）。盘点基线为 2026-12-08 旧仓 HEAD `3b484e9`；其后旧仓
 > HEAD 推进至 `a18f976` 并以此版本改名归档。
-> 核心决定：**Rust 内核、整体工程骨架与前端外壳全部从零开始写**（前端整体重写
-> 系 2026-12-09 推翻原"前端保留"决定，理由是旧前端上游影子过重、TradingView
-> 风格不纯，见第九节）。现有仓库不再做改名或渐进重构，而是降为参考实现；
-> 新写的部分按自己的命名、架构和习惯从头建。
+> Core decision: Build the Rust kernel and project scaffold from scratch. Current
+> owner-authored X implementation code is the highest authority. Make a targeted
+> refactor to unify inconsistent styling while adapting it to Tauri/Rust. Preserve
+> owner-compared icons and their pixel placement, verified behavior, and existing
+> visual design. Tests and documentation are supporting evidence and may be wrong
+> or stale. MarketLens is upstream; X is owner-authored.
 
 ---
 
@@ -21,18 +23,18 @@ MarketX 脱胎于上游 MarketLens（DEVfancybear）：产品名、仓库名改�
 - **架构**：绘图层、Pine 引擎、状态管理等核心实现都是上游的做事方法，
   本方的分叉（编译式 Pine、绘图控制点层）是在别人地基上打的补丁，越补越拧巴。
 
-结论（所有者拍板）：不再在别人的后端与工程地基上继续修补，Rust 内核、整体
-工程骨架与前端外壳按自己的定位全部从零重写；旧仓库保留为行为规格与经验库。
-前端原定原样继承，2026-12-09 所有者以"上游影子过重、TradingView 风格不纯"
-为由推翻该决定，改为整体重写（见第九节）。
+结论（所有者拍板）：不在上游的后端与工程地基上继续修补，Rust 内核和工程
+骨架从零建设；前端使用所有者自写的 X 项目作为实现与视觉基线，保留已对齐
+TradingView 的图标、位置、尺寸与交互，只统一实际不一致的风格并逐步适配新架构。
+旧仓库作为补充行为证据与经验库。
 
 ## 二、新项目定位
 
 - **名称**：对外显示名 Market X；GitHub 新仓为 `BFTwarrior/MarketX`
   （仓库名不能带空格），旧仓已改名 `BFTwarrior/MarketX-Archive` 并设私有
   （2026-12-09 已执行，见第九节）。
-  新模块和新包名从第一天起就用自己的命名体系；新前端同样全量执行，
-  不设命名白名单（前端整体重写后已无存量代码可豁免）。
+  新模块和新包名从第一天起就用自己的命名体系；X 中已有的所有者自写前端
+  可保留既有标识，新写代码遵守新命名规则。
 - **一句话定位**：TradingView 级的图表与交易工作站：深度图表、Pine 脚本引擎、
   Market Replay、多账户 MT5 执行，一体化。
 - **目标用户**：其他交易者 —— 这是一个要交付给别人用的**产品**（所有者 2026-12-08 拍板）。
@@ -42,17 +44,17 @@ MarketX 脱胎于上游 MarketLens（DEVfancybear）：产品名、仓库名改�
   仓库 LICENSE 为 MIT（Copyright (c) 2026 DEVfancybear），MIT 要求所有副本保留
   该版权声明与许可文本 —— 这是分发产品的法律义务，不是可选致谢。
 - **产品形态：桌面程序**（所有者 2026-12-08 拍板）。交付物是装在用户机器上的
-  桌面应用，不是浏览器里打开的网页应用。开发环境是 Windows + WSL：
-  智能体（Z Code、Codex 等）仍在 Windows 侧运行，代码与构建放进 WSL 里做。
+  桌面应用，不是浏览器里打开的网页应用。仓库操作、检索、编辑、Git、构建和测试
+  一律在 WSL 中执行；Windows 文件通过 WSL 挂载路径访问。
 - **体积红线**：禁止 Cherry 式做法（Electron 把整个 Chromium 打进安装包的做法，
   旧仓 cherry-ai-connect 即此教训）。标杆是 CC Switch 那种迷你桌面程序：
   系统 WebView + 原生壳（Tauri 路线：Rust 核心 + 系统自带 WebView2），
   安装包以"几 MB 到十几 MB"为合格线，而不是一两百 MB。
   这条与第四节"精益求精"是同一条原则的产品级落地。
 - **产品化含义**：
-  - 新写的内核代码、EA 产物名、新协议字段与新前端存储键全部用 `marketx`
-    命名空间；前端整体重写后不再保留旧存储键，所有者本人的设置与布局
-    在新版中重新建立（旧版过渡期内照常可用，不受影响）；
+  - 新写的内核代码、EA 产物名、新协议字段与新前端存储键全部用 marketx
+    命名空间；X 中既有所有者设置和布局先盘点，再以保留数据的方式适配到
+    新存储边界；归档仓对外部用户的数据迁移仍不在本项目范围内；
   - 旧版没有所有者之外的用户（2026-12-08 确认），**不做面向外部用户的数据迁移、
     不做导入器**；新内核数据从新 schema 起步。
 
@@ -81,18 +83,19 @@ MarketX 脱胎于上游 MarketLens（DEVfancybear）：产品名、仓库名改�
 
 | 资产 | 用途 |
 |---|---|
-| 行为与回归测试（frontend/tests、replay-client-boundary 等） | 新代码的行为契约：同一场景，输出必须对齐 |
-| `tradingview设计规范/SKILL.md` | 视觉对齐的量测标准，新 UI 的验收尺 |
-| 网格对齐成果（nativeTimeGrid、uniformDistribution 结论，提交 aeecbc7 / 4c65ae0） | 已踩过的坑与验证过的方法，新图表层直接采用结论 |
-| 前端整体（含现有绘图工具与 K 线形态） | 行为规格与经验库：新前端从零重写的对齐依据；绘图系统经验、控制点层与真机验收清单用作重写规格与验收尺，不再原样搬入代码 |
+| **Primary — current owner-authored X implementation code** | Highest authority for existing frontend behavior and visual design. |
+| **Supporting — X tests and documentation** | Corroborate the current implementation and help identify behavior; they may be wrong or stale and never override code. |
+| Repository-local TradingView design-spec skill/reference | Measurement guide only; use it to compare measured details, but never to override current X implementation code. |
+| Grid-alignment findings (nativeTimeGrid, uniformDistribution; commits aeecbc7 / 4c65ae0) | Supporting engineering evidence for chart-grid behavior; verify claims against current X code. |
+| Archived repository and a18f976 | Supplemental behavior evidence only; it never outranks current X code or makes owner-authored X code upstream code. |
 | Pine 支持矩阵（docs/PINE_V6_SUPPORT_MATRIX.md 等） | Pine 引擎的范围基线 |
 | MT5 系列 runbook 与验证记录（docs/MT5_*、agent-evidence） | 执行链的坑位图，新实现逐项对照 |
 | AGENTS.md（现行版） | 工作纪律直接继承：gauntlet、EVIDENCE、无自动推送、行情红线 |
 | 数据库迁移 0001–0044 与数据模型 | 仅作数据模型参考；新 schema 从零建（已定，见第九节） |
 
-**新写代码明确不继承**：MarketLens 命名、两套状态文件体系、old-coder 档案、
-DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端整体重写后
-此条全量适用，不再有保留项与命名白名单。
+**明确不引入上游 MarketLens 代码、品牌、命名或设计习惯**。X 文件夹是所有者
+自写的前端基线，应保留可兼容的实现。两套状态文件体系、old-coder 档案、
+DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
 
 ## 四、立项原则（全文以新仓库 AGENTS.md 为准，此处列纲）
 
@@ -108,9 +111,13 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
    各设备上的本地副本、云盘副本都只是工作副本，不构成"版本"；出现分歧，
    一律以 GitHub 为准对齐。没推上 GitHub 的改动，视为不存在 —— 这条同时是
    对"代码散落多台设备、各版本不一致"的根治。
-7. **旧仓为谶**：每个从零重写的模块动手前，先去旧仓看它怎么实现、踩过什么坑、
-   留了什么测试；学经验，不抄代码。此条适用于全部模块，前端在内，
-   不再有保留项。
+7. **Frontend implementation authority**: Current owner-authored X implementation
+   code is the highest authority for existing frontend behavior and visuals. Tests
+   and documentation are supporting evidence and may be wrong or stale. If a test
+   conflicts with current code, follow the code and correct the test after confirming
+   the discrepancy. Do not change code merely to satisfy an unverified test. The
+   repository-local TradingView design-spec skill/reference is a measurement guide
+   only; the archived upstream is supplemental evidence.
 8. **文档语言分工**（2026-12-08 定）：给用户看的用中文（README、发布说明、用户手册）；
    给项目用的用英文（AGENTS.md、架构与设计文档、任务记录、状态文件）。文件名与目录名
    一律英文，不再出现中文目录名。
@@ -127,8 +134,8 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
   **> 800 行红区，禁止合入**。
 - 单函数目标 ≤ 80 行，超过 120 行必须拆。
 - 例外（登记制，不计上限）：生成代码、i18n 语言包、数据/常量表、数据库迁移文件；
-  测试文件放宽至 1,200 行。（前端整体重写后，原"前端存量文件"豁免已取消，
-  前端文件与内核文件同标准执行。）
+  测试文件放宽至 1,200 行。X 中继承的所有者自写前端文件登记为既有基线，
+  不要求为迁移而整体拆分；新文件与实质性重写遵守本节规模线。
 - 反向同样算臃肿：只有几十行、纯转发套娃的碎文件禁止 —— 拆分按职责拆，
   判据是"一个文件一个说得清的职责"，行数只是报警器。
 - **行数不是目标（2026-12-09 补）**：本专款管的是文件规模，不是鼓励把代码
@@ -160,8 +167,8 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
 - **仓内查重**：新代码内部重复率 **< 3%**，防在新仓里复制粘贴造轮子（与不堆积专款呼应）。
 - **豁免登记**：协议常量（MT5/交易所 API 字段）、接口与类型定义、测试场景
   （行为契约本应对齐）、i18n 数据 —— 这些"像"是合法对接，报备登记后不计，
-  但登记在案、可查可撤。（原"前端存量代码"最大豁免项已随 2026-12-09
-  前端整体重写决定取消，前端文件照查。）
+  但登记在案、可查可撤。X 中所有者自写的前端文件列入登记基线豁免，避免把与归档的相似度误判成
+  上游复用；新写文件仍执行跨仓查重。
 
 ### 规则底层化专款（2026-12-08 定）
 
@@ -188,14 +195,14 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
 
 | 环节 | 用什么 | 规矩 |
 |---|---|---|
-| UI 与图表风格 | **TradingView 设计规范技能**（旧仓 `tradingview设计规范/SKILL.md`） | 任何界面/图表动手前先读它，按它的量测标准做、按它验收；迁入新仓时目录英文化（如 `tradingview-design-spec/`），内容口径不变 |
+| UI and chart measurements | Current owner-authored X implementation code; repository-local design-spec reference is supplemental | Preserve X's current blue accent (#2962ff), owner-compared icons and pixel placement, verified behavior, and existing visual design. The skill is only a measurement guide and cannot override code; violet is not the primary or brand color. |
 | 写代码 | **待所有者后续指定** | 候选方案：Z Code / Codex 等智能体编码，并用子代理交叉审核（写的人和查的人分开）；定版前本行不作数，其余各行照常有效 |
 | 编程技能包 | **agent-skills**（`addyosmani/agent-skills`，Addy Osmani） | 2026-12-09 定：整包引入新仓作标准技能库，其余技能按需自取；其中 **5 个列为强制**，对应环节必须使用：`code-simplification`（简化与重构，可读性优先于行数）、`code-review-and-quality`（合并前评审）、`incremental-implementation`（增量实现、薄切片）、`debugging-and-error-recovery`（排障）、`test-driven-development`（逻辑开发与修 bug）。引入时固定版本，不跟随上游漂移 |
 | 开发执行环境 | Z Code / Codex 等智能体，Windows + WSL | 代码与构建在 WSL 里跑，智能体在 Windows 侧 |
 | 代码图谱 | codebase-memory | 见图谱专款：先建图、改完同步更新 |
 | 查重 | jscpd 类 token 查重工具 | 见查重专款：跨仓对照旧仓快照、仓内自查，进 CI |
 | 护栏执行 | `tools/guardrails/` 脚本 + GitHub Actions + 分支保护/CODEOWNERS | 见底层化专款：四层锁 |
-| 对齐验收 | 旧仓回归测试与证据记录 + 设计规范量测 | 每模块新旧同场景对比，结论写 EVIDENCE |
+| Alignment acceptance | Current X implementation code is authoritative; tests/docs, archive, and design measurements are supporting evidence | Preserve the current code's behavior and owner-compared visuals. When a test conflict is confirmed, correct the stale test; do not alter code to satisfy an unverified test. |
 
 ### 代码图谱专款（2026-12-08 定）
 
@@ -208,9 +215,10 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
 
 ### 命名规范（2026-12-08 定；仓库名 2026-12-09 补定）
 
-总原则：新写代码全英文；各语言按各自社区惯例，不自创风格（智能体跟着生态走
-最不容易写歪）；新标识统一 `marketx`，不许新增 MarketLens 残留、不许中文名、
-不许 `_v2` 式后缀。前端整体重写后无存量标识可保留，不设白名单。
+总原则：新写代码全英文；各语言按各自社区惯例，不自创风格；新标识统一
+marketx，不新增 MarketLens 命名，不许中文名和 _v2 式后缀。X 中所有者自写的
+既有标识可保留在迁移基线；新存储命名使用 marketx，若需读取旧 marketlens 键，
+必须经明确的数据迁移或兼容读取，不得静默丢弃。
 
 - **品牌**：对外显示名 `Market X`；代码、包、产物里统一小写连写 `marketx`。
 - **仓库名**：GitHub 仓库名不允许空格。旧仓改名为 `BFTwarrior/MarketX-Archive`
@@ -220,9 +228,10 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
   编译器会对不合规命名发警告，等于免费护栏）。
 - **TS/React（外壳）**：组件 PascalCase（`ChartCanvas.tsx`）、hook `useXxx`、
   普通文件与函数 camelCase、类型 PascalCase。
-- **产物与数据**：EA 为 `MarketXExecutionEA`；数据库 `marketx.db`；新存储键
-  `marketx.*`；用户配置目录 `MarketX`。新前端存储键统一 `marketx.*`，
-  不保留旧 `marketlens.*` 键。
+- **产物与数据**：EA 为 MarketXExecutionEA；数据库 marketx.db；新存储键 marketx.*；
+  用户配置目录 MarketX。迁移时将 X 的既有 marketlens.* 键映射到 marketx.* 并保留用户数据；
+  不把旧命名继续作为新存储的命名空间。
+- **注释与文档字符串**：一律使用英文。
 - **文档**：惯例名英文大写（`AGENTS.md`、`README.md`、单一 `STATUS.md`），
   普通文档 kebab-case 英文名。
 
@@ -235,35 +244,52 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
   必须能脱离界面被独立测试、独立验证。
 - **外壳（WebView 里的 React 界面）**：只负责呈现与交互。外壳与内核只许通过
   Tauri command（invoke）通信，不许绕过内核自己存数据、自己算核心逻辑。
-- **推论**：分层让外壳在架构上可以独立替换而不伤内核；本次立项外壳与内核
-  一并从零重写（外壳重写决定见第九节 2026-12-09 条）。出 bug 先分层定位，
-  不许跨层打补丁（与不堆积专款呼应）。外壳重写的风格基准是 TradingView
-  设计规范技能：旧前端"风格不纯"正是本次推翻继承的理由之一，新外壳的
-  视觉与交互逐项按该规范量测验收。
+- **推论**：分层让外壳在架构上可以独立替换而不伤内核；本次从零建设 Rust
+  内核与工程骨架，外壳以所有者自写的 X 前端为基线逐步适配。出 bug 先分层定位，
+  不许跨层打补丁（与不堆积专款呼应）。Use the repository-local TradingView
+  design-spec skill/reference only as a measurement guide. Current X implementation
+  code is authoritative; tests and documentation support it and may be wrong or
+  stale. This is a targeted refactor to unify inconsistent styling while preserving
+  owner-compared icons and their pixel placement, verified behavior, and existing
+  visual design.
   旧项目里这层边界是散的（图表运行时、Pine、Rust 执行层各自为政），
   新项目从地基阶段就把边界立死。
 
-## 五、重写的范围与顺序（内核与外壳全部从零）
+## 五、建设与迁移的范围及顺序
 
-按依赖顺序逐个模块立项，每个模块过自己的对齐验收才算完成（新旧同场景对比）。
-范围口径：Rust 内核、整体工程骨架与前端外壳全部从零写（前端整体重写系
-2026-12-09 推翻原"前端保留"决定，见第九节）；旧仓只作行为规格与经验来源。
+Build modules in dependency order and accept each against its own evidence. Build the
+Rust kernel and project scaffold from scratch. For the frontend, current owner-authored
+X implementation code is the highest authority. Tests and documentation are supporting
+evidence and may be wrong or stale. The repository-local TradingView design-spec
+skill/reference is a measurement guide only; the archived upstream is supplemental.
+Perform a targeted refactor to unify inconsistent styling while preserving
+owner-compared icons and their pixel placement, verified behavior, and existing
+visual design. Keep X's current blue accent (#2962ff); violet is not the primary or
+brand color. Adapt runtime boundaries to Tauri/Rust.
+
 
 1. **地基**：仓库脚手架、CI、命名与目录规范、AGENTS.md、单一状态文档体系、
    `.codebase-memory/` 快照入库（旧仓已在归档前补上，新仓从第一天起持续入库）；
    以及规则底层化四层落地（护栏脚本、CI 强制、分支保护、CODEOWNERS，见第四节专款）
    —— 护栏必须在第一个业务模块之前就位，否则等于没锁。
-2. **前端外壳从零重写**：新前端从第一天起就以 Tauri invoke 对接内核
-   （不存在"连接层适配"一说）；视觉与交互以 TradingView 设计规范为唯一
-   基准逐项量测，不带入旧前端的上游结构与样式习惯。旧前端只作行为规格。
-3. **行情数据层**：前端 store 从零写；内核侧 MT5 数据通道从零，
+2. **Frontend targeted refactor and adaptation**: Current owner-authored X
+   implementation code is the highest authority. Tests and documentation are
+   supporting evidence and may be wrong or stale. Unify inconsistent styling in
+   thin slices while preserving owner-compared icons and pixel placement, verified
+   behavior, and existing visual design, including X's blue accent (#2962ff).
+   Violet is not the primary or brand color. Adapt Next.js, Go/HTTP, and browser-only
+   boundaries to Tauri invoke and the Rust kernel. The repository-local
+   TradingView design-spec skill/reference is a measurement guide only; the
+   archived upstream is supplemental only.
+3. **行情数据层**：逐步迁移并适配 X 中已有的 owner-authored frontend store；
+   内核侧 MT5 数据通道从零，中心化 store 与 WebSocket 管理口径不变。
    中心化 store 与 WebSocket 管理的口径不变。
-4. **图表呈现**：从零重写；网格像素自适应等已验证结论（见第三节资产表）
-   作为规格采用，结论要、代码不抄；内核侧图表计算从零并与之对齐验收。
-5. **绘图系统**：随前端整体从零重写。旧仓的工具行为、控制点层经验与
-   真机验收清单是重写规格，逐项对齐验收。文件夹定式：重写后的每个绘图
-   工具与 K 线形态各自一个文件夹（实现、属性面板、测试同夹），不再采用
-   单文件实现 —— 前端整体重写后已无"存量"可言，此式全量适用。
+4. **图表呈现**：迁移并保留 X 已有的图表实现、TradingView 对齐设置与验证过的
+   网格处理；只修正确认存在的样式不一致和新架构边界。内核侧图表计算从零建设，
+   与前端数据契约对齐验收。
+5. **绘图系统**：迁移 X 中所有者自写的绘图工具、控制点、属性面板和 K 线形态，
+   保留其已验证交互；仅做风格一致性和 Tauri 架构适配。今后新增的每个工具与
+   K 线形态各自一个文件夹（实现、属性面板、测试同夹），不为此强行拆动存量实现。
 6. **Pine 引擎**：内核侧从零，按支持矩阵分级实现，编译式路线（本方分叉已验证的方向）。
    Pine 指标实行**双形态**（2026-12-08 定）：源码按文件夹/模块拆分维护（同上，
    为后期修改方便）；对外分享打包成 **zip 包**（脚本 + 依赖资源 + 说明一次打包，
@@ -274,11 +300,12 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
    用户看到的、传播的、保存的都是它；打开编辑或运行时，系统**自动展开**成
    文件夹工作区，保存时再自动打包回去，转换全程对用户无感
    （如 docx/vsix 之于 zip 的关系）。
-7. **Market Replay**：客户端随前端从零重写；内核侧回放数据服务从零。
+7. **Market Replay**：客户端基于 X 中已有实现逐步迁移并适配；内核侧回放数据服务从零建设。
 8. **MT5 执行链**：EA、桥接、托管 worker；新 EA 命名 `MarketXExecutionEA`，
    与旧 EA 的共存/切换单独成项。
-9. **账户与设置**：内核与前端新数据统一用 `marketx.*` 命名空间，从零建闭环；
-   旧版设置与布局不迁移（前端整体重写的既定代价），在新版中重新建立。
+9. **账户与设置**：内核数据与新协议统一用 marketx 命名空间；先盘点 X
+   中现有设置/布局的归属与存储方式，再决定对应的 Tauri 迁移方案，避免误删所有者
+   自己已有的工作成果。
 10. **产品化收尾**：升级路径、发布说明、安装包体积核查。
 
 ## 六、版本规范（所有者 2026-12-08 定）
@@ -300,7 +327,11 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
 
 ## 八、验收标准（总）
 
-1. 功能清单逐项与旧仓对齐（图表、绘图、Pine、Replay、MT5 执行、设置闭环）。
+1. Use the current owner-authored X implementation code as the highest authority
+   for frontend behavior and visual acceptance (charts, drawings, Pine, Replay, MT5
+   execution, and settings). Tests and documentation support it and may be wrong or
+   stale; archived tests are supplemental. Confirm discrepancies before correcting
+   stale tests, and do not change code merely to satisfy an unverified test.
 2. CI 全绿、typecheck 0 error、全部回归测试通过；关键场景有新旧对比证据。
 3. 新写代码、新文件与新仓自有文档无 MarketLens 命名（含前端存储键与
    设计系统目录，统一 `marketx` 命名空间）；LICENSE 中的 DEVfancybear
@@ -313,9 +344,9 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
 **已拍板（2026-12-08）**
 - **定位**：做成产品，给其他交易者用。
 - **与上游关系**：彻底断开，不合并、不跟踪、不提 PR。
-- **重构深度**：Rust 内核架构、整体工程骨架与前端外壳全部从零重写
-  （前端原定原样继承，2026-12-09 推翻，见"前端整体重写"条）。旧仓库转
-  参考实现，不再做改名重构（处置节奏见"旧仓处置"条）。
+- **重构深度**：Rust 内核和工程骨架从零建设；前端以 X 文件夹的所有者自写
+  实现为基线迁移并统一不一致风格。2026-12-09 的前端整体重写决定后经所有者澄清
+  来源后已被最新条目取代。归档仓为补充参考，不再做改名重构（处置节奏见“旧仓处置”条）。
 
 **已拍板（追加）**
 - 2026-12-08 **产品形态**：桌面程序；开发环境 Windows + WSL（智能体在 Windows 侧，
@@ -352,20 +383,24 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
   严格分层，只许 Tauri command 通信，内核可脱离外壳独立测试（见第四节专款）。
 - 2026-12-08 **代码图谱**：必须用 codebase-memory 维护代码图谱并随仓入库，
   图谱与代码不一致视为未完成（见第四节专款）。
-- 2026-12-08 **工具链与分工**：UI/图表必用 TradingView 设计规范技能；图谱、查重、
-  护栏各有指定工具（见第四节工具链专款）。**写代码的分工待所有者后续指定**
-  （候选：Z Code / Codex 编码 + 子代理审核），暂不入已定事项。
+- 2026-12-08 **Toolchain and roles**: Use the repository-local TradingView
+  design-spec skill/reference as a UI/chart measurement guide, as qualified by the
+  latest X ownership decision: current X implementation code has highest authority;
+  tests and documentation are supporting evidence and may be wrong or stale. The
+  skill cannot override current code. Code-graph, duplication, and guardrail tools
+  are specified in the toolchain section. Coding assignments remain for the owner.
 - 2026-12-08 **GitHub 唯一锚点**：代码状态永远以 GitHub 版本为准，本地与云盘副本
   只是工作副本；没推上 GitHub 的改动视为不存在（见第四节原则 6）。
 - 2026-12-08 **绘图工具与形态结构**：今后新增的每个工具、每个 K 线形态单独
   一个文件夹，不再单文件实现；Pine 指标双形态 —— 源码拆分维护、对外分享打包 zip、
   兼容导入社区单文件 `.pine`；且 zip 为产品内包机制：存储/展示层是 zip 包，
   编辑/运行层自动展开为文件夹，系统双向自动转换（见第五节第 5、6 项）。
-- 2026-12-09 **存量绘图工具与 K 线形态不重写**（已被下方"前端整体重写"条
-  推翻）：所有者再次明确，前端不用重写，
+- 2026-12-09 **存量绘图工具与 K 线形态不重写**（历史决定；现行适配范围见最新的
+  X 前端所有权与迁移条目）：所有者再次明确，前端不用重写，
   其中现有绘图工具不用重写、现有 K 线形态不用重写，均随前端原样搬入。
   文件夹定式只适用于今后新增，不为此回头拆分、搬动或改造存量。
-- 2026-12-08 **前端保留**（已被下方"前端整体重写"条推翻）：所有者明确"前端要保留，那是我花了大心思建立起来的"，
+- 2026-12-08 **前端保留**（历史决定；其保留方向由最新 X 前端迁移决定重申，
+  但须适配不一致风格与 Tauri/Rust 边界）：所有者明确"前端要保留，那是我花了大心思建立起来的"，
   口径定为**原样搬进新仓、代码不动**。由此产生的口径修正一并生效：
   ① "从零重写"的范围修正为**内核从零、外壳继承** —— 重写的是 Rust 内核与整体
   工程骨架，前端作为外壳整体搬入；② 前端存量代码登记为查重与代码规模两款的
@@ -393,22 +428,46 @@ DEEPSEEK.md 便签、PR-LIST 流程、`.claude` 提示词（已删）。前端�
   `code-review-and-quality`、`incremental-implementation`、
   `debugging-and-error-recovery`、`test-driven-development`；其余 21 个
   按需自取、不强制。引入时固定版本（见第四节工具链专款）。
-- 2026-12-09 **前端整体重写（推翻"前端保留"）**：所有者指出旧前端"上游的
-  影子很多、TradingView 风格不纯"，拍板推翻 2026-12-08"前端保留"与
-  2026-12-09 上午"存量绘图工具与 K 线形态不重写"两条，前端外壳整体
-  从零重写，绘图工具与 K 线形态在内。连带生效：① 重写范围改为内核、
-  骨架、外壳全部从零；② 前端存量代码的查重与代码规模**最大豁免取消**，
-  跨仓查重对前端文件照查；③ 命名白名单取消，新前端存储键与设计系统
-  目录统一 `marketx` 命名，旧设置不迁移；④ "连接层适配"一项作废，
-  新前端原生以 Tauri invoke 对接内核；⑤ 绘图工具/形态的文件夹定式
-  全量适用（重写后无存量）；⑥ 旧前端降为行为规格与经验来源，
-  已验证结论（网格对齐等）按规格采用，代码不抄。新仓 AGENTS.md
-  已同步修订。
+- 2026-12-09 **前端整体重写（已被最新所有者澄清取代）**：当时将 X
+  前端误认成带有 MarketLens 上游实现，因此决定从零重写并取消存量豁免。
+  所有者随后明确 MarketLens 才是上游，X 文件夹中的内容是其本人编写；本条仅作
+  历史记录，不再是现行规则，后续变更见紧接的“X 前端所有权与迁移”条目。
+
+
+- 2026-12-09 **开发期 Agent launcher**：所有者要求为开发期提供外置启动器，
+  方便 Codex/ZCode 操作 MarketX；正式软件发布时可移除，应用运行不得依赖它。
+  UI 自动化接口的选型与发布隔离方案见 docs/development/agent-automation.md。
+  当前建议为 Codex/ZCode 启动本机 stdio MCP，由外置 UI Automation 适配器操作
+  Windows 可访问性控件；WebDriver/DevTools 仅用于开发和测试，不进入发布包。
+- 2026-12-09 **X frontend ownership and migration (latest)**: The owner clarified
+  that MarketLens is the upstream project and the frontend in
+  C:/Users/Liu HuiXin/Desktop/X/ is owner-authored. X remains read-only; changes
+  are made in the MarketX workspace. Current owner-authored X implementation
+  code is the highest authority for frontend behavior and visual design. Tests
+  and documentation are supporting evidence and may be wrong or stale. If a test
+  conflicts with current code, follow the code and correct the test after
+  confirming the discrepancy; do not change code merely to satisfy an unverified
+  test. This is a targeted refactor to unify inconsistent styling while
+  preserving owner-compared icons and their pixel placement, verified behavior,
+  and existing visual design. Adapt Next.js, Go/HTTP, and browser-only boundaries
+  to Tauri invoke/Rust. The repository-local TradingView design-spec skill is a
+  measurement guide only, and the archived upstream is supplemental only. Keep
+  X's blue accent (#2962ff); violet is not the primary or brand color. Preserve
+  the distinct verified disabled/gray and fully hidden states. MarketLens is not
+  a code, brand, or style source. This decision takes precedence over conflicting
+  entries in the current AGENTS.md and this charter.
+
+- 2026-12-09 **Frontend-only phase scope**: For this milestone, complete the
+  frontend, removable development launcher, mouse-pointer seam, and stdio MCP
+  interface only. Do not implement a Rust backend or market-data service today.
+  The Vite/Edge preview must not fabricate candles or quotes.
 
 **待拍板**
 
-- （立项首轮问题已全部拍完。写代码的具体分工仍在第四节工具链专款中
-  标为待所有者后续指定，不属于本节未决问题。）
+- 开发期 launcher、外置 stdio MCP、固定 Edge 与 Windows UIA 最小工具集已
+  实现并记录于 docs/development/agent-automation.md。实时 UIA 读写验收状态以
+  STATUS.md 和该文档为准；评测轨迹收集范围仍待所有者明确。
+- 写代码的具体分工仍在第四节工具链专款中标为待所有者后续指定。
 
 
 ---

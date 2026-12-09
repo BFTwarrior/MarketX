@@ -1,0 +1,365 @@
+.copier {
+  --color-brand: var(--desk-selected);
+  --accent: var(--desk-selected);
+  --color-terminal-bg: var(--desk-surface);
+  --color-terminal-panel: var(--desk-surface);
+  --color-terminal-panel-2: var(--desk-chrome);
+  --color-terminal-border: var(--desk-line);
+  --color-terminal-border-strong: var(--desk-control-line);
+  --color-terminal-hover: var(--desk-hover);
+  --color-ink: var(--desk-text);
+  --color-ink-faint: var(--desk-muted);
+  --color-ink-muted: var(--desk-muted);
+  --copier-warning: #8a5900;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  container: copier / inline-size;
+}
+
+:global(.theme-dark) .copier {
+  --copier-warning: #f3b95f;
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--desk-line);
+}
+
+.tab {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding-inline: 12px;
+  border-radius: 4px 4px 0 0;
+  color: var(--desk-muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  background: var(--desk-hover);
+  color: var(--desk-text);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--desk-text);
+  font-weight: 600;
+}
+
+.tab[aria-selected="true"]::after {
+  position: absolute;
+  inset: auto 8px 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--desk-selected);
+  content: "";
+}
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--desk-surface);
+}
+
+.panel > div {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 14px 16px 20px;
+  overflow: auto;
+}
+
+.panel > div > div:first-child {
+  max-width: 1120px;
+  margin-inline: 0;
+}
+
+.panel h2 {
+  color: var(--desk-text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.panel :is(h3, h4) {
+  color: var(--desk-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.panel legend {
+  font-weight: 600;
+}
+
+.panel :is(button, input, select, summary, fieldset, details, [role="note"], [role="alert"]),
+.panel :is(:global(.rounded-xl), :global(.rounded-2xl)) {
+  border-radius: 5px;
+}
+
+/* Semantic state colors come from the existing status utilities. */
+.panel :is(:global(.text-amber-300), :global(.text-amber-400)) {
+  color: var(--copier-warning);
+}
+
+.panel :global(.text-sky-400) {
+  color: var(--desk-muted);
+}
+
+.panel [role="note"]:global(.bg-sky-500\/5) {
+  border-color: var(--desk-line);
+  background: var(--desk-chrome);
+}
+
+.panel :global(.border-dashed) {
+  border-style: solid;
+  border-color: var(--desk-line);
+  background: var(--desk-chrome);
+  color: var(--desk-muted);
+}
+
+.panel :is(input:not([type="checkbox"], [type="radio"]), select) {
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  border-color: var(--desk-control-line);
+  background: var(--desk-surface);
+  color: var(--desk-text);
+  font-size: 13px;
+}
+
+.panel :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--desk-selected);
+}
+
+.panel :is(input, select):disabled {
+  background: var(--desk-chrome);
+  color: var(--desk-muted);
+}
+
+.panel button:global(.bg-brand) {
+  background: var(--desk-selected);
+  color: var(--desk-selected-text);
+}
+
+.panel button:global(.bg-brand):hover:enabled {
+  background: color-mix(in srgb, var(--desk-selected) 86%, var(--desk-surface));
+  opacity: 1;
+}
+
+.panel :is(button:global(.border-terminal-border-strong), summary):hover:not(:disabled) {
+  border-color: var(--desk-control-line);
+  background: var(--desk-hover);
+  color: var(--desk-text);
+}
+
+.panel button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+
+.panel button:disabled:global(.bg-brand) {
+  border: 1px solid var(--desk-line);
+  background: var(--desk-chrome);
+  color: var(--desk-muted);
+  opacity: 1;
+}
+
+.tab:focus-visible,
+.panel:focus-visible,
+.panel :is(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel :global(.animate-spin) {
+    animation: none;
+  }
+}
+
+/* Guide groups and cards share the desk surface and separator. */
+.guide header {
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--desk-line);
+  border-radius: 0;
+  background: none;
+}
+
+.guide header > div > span,
+.guide article > div > span:first-child {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--desk-hover);
+  color: var(--desk-text);
+}
+
+.guide header > div > div > span {
+  color: var(--desk-muted);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.guide article {
+  min-height: 0;
+  padding: 12px;
+  border-color: var(--desk-line);
+  background: var(--desk-chrome);
+}
+
+.guide article > div > span:last-child {
+  border-color: var(--desk-line);
+  background: var(--desk-surface);
+  color: var(--desk-muted);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.guide article ul {
+  margin-block: 8px 12px;
+}
+
+.guide article button {
+  align-self: flex-start;
+  min-height: 34px;
+}
+
+.guide section:global(.rounded-2xl) {
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--desk-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.guide section[aria-labelledby="copier-guide-prerequisites-title"] div:global(.rounded-xl) {
+  min-height: 0;
+}
+
+.guide section[aria-labelledby="copier-guide-steps-title"] li {
+  padding: 8px 10px;
+}
+
+/* Keep the group rail and its current selection readable in both themes. */
+.continuous aside button[aria-pressed] {
+  min-height: 0;
+  padding: 9px 10px;
+  border-color: var(--desk-line);
+  background: var(--desk-surface);
+}
+
+.continuous aside button[aria-pressed]:hover {
+  background: var(--desk-hover);
+}
+
+.continuous aside button[aria-pressed="true"] {
+  border-color: var(--desk-control-line);
+  background: var(--desk-hover);
+  box-shadow: inset 2px 0 var(--desk-selected);
+}
+
+.continuous :is(fieldset, details):global(.border) {
+  border-color: var(--desk-line);
+  background: var(--desk-surface);
+}
+
+.continuous details summary {
+  min-height: 40px;
+}
+
+.continuous label:has(> input[type="checkbox"]):global(.border) {
+  min-height: 0;
+}
+
+.continuous div:has(> aside) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.continuous div:has(> aside) > section {
+  container: copier-editor / inline-size;
+}
+
+@container copier (min-width: 850px) {
+  .continuous div:has(> aside) {
+    grid-template-columns: 224px minmax(0, 1fr);
+  }
+
+  .continuous aside > div:nth-child(2) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.oneShot > div > div > div:first-child {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--desk-line);
+}
+
+.oneShot div:has(> [id^="copy-target-status-"]) {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  background: var(--desk-chrome);
+}
+
+.oneShot div:has(> [id^="copy-target-status-"]) > :is(label, select) {
+  min-width: 0;
+}
+
+.oneShot div:has(> [id^="copy-target-status-"]) > label:first-child {
+  min-height: 36px;
+}
+
+.oneShot div:has(> [id^="copy-target-status-"]) > :is([id^="copy-target-status-"], div:last-child) {
+  grid-column: 1 / -1;
+}
+
+@container copier (min-width: 640px) {
+  .oneShot div:has(> [id^="copy-target-status-"]) {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container copier (max-width: 639px) {
+  .guide :is(:global(.sm\:grid-cols-2), :global(.lg\:grid-cols-2), :global(.xl\:grid-cols-4)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oneShot div:global(.lg\:items-center) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container copier (max-width: 849px) {
+  .guide div:has(> section[aria-labelledby="copier-guide-steps-title"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container copier-editor (max-width: 720px) {
+  .continuous :is(:global(.lg\:grid-cols-3), :global(.lg\:grid-cols-4), :global(.lg\:grid-cols-5)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container copier-editor (max-width: 380px) {
+  .continuous :is(:global(.sm\:grid-cols-2), :global(.lg\:grid-cols-3), :global(.lg\:grid-cols-4), :global(.lg\:grid-cols-5)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

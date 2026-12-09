@@ -1,0 +1,11 @@
+{
+    "schema_version": 2,
+    "commit": "",
+    "indexed_at": "2026-12-09T10:32:17Z",
+    "project": "MarketX-current-rewrite",
+    "nodes": 15052,
+    "edges": 54022,
+    "original_size": 40501248,
+    "compressed_size": 7740336,
+    "compression_level": 9
+}

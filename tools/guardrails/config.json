@@ -1,0 +1,107 @@
+{
+  "source": {
+    "roots": [
+      "frontend",
+      "crates"
+    ],
+    "extensions": [
+      ".ts",
+      ".tsx",
+      ".js",
+      ".jsx",
+      ".mjs",
+      ".cjs",
+      ".mts",
+      ".cts",
+      ".rs",
+      ".css",
+      ".scss"
+    ],
+    "ignoredDirectories": [
+      ".git",
+      ".next",
+      ".next-prod",
+      ".test-build",
+      "build",
+      "coverage",
+      "dist",
+      "node_modules",
+      "target"
+    ]
+  },
+  "lineCount": {
+    "target": 400,
+    "hard": 800,
+    "testHard": 1200,
+    "testDirectories": [
+      "test",
+      "tests",
+      "__tests__"
+    ],
+    "testFileMarkers": [
+      ".test.",
+      ".spec.",
+      "_test."
+    ],
+    "exemptDirectories": [
+      "constants",
+      "data",
+      "generated",
+      "i18n",
+      "locale",
+      "locales",
+      "migrations"
+    ],
+    "generatedFileMarkers": [
+      ".generated."
+    ]
+  },
+  "naming": {
+    "allowedPathPattern": "^[A-Za-z0-9._/-]+$",
+    "bannedTerms": [
+      "marketlens"
+    ],
+    "scanCommentsForCjk": true,
+    "scanIdentifiersForNonAscii": true
+  },
+  "duplication": {
+    "threshold": 3,
+    "minTokens": 50,
+    "minLines": 5,
+    "formats": [
+      "javascript",
+      "jsx",
+      "typescript",
+      "tsx",
+      "rust",
+      "css",
+      "scss"
+    ],
+    "ignorePatterns": [
+      "**/.next/**",
+      "**/.next-prod/**",
+      "**/.test-build/**",
+      "**/build/**",
+      "**/coverage/**",
+      "**/dist/**",
+      "**/node_modules/**",
+      "**/target/**",
+      "**/*.test.*",
+      "**/*.spec.*",
+      "**/*_test.*",
+      "**/__tests__/**",
+      "**/test/**",
+      "**/tests/**",
+      "**/i18n/**",
+      "**/locale/**",
+      "**/locales/**",
+      "**/data/**",
+      "**/constants/**",
+      "**/generated/**",
+      "**/migrations/**"
+    ]
+  },
+  "baseline": {
+    "path": "tools/guardrails/legacy-baseline.json"
+  }
+}

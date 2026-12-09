@@ -1,0 +1,744 @@
+import { apiWebSocketUrl } from "@/services/api/client";
+import {
+  closeReplaySession,
+  createReplaySession,
+  forkReplaySession,
+  getReplayEvents,
+  getReplaySession,
+  getReplayTrackBars,
+  sendReplayCommand,
+  type CreateReplaySessionInput,
+  type ReplayCommandInput,
+  type ReplayCommandResult,
+  type ReplayBar,
+  type ReplayEventEnvelope,
+  type ReplaySessionSnapshot,
+} from "@/services/api/resources/replayApi";
+import {
+  replayClientStore,
+  type ReplayClientStore,
+} from "@/store/replayClientStore";
+import { withReplayVersionRetry } from "./replayCommandRetry";
+import {
+  recoverableReplayTrack,
+  replayTrackIdentity,
+  type ReplayUnavailableTrack,
+} from "./replayAvailability";
+import { replayErrorMessage } from "./replayErrorMessage";
+import { TrailingReplayCommand } from "./trailingReplayCommand";
+import { getMarketDataState } from "@/store/marketDataStore";
+import { getMarketSymbol } from "@/services/market-data/symbols";
+import { RECONNECT_BACKOFF_MS } from "@/types/marketData";
+import { getDefaultStore } from "jotai";
+import { activeChartSlotAtom } from "@/store/replayLayoutStore";
+import {
+  isLocalBarReplaySession,
+  LocalBarReplay,
+  localBarReplayCadenceMs,
+  replayBarsByTrack,
+} from "./localBarReplay";
+import type { Candle, Timeframe } from "@/types";
+
+type ReplayBarsByTrack = Record<string, ReplayBar[]>;
+
+interface PreparedReplayProjection {
+  snapshot: ReplaySessionSnapshot;
+  barsByTrack: ReplayBarsByTrack;
+}
+
+function snapshotWithoutInitialBars(
+  snapshot: ReplaySessionSnapshot,
+): ReplaySessionSnapshot {
+  if (!snapshot.tracks.some((track) => track.initialBars !== undefined)) {
+    return snapshot;
+  }
+  return {
+    ...snapshot,
+    tracks: snapshot.tracks.map((track) => {
+      const next = { ...track };
+      delete next.initialBars;
+      return next;
+    }),
+  };
+}
+
+async function prepareReplayProjection(
+  snapshot: ReplaySessionSnapshot,
+): Promise<PreparedReplayProjection> {
+  const hasEmbeddedBars = snapshot.tracks.every((track) =>
+    Array.isArray(track.initialBars)
+  );
+  if (hasEmbeddedBars) {
+    return {
+      snapshot: snapshotWithoutInitialBars(snapshot),
+      barsByTrack: Object.fromEntries(
+        snapshot.tracks.map((track) => [track.id, [...track.initialBars!]]),
+      ),
+    };
+  }
+
+  const responses = await Promise.all(snapshot.tracks.map((track) =>
+    getReplayTrackBars(snapshot.id, track.id)
+  ));
+  return {
+    snapshot: snapshotWithoutInitialBars(snapshot),
+    barsByTrack: Object.fromEntries(
+      responses.map((response) => [response.trackId, response.bars]),
+    ),
+  };
+}
+
+export class ReplaySocket {
+  private socket: WebSocket | null = null;
+  private stopped = false;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * How many consecutive reconnects have failed, used to index the shared
+   * backoff schedule. Reset to zero on a successful open so a later drop starts
+   * from the short delay again instead of inheriting an old, long one.
+   */
+  private reconnectAttempt = 0;
+  private applyChain = Promise.resolve();
+
+  constructor(
+    private readonly sessionId: string,
+    private readonly store: ReplayClientStore = replayClientStore,
+  ) {}
+
+  async connect(prepared?: PreparedReplayProjection): Promise<void> {
+    this.stopped = false;
+    this.store.setConnection("connecting");
+    try {
+      const projection = prepared ?? await prepareReplayProjection(
+        await getReplaySession(this.sessionId),
+      );
+      this.store.replaceSession(projection.snapshot, projection.barsByTrack);
+      this.open(projection.snapshot);
+    } catch (error) {
+      this.store.setConnection(
+        "error",
+        replayErrorMessage(error, "Replay connection failed"),
+      );
+      throw error;
+    }
+  }
+
+  stop(): void {
+    this.stopped = true;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.reconnectAttempt = 0;
+    this.socket?.close();
+    this.socket = null;
+    this.store.setConnection("disconnected");
+  }
+
+  /**
+   * Schedules the next reconnect attempt using the shared backoff schedule.
+   *
+   * Before this existed the class used two hard-coded delays (1000ms on close,
+   * 3000ms on a failed reconnect) and retried forever at that fixed rate. A
+   * backend outage therefore produced one request per second per open replay tab,
+   * with no ceiling and no spread — every tab retrying in lockstep.
+   *
+   * The schedule itself is not new: `RECONNECT_BACKOFF_MS` already backs all four
+   * market-data providers. This class was the only WebSocket client that ignored
+   * it. Walking the same array keeps one policy in one place instead of two.
+   *
+   * `reconnectAttempt` is monotonic until a successful open, so the delay grows
+   * 1s → 2s → 5s → 10s → 30s and then holds at 30s.
+   */
+  private scheduleReconnect(): void {
+    if (this.reconnectAttempt > RECONNECT_BACKOFF_MS.length - 1) {
+      this.reconnectAttempt = RECONNECT_BACKOFF_MS.length - 1;
+    }
+    const delay =
+      RECONNECT_BACKOFF_MS[
+        Math.min(this.reconnectAttempt, RECONNECT_BACKOFF_MS.length - 1)
+      ];
+    this.reconnectAttempt += 1;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      void this.reconnect();
+    }, delay);
+  }
+
+  private open(snapshot: ReplaySessionSnapshot): void {
+    if (this.stopped) return;
+    const url = apiWebSocketUrl(
+      `replay/sessions/${encodeURIComponent(this.sessionId)}/stream?afterSeq=${snapshot.lastEventSeq}`,
+    );
+    const socket = new WebSocket(url);
+    this.socket = socket;
+    socket.onopen = () => {
+      this.reconnectAttempt = 0;
+      this.store.setConnection("connected");
+    };
+    socket.onmessage = (message) => {
+      this.applyChain = this.applyChain.then(() =>
+        this.handle(JSON.parse(String(message.data)) as ReplayEventEnvelope),
+      ).catch((error) => {
+        this.store.setConnection(
+          "error",
+          replayErrorMessage(error, "Invalid Replay event"),
+        );
+        socket.close();
+      });
+    };
+    socket.onerror = () => this.store.setConnection("error", "replay socket error");
+    socket.onclose = () => {
+      if (this.socket === socket) this.socket = null;
+      if (!this.stopped) {
+        this.store.setConnection("disconnected");
+        this.scheduleReconnect();
+      }
+    };
+  }
+
+  private async reconnect(): Promise<void> {
+    if (this.stopped) return;
+    try {
+      const projection = await prepareReplayProjection(
+        await getReplaySession(this.sessionId),
+      );
+      this.store.replaceSession(projection.snapshot, projection.barsByTrack);
+      this.open(projection.snapshot);
+    } catch (error) {
+      this.store.setConnection("error", replayErrorMessage(error, "Replay reconnect failed"));
+      this.scheduleReconnect();
+    }
+  }
+
+  private async handle(event: ReplayEventEnvelope): Promise<void> {
+    if (event.type === "snapshot") {
+      const projection = await prepareReplayProjection(
+        event.payload as ReplaySessionSnapshot,
+      );
+      this.store.replaceSession(projection.snapshot, projection.barsByTrack);
+      return;
+    }
+    const result = this.store.applyEvent(event);
+    if (result !== "gap") {
+      if (result === "applied" && event.type === "track.reset") {
+        const trackId = (event.payload as { trackId?: string }).trackId;
+        if (trackId) await this.hydrateTrack(trackId);
+      }
+      if (result === "applied" && isTradingEvent(event.type)) {
+        await this.replaceFromServer();
+      }
+      return;
+    }
+    this.store.setConnection("recovering");
+    const after = this.store.getState().snapshot?.lastEventSeq ?? 0;
+    const recovered = await getReplayEvents(this.sessionId, after);
+    for (const missing of recovered) {
+      const applied = this.store.applyEvent(missing);
+      if (applied === "gap" || applied === "invalid") {
+        await this.replaceFromServer();
+        break;
+      }
+      if (applied === "applied" && missing.type === "track.reset") {
+        const trackId = (missing.payload as { trackId?: string }).trackId;
+        if (trackId) await this.hydrateTrack(trackId);
+      }
+    }
+    const retry = this.store.applyEvent(event);
+    if (retry === "gap") await this.replaceFromServer();
+    this.store.setConnection("connected");
+  }
+
+  private async replaceFromServer(): Promise<void> {
+    const projection = await prepareReplayProjection(
+      await getReplaySession(this.sessionId),
+    );
+    this.store.replaceSession(projection.snapshot, projection.barsByTrack);
+  }
+
+  private async hydrateTrack(trackId: string): Promise<void> {
+    const response = await getReplayTrackBars(this.sessionId, trackId);
+    this.store.replaceBars(response.sessionId, response.trackId, response.bars);
+  }
+}
+
+let activeSocket: ReplaySocket | null = null;
+let lifecycleVersion = 0;
+let commandSequence = 0;
+let commandQueue = Promise.resolve<unknown>(undefined);
+let localBarReplay: LocalBarReplay | null = null;
+let localPlaybackTimer: ReturnType<typeof setTimeout> | null = null;
+let localSessionSequence = 0;
+
+function stopLocalPlaybackTimer(): void {
+  if (localPlaybackTimer !== null) clearTimeout(localPlaybackTimer);
+  localPlaybackTimer = null;
+}
+
+function publishLocalReplay(): ReplaySessionSnapshot {
+  if (!localBarReplay) throw new Error("Local OHLC Replay session is unavailable.");
+  const snapshot = localBarReplay.snapshot();
+  replayClientStore.replaceSession(snapshot, replayBarsByTrack(localBarReplay));
+  replayClientStore.setConnection("connected");
+  return snapshot;
+}
+
+function scheduleLocalPlayback(): void {
+  stopLocalPlaybackTimer();
+  const snapshot = localBarReplay?.snapshot();
+  if (!localBarReplay || snapshot?.status !== "playing") return;
+  const intervalMs = localBarReplayCadenceMs(snapshot.speed);
+  localPlaybackTimer = setTimeout(() => {
+    localPlaybackTimer = null;
+    if (!localBarReplay || replayClientStore.getState().snapshot?.id !== snapshot.id) return;
+    localBarReplay.advancePlaybackBar();
+    publishLocalReplay();
+    scheduleLocalPlayback();
+  }, intervalMs);
+}
+
+function createLocalBarsSession(input: CreateReplaySessionInput): void {
+  if (input.start.kind !== "time") throw new Error("Local OHLC Replay requires a selected UTC time.");
+  const tracks = input.tracks.map((track) => {
+    const marketSymbol = getMarketSymbol(track.symbol);
+    if (marketSymbol?.provider !== "binance" && !/^BINANCE:/i.test(track.symbol.trim())) {
+      throw new Error("Local OHLC Replay supports Binance tracks only; mixed data sources are unavailable.");
+    }
+    const candles = getMarketDataState().getCandles(track.symbol, track.chartTimeframe as Timeframe) as Candle[];
+    return { ...track, candles: candles.map((candle) => ({ ...candle })) };
+  });
+  const startTime = Date.parse(input.start.time) / 1000;
+  const clockSlot = getDefaultStore().get(activeChartSlotAtom);
+  const id = `local-bars:${Date.now().toString(36)}:${++localSessionSequence}`;
+  const next = new LocalBarReplay({
+    sessionId: id,
+    startTime,
+    speed: input.speed ?? 1,
+    tracks,
+    clockSlot,
+  });
+  // Local OHLC replay always follows the chart candle. An interval retained
+  // from a previous backend session must not prevent startup or imply ticks.
+  localBarReplay = next;
+  publishLocalReplay();
+}
+
+function runLocalReplayCommand(
+  sessionId: string,
+  type: ReplayCommandInput["type"],
+  payload?: Record<string, unknown>,
+): ReplayCommandResult {
+  if (!localBarReplay || localBarReplay.snapshot().id !== sessionId) {
+    throw new Error("Local OHLC Replay session is unavailable.");
+  }
+  const value = payload ?? {};
+  switch (type) {
+    case "play":
+      localBarReplay.setPlaying(true);
+      break;
+    case "pause":
+      localBarReplay.setPlaying(false);
+      break;
+    case "step":
+      localBarReplay.step(typeof value.count === "number" ? value.count : 1);
+      break;
+    case "seek": {
+      const time = typeof value.time === "string" ? Date.parse(value.time) / 1000 : Number.NaN;
+      localBarReplay.seek(time);
+      break;
+    }
+    case "restart":
+      localBarReplay.restart();
+      break;
+    case "set_speed":
+      localBarReplay.setSpeed(typeof value.speed === "number" ? value.speed : Number.NaN);
+      break;
+    case "set_replay_interval":
+      localBarReplay.setReplayInterval(typeof value.replayInterval === "string" ? value.replayInterval : "");
+      break;
+    case "place_order":
+    case "cancel_order":
+    case "close_position":
+    case "update_order":
+    case "reset_trading":
+      throw new Error("Trading is unavailable in local OHLC Replay; no order was sent.");
+    default:
+      throw new Error(`Command ${type} is unavailable in local OHLC Replay.`);
+  }
+
+  const snapshot = publishLocalReplay();
+  if (snapshot.status === "playing") scheduleLocalPlayback();
+  else stopLocalPlaybackTimer();
+  return {
+    commandId: `local-command:${snapshot.version}`,
+    status: "applied",
+    duplicate: false,
+    snapshot,
+  };
+}
+const REPLAY_CONTROL_IDLE_MS = 300;
+// Discrete toolbar actions should leave the browser in the same frame. Keep a
+// tiny trailing window so double-clicks can still coalesce without adding the
+// old 300 ms tax before every backend-owned Play or Step.
+const REPLAY_ACTION_IDLE_MS = 24;
+
+function commandKey(type: string): string {
+  commandSequence += 1;
+  return `replay:${type}:${Date.now().toString(36)}:${commandSequence}`;
+}
+
+async function hydrateSnapshotBars(snapshot: ReplaySessionSnapshot): Promise<void> {
+  await Promise.all(snapshot.tracks.map(async (track) => {
+    const response = await getReplayTrackBars(snapshot.id, track.id);
+    replayClientStore.replaceBars(response.sessionId, response.trackId, response.bars);
+  }));
+}
+
+export async function sendVersionedReplayCommand(
+  sessionId: string,
+  type: ReplayCommandInput["type"],
+  payload?: Record<string, unknown>,
+  scope = "control",
+): Promise<ReplayCommandResult> {
+  const snapshot = replayClientStore.getState().snapshot;
+  if (!snapshot || snapshot.id !== sessionId) {
+    throw new Error("Replay session is unavailable");
+  }
+  if (isLocalBarReplaySession(sessionId)) {
+    if (scope === "trading") {
+      throw new Error("Trading is unavailable in local OHLC Replay; no order was sent.");
+    }
+    return runLocalReplayCommand(sessionId, type, payload);
+  }
+  return withReplayVersionRetry(
+    snapshot.version,
+    (expectedVersion, attempt) => sendReplayCommand(sessionId, {
+      idempotencyKey: commandKey(`${scope}:${type}:${attempt}`),
+      expectedVersion,
+      type,
+      payload,
+    }),
+    async () => {
+      const fresh = await getReplaySession(sessionId);
+      replayClientStore.replaceSnapshot(fresh);
+      return fresh.version;
+    },
+  );
+}
+
+async function activateSnapshot(
+  snapshot: ReplaySessionSnapshot,
+  expectedLifecycle: number,
+): Promise<void> {
+  const prepared = await prepareReplayProjection(snapshot);
+  if (expectedLifecycle !== lifecycleVersion) {
+    await closeReplaySession(snapshot.id).catch(() => undefined);
+    return;
+  }
+  activeSocket?.stop();
+  const socket = new ReplaySocket(snapshot.id);
+  activeSocket = socket;
+  await socket.connect(prepared);
+}
+
+/** Create the only active backend-owned Replay session. */
+export async function startReplaySession(
+  input: CreateReplaySessionInput,
+): Promise<void> {
+  const expectedLifecycle = ++lifecycleVersion;
+  cancelPendingReplayControls();
+  const previousId = replayClientStore.getState().snapshot?.id;
+  activeSocket?.stop();
+  activeSocket = null;
+  stopLocalPlaybackTimer();
+  localBarReplay = null;
+  replayClientStore.setUnavailableTracks([]);
+  replayClientStore.setConnection("connecting");
+  if (previousId && !isLocalBarReplaySession(previousId)) {
+    void closeReplaySession(previousId).catch(() => undefined);
+  }
+
+  const hasBinanceTrack = input.tracks.some(
+    (track) => getMarketSymbol(track.symbol)?.provider === "binance" || /^BINANCE:/i.test(track.symbol.trim()),
+  );
+  if (hasBinanceTrack) {
+    try {
+      createLocalBarsSession(input);
+      return;
+    } catch (error) {
+      if (expectedLifecycle !== lifecycleVersion) return;
+      replayClientStore.clear();
+      replayClientStore.setConnection(
+        "error",
+        replayErrorMessage(error, "Local OHLC Replay session could not be created"),
+      );
+      throw error;
+    }
+  }
+
+  let request = input;
+  const unavailableTracks: ReplayUnavailableTrack[] = [];
+  try {
+    while (true) {
+      try {
+        const snapshot = await createReplaySession(request);
+        await activateSnapshot(snapshot, expectedLifecycle);
+        return;
+      } catch (error) {
+        const unavailable = recoverableReplayTrack(error, request);
+        if (!unavailable || expectedLifecycle !== lifecycleVersion) throw error;
+        const identity = replayTrackIdentity(unavailable);
+        const remaining = request.tracks.filter((track) =>
+          replayTrackIdentity(track) !== identity
+        );
+        if (remaining.length === request.tracks.length || remaining.length === 0) {
+          throw error;
+        }
+        unavailableTracks.push(unavailable);
+        replayClientStore.setUnavailableTracks(unavailableTracks);
+        request = { ...request, tracks: remaining };
+      }
+    }
+  } catch (error) {
+    if (expectedLifecycle !== lifecycleVersion) return;
+    replayClientStore.clear();
+    replayClientStore.setConnection(
+      "error",
+      replayErrorMessage(error, "Replay session could not be created"),
+    );
+    throw error;
+  }
+}
+
+/** Stop transport, clear the projection, and close the server session. */
+export async function exitReplaySession(): Promise<void> {
+  lifecycleVersion += 1;
+  cancelPendingReplayControls();
+  const sessionId = replayClientStore.getState().snapshot?.id;
+  activeSocket?.stop();
+  activeSocket = null;
+  stopLocalPlaybackTimer();
+  localBarReplay = null;
+  replayClientStore.clear();
+  if (sessionId && !isLocalBarReplaySession(sessionId)) {
+    await closeReplaySession(sessionId).catch(() => undefined);
+  }
+}
+
+/** Serialize commands so every request uses the latest authoritative version. */
+export function runReplayCommand(
+  type: ReplayCommandInput["type"],
+  payload?: Record<string, unknown>,
+): Promise<void> {
+  const requestedSessionId = replayClientStore.getState().snapshot?.id;
+  if (!requestedSessionId) return Promise.reject(new Error("Replay session is unavailable"));
+  const run = async () => {
+    const snapshot = replayClientStore.getState().snapshot;
+    if (snapshot?.id !== requestedSessionId) return;
+    if (!snapshot || snapshot.status === "closed" || snapshot.status === "failed") {
+      throw new Error("Replay session is unavailable");
+    }
+    const result = await sendVersionedReplayCommand(snapshot.id, type, payload);
+    if (replayClientStore.getState().snapshot?.id !== requestedSessionId) return;
+    if (isLocalBarReplaySession(requestedSessionId)) return;
+    const transportConnected = activeSocket !== null &&
+      replayClientStore.getState().connection === "connected";
+    if (!transportConnected) {
+      // The actor publishes ordered socket events before replying. Publishing
+      // the response snapshot here could still reach the store first, mark the
+      // in-flight events duplicate, and force a bars GET after every Step.
+      replayClientStore.replaceSnapshot(result.snapshot);
+      if (type === "step" || type === "seek" || type === "restart") {
+        await hydrateSnapshotBars(result.snapshot);
+      }
+    }
+  };
+  const next = commandQueue.then(run, run);
+  commandQueue = next.catch((error) => {
+    const current = replayClientStore.getState();
+    replayClientStore.setConnection(
+      current.connection,
+      replayErrorMessage(error, "Replay command failed"),
+    );
+  });
+  return next;
+}
+
+/** Freeze the client immediately, then confirm the pause with the backend. */
+async function refreshAfterOptimisticControlFailure(
+  sessionId: string,
+  ...keys: Array<"status" | "speed">
+): Promise<void> {
+  replayClientStore.clearOptimisticControls(...keys);
+  if (replayClientStore.getState().snapshot?.id !== sessionId) return;
+  if (isLocalBarReplaySession(sessionId)) return;
+  replayClientStore.replaceSnapshot(await getReplaySession(sessionId));
+}
+
+const playbackCommand = new TrailingReplayCommand<boolean>(
+  REPLAY_ACTION_IDLE_MS,
+  (_current, incoming) => incoming,
+  async (playing) => {
+    const sessionId = replayClientStore.getState().snapshot?.id;
+    if (!sessionId) return;
+    try {
+      await runReplayCommand(playing ? "play" : "pause");
+    } catch (error) {
+      await refreshAfterOptimisticControlFailure(sessionId, "status").catch(() => undefined);
+      throw error;
+    }
+  },
+);
+
+export function setActiveReplayPlaying(playing: boolean): Promise<void> {
+  const snapshot = replayClientStore.getState().snapshot;
+  if (!snapshot) return Promise.reject(new Error("Replay session is unavailable"));
+  if (!playing && isLocalBarReplaySession(snapshot.id)) stopLocalPlaybackTimer();
+  replayClientStore.setOptimisticControls({ status: playing ? "playing" : "paused" });
+  return playbackCommand.schedule(playing);
+}
+
+export function pauseActiveReplay(): Promise<void> {
+  return setActiveReplayPlaying(false);
+}
+
+/** Coalesce noisy range-input events so Play never waits behind stale speed commands. */
+const speedCommand = new TrailingReplayCommand<{ sessionId: string; speed: number }>(
+  REPLAY_CONTROL_IDLE_MS,
+  (_current, incoming) => incoming,
+  async ({ sessionId, speed }) => {
+    if (replayClientStore.getState().snapshot?.id !== sessionId) return;
+    try {
+      await runReplayCommand("set_speed", { speed });
+    } catch (error) {
+      await refreshAfterOptimisticControlFailure(sessionId, "speed").catch(() => undefined);
+      throw error;
+    }
+  },
+);
+
+export function setActiveReplaySpeed(speed: number): Promise<void> {
+  const snapshot = replayClientStore.getState().snapshot;
+  if (!snapshot) return Promise.reject(new Error("Replay session is unavailable"));
+  if (!Number.isFinite(speed) || speed <= 0 || speed > 100) {
+    return Promise.reject(new Error("Replay speed must be between 0 and 100"));
+  }
+  replayClientStore.setOptimisticControls({ speed });
+  return speedCommand.schedule({ sessionId: snapshot.id, speed });
+}
+
+const restartCommand = new TrailingReplayCommand<string>(
+  REPLAY_ACTION_IDLE_MS,
+  (_current, incoming) => incoming,
+  async (sessionId) => {
+    if (replayClientStore.getState().snapshot?.id === sessionId) {
+      await runReplayCommand("restart");
+    }
+  },
+);
+
+export function restartActiveReplay(): Promise<void> {
+  const snapshot = replayClientStore.getState().snapshot;
+  if (!snapshot) return Promise.reject(new Error("Replay session is unavailable"));
+  playbackCommand.cancel();
+  stepCommand.cancel();
+  if (isLocalBarReplaySession(snapshot.id)) stopLocalPlaybackTimer();
+  replayClientStore.setOptimisticControls({ status: "paused" });
+  return restartCommand.schedule(snapshot.id);
+}
+
+/** Fork at a new UTC time; backward movement never restores a local clock. */
+export async function forkActiveReplay(time: string): Promise<void> {
+  const current = replayClientStore.getState().snapshot;
+  if (!current) throw new Error("Replay session is unavailable");
+  if (isLocalBarReplaySession(current.id)) {
+    await runReplayCommand("seek", { time: new Date(time).toISOString() });
+    return;
+  }
+  const expectedLifecycle = ++lifecycleVersion;
+  replayClientStore.setConnection("connecting");
+  try {
+    const snapshot = await forkReplaySession(current.id, time);
+    await activateSnapshot(snapshot, expectedLifecycle);
+    void closeReplaySession(current.id).catch(() => undefined);
+  } catch (error) {
+    if (expectedLifecycle === lifecycleVersion) {
+      replayClientStore.setConnection(
+        activeSocket ? "connected" : "error",
+        replayErrorMessage(error, "Replay fork failed"),
+      );
+    }
+    throw error;
+  }
+}
+
+/** Navigate forward in place and fork only when time actually moves backward. */
+export function moveActiveReplayTo(time: string): Promise<void> {
+  const snapshot = replayClientStore.getState().snapshot;
+  if (!snapshot) return Promise.reject(new Error("Replay session is unavailable"));
+  const target = Date.parse(time);
+  const current = Date.parse(snapshot.simulatedTime);
+  if (!Number.isFinite(target)) {
+    return Promise.reject(new Error("Replay time is invalid"));
+  }
+  if (target === current) return Promise.resolve();
+  return target < current
+    ? forkActiveReplay(new Date(target).toISOString())
+    : runReplayCommand("seek", { time: new Date(target).toISOString() });
+}
+
+async function executeReplayStep(count: number): Promise<void> {
+  if (count > 0) return runReplayCommand("step", { count });
+  const projection = replayClientStore.getState();
+  const track = projection.snapshot?.tracks[0];
+  if (!track) return Promise.reject(new Error("Replay track is unavailable"));
+  const bars = projection.barsByTrack[track.id] ?? [];
+  const currentIndex = bars.findLastIndex(
+    (bar) => Date.parse(bar.time) <= Date.parse(track.visibleThrough),
+  );
+  const target = bars[Math.max(0, currentIndex + count)];
+  if (!target) return Promise.resolve();
+  const trading = projection.snapshot?.trading;
+  const hasTradingState = Boolean(
+    trading?.fills.length ||
+    trading?.orders.length ||
+    trading?.positions.some((position) => Math.abs(position.netQuantity) > 1e-12),
+  );
+  return hasTradingState
+    ? forkActiveReplay(target.time)
+    : runReplayCommand("seek", { time: target.time });
+}
+
+const stepCommand = new TrailingReplayCommand<{ count: number; pauseFirst: boolean }>(
+  REPLAY_ACTION_IDLE_MS,
+  (current, incoming) => ({
+    count: (current?.count ?? 0) + incoming.count,
+    pauseFirst: Boolean(current?.pauseFirst || incoming.pauseFirst),
+  }),
+  async ({ count, pauseFirst }) => {
+    if (pauseFirst) await runReplayCommand("pause");
+    if (count !== 0) await executeReplayStep(count);
+  },
+);
+
+export function stepActiveReplay(count: number): Promise<void> {
+  const snapshot = replayClientStore.getState().snapshot;
+  if (!snapshot) return Promise.reject(new Error("Replay session is unavailable"));
+  const wasPlaying = snapshot.status === "playing";
+  playbackCommand.cancel();
+  if (isLocalBarReplaySession(snapshot.id)) stopLocalPlaybackTimer();
+  replayClientStore.setOptimisticControls({ status: "paused" });
+  return stepCommand.schedule({ count, pauseFirst: wasPlaying });
+}
+
+function cancelPendingReplayControls(): void {
+  playbackCommand.cancel();
+  speedCommand.cancel();
+  restartCommand.cancel();
+  stepCommand.cancel();
+}
+
+function isTradingEvent(type: string): boolean {
+  return type.startsWith("order.") || type === "fill.created" ||
+    type === "position.updated" || type === "account.updated" ||
+    type === "trading.reset";
+}

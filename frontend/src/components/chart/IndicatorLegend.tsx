@@ -1,0 +1,229 @@
+﻿import { Braces, Eye, EyeOff, Settings, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useAtomValue } from "jotai";
+import { authStatusAtom } from "@/store/authStore";
+import type { IndicatorConfig } from "@/types";
+import type { PineInputDefinition } from "@/services/pineRuntimeTypes";
+import type { IndicatorRuntimeDefinition } from "@/services/api/resources/indicatorRuntimeApi";
+import {
+  indicatorInputsFromConfig,
+  loadIndicatorDefinition,
+} from "@/services/indicatorDefinitions";
+import {
+  inputsInStatusLine,
+  valuesInStatusLine,
+} from "@/services/indicatorStyle";
+import { canShowPineSourceControls } from "@/services/privateWorkspaceAccess";
+import { useI18n } from "@/hooks/useI18n";
+import { ChartPopupSurface } from "./ChartPopupSurface";
+
+function pineLegendInputs(
+  indicator: IndicatorConfig,
+  definition: IndicatorRuntimeDefinition,
+): string {
+  const definitions: PineInputDefinition[] = definition.inputs;
+  if (definitions.length === 0) return "";
+  const values = indicatorInputsFromConfig(definition, indicator);
+  return definitions
+    .filter((input) => input.kind !== "bool" && input.kind !== "color")
+    .slice(0, 6)
+    .map((input) => values[input.key] ?? input.defaultValue)
+    .map((value) => String(value))
+    .join(" ");
+}
+
+export function indicatorLegendTitle(
+  indicator: IndicatorConfig,
+  valueText?: string,
+  definition?: IndicatorRuntimeDefinition,
+  displayNameOverride?: string,
+): string {
+  const base =
+    displayNameOverride ||
+    definition?.shortTitle ||
+    indicator.name ||
+    definition?.name ||
+    indicator.type;
+  const params =
+    inputsInStatusLine(indicator.styleValues)
+      ? definition
+        ? pineLegendInputs(indicator, definition)
+        : ""
+      : "";
+  const values =
+    valuesInStatusLine(indicator.styleValues) && valueText
+      ? valueText
+      : "";
+  return [base, params, values].filter(Boolean).join(" ");
+}
+
+export function IndicatorLegend({
+  className = "",
+  indicators,
+  onToggleVisibility,
+  onSettings,
+  onSource,
+  onRemove,
+  valueTextById,
+}: {
+  className?: string;
+  indicators: IndicatorConfig[];
+  onToggleVisibility: (indicator: IndicatorConfig) => void;
+  onSettings: (indicator: IndicatorConfig) => void;
+  onSource: (indicator: IndicatorConfig) => void;
+  onRemove: (id: string) => void;
+  valueTextById?: Record<string, string>;
+}) {
+  const { indicatorDisplayName } = useI18n();
+  const authStatus = useAtomValue(authStatusAtom);
+  const canShowSourceControls = canShowPineSourceControls(authStatus);
+  const [definitionsById, setDefinitionsById] = useState<
+    Record<string, IndicatorRuntimeDefinition>
+  >({});
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all(
+      indicators.map(async (indicator) => {
+        try {
+          const definition = await loadIndicatorDefinition({
+            indicatorType: indicator.type,
+            sourceCode: indicator.sourceCode,
+          });
+          return [indicator.id, definition] as const;
+        } catch {
+          return [
+            indicator.id,
+            {
+              type: indicator.type,
+              name: indicator.name || indicator.type,
+              overlay: !indicator.separatePane,
+              inputs: [],
+              styles: [],
+              requiresHistoryContext: indicator.requiresHistoryContext ?? false,
+              sourceAvailable: Boolean(indicator.sourceCode),
+            } satisfies IndicatorRuntimeDefinition,
+          ] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!cancelled) setDefinitionsById(Object.fromEntries(entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [indicators]);
+
+  if (indicators.length === 0) return null;
+
+  return (
+    <ChartPopupSurface
+      dragLabel="Move indicator legend"
+      handleClassName="indicator-legend-drag-handle"
+      data-indicator-legend
+      className={[
+        "relative flex max-w-full flex-col items-start gap-0.5 text-[12px] leading-none text-ink",
+        className,
+      ].join(" ")}
+    >
+      {indicators.map((indicator, index) => {
+        const visible = indicator.visible !== false;
+        const sourceEnabled = !!indicator.sourceCode;
+        const definition = definitionsById[indicator.id];
+        const rawBase =
+          definition?.shortTitle ||
+          indicator.name ||
+          definition?.name ||
+          indicator.type;
+        const localizedBase = indicatorDisplayName(
+          definition?.type || indicator.type,
+          rawBase,
+        );
+        const title = indicatorLegendTitle(
+          indicator,
+          valueTextById?.[indicator.id],
+          definition,
+          localizedBase,
+        );
+        return (
+          <div
+            key={indicator.id}
+            className="group flex h-6 max-w-full items-center gap-1 rounded-md px-1.5 transition-colors hover:bg-terminal-raised/85 focus-within:bg-terminal-raised/85"
+          >
+            <span
+              className={[
+                "min-w-0 truncate font-semibold",
+                visible ? "text-ink" : "text-ink-faint",
+              ].join(" ")}
+              title={title}
+            >
+              {title}
+            </span>
+            <LegendButton
+              title={visible ? "Hide indicator" : "Show indicator"}
+              onClick={() => onToggleVisibility(indicator)}
+            >
+              {visible ? <Eye size={14} /> : <EyeOff size={14} />}
+            </LegendButton>
+            <LegendButton
+              title="Indicator settings"
+              onClick={() => onSettings(indicator)}
+            >
+              <Settings size={14} />
+            </LegendButton>
+            {canShowSourceControls && (
+              <LegendButton
+                title={sourceEnabled ? "Open source code" : "Source unavailable"}
+                disabled={!sourceEnabled}
+                onClick={() => onSource(indicator)}
+              >
+                <Braces size={14} />
+              </LegendButton>
+            )}
+            <LegendButton
+              danger
+              title="Remove indicator"
+              onClick={() => onRemove(indicator.id)}
+            >
+              <Trash2 size={14} />
+            </LegendButton>
+          </div>
+        );
+      })}
+    </ChartPopupSurface>
+  );
+}
+
+function LegendButton({
+  children,
+  danger,
+  disabled,
+  title,
+  onClick,
+}: {
+  children: React.ReactNode;
+  danger?: boolean;
+  disabled?: boolean;
+  title: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      data-indicator-action
+      type="button"
+      title={title}
+      disabled={disabled}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!disabled) onClick();
+      }}
+      className={[
+        "flex h-5 w-5 items-center justify-center rounded-sm text-ink-muted opacity-0 transition hover:bg-terminal-hover hover:text-ink focus:opacity-100 disabled:cursor-default disabled:text-ink/25 disabled:hover:bg-transparent group-hover:opacity-100",
+        danger ? "hover:text-red-300" : "",
+      ].join(" ")}
+    >
+      {children}
+    </button>
+  );
+}

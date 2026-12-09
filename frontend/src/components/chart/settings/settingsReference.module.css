@@ -1,0 +1,19 @@
+.dialog.dialog {
+  min-height: min(562px, calc(100dvh - 122px));
+  max-height: min(958px, calc(100dvh - 122px));
+}
+
+.swatch {
+  background-image: none !important;
+  background-color: var(--surface-raised, #fff);
+}
+
+.swatch > span:first-child {
+  inset: 4px;
+  border-radius: 3px;
+}
+
+.referenceTab[aria-selected="true"] {
+  background-color: var(--hover);
+  color: var(--text);
+}

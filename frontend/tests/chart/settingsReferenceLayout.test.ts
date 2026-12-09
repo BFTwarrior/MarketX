@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+test("settings dialog keeps reference dimensions and modular controls", () => {
+  const dialog = readFileSync("src/components/chart/settings/ChartSettingsDialog.tsx", "utf8");
+  const shell = readFileSync("src/components/chart/settings/ChartSettingsDialogShell.tsx", "utf8");
+  const controls = readFileSync("src/components/chart/settings/ChartSettingsControls.tsx", "utf8");
+  const styles = readFileSync("src/components/chart/settings/settingsReference.module.css", "utf8");
+  assert.ok(dialog.includes("useChartSettingsDialogState"), "dialog state is isolated in a hook");
+  assert.ok(dialog.includes("ChartSettingsTabContent"), "tab content is isolated from the dialog shell");
+  assert.ok(shell.includes("w-[min(calc(100vw-24px),750px)]"), "750px reference shell");
+  assert.ok(!shell.includes("h-[min(906px"), "dialog height follows the active tab content");
+  assert.ok(shell.includes("styles.dialog"), "dialog uses its scoped height rule");
+  assert.ok(shell.includes("items-start") && shell.includes("py-[61px]"), "dialog keeps the TradingView top anchor");
+  assert.ok(styles.includes("min-height: min(562px, calc(100dvh - 122px))"), "dialog matches the compact reference height");
+  assert.ok(styles.includes("max-height: min(958px, calc(100dvh - 122px))"), "dialog matches the tall reference and stays within the viewport");
+  assert.ok(shell.includes("h-[68px]"), "68px header");
+  assert.ok(shell.includes("w-[226px]"), "226px navigation");
+  assert.ok(shell.includes("SettingsReferenceIcon"), "reference navigation outlines");
+  assert.ok(shell.includes("min-h-[67px]"), "67px footer");
+  assert.ok(shell.includes("h-[34px] w-14"), "34 by 56 action buttons");
+  assert.ok(shell.includes("role=\"tab\""), "settings categories expose tab semantics");
+  assert.match(shell, /selected\s*\?\s*"font-semibold"/, "selected tab typography stays in the component");
+  assert.ok(!shell.includes("bg-[#f1f1f1]") && !shell.includes("text-[#202124]"), "selected tab colors come from the theme token rule");
+  assert.ok(styles.includes("background-color: var(--hover)") && styles.includes("color: var(--text)"), "selected tab preserves each theme's active colors");
+  assert.ok(!controls.includes("mb-1 flex min-h-10"), "no extra gap between 40px tabs");
+  assert.ok(controls.includes("accent-ink"), "native controls use neutral ink accent");
+  assert.ok(!controls.includes("accent-brand"), "settings controls do not use brand blue");
+  assert.ok(controls.includes("<Dropdown"), "settings use the shared anchored dropdown");
+  assert.ok(controls.includes("panelClassName=\"z-[120]"), "settings dropdown appears above the modal surface");
+  assert.ok(controls.includes("role=\"listbox\""), "settings dropdown exposes listbox semantics");
+  assert.ok(!controls.includes("<select value="), "settings do not render browser-native select menus");
+  assert.ok(controls.includes("grid-cols-[166px_150px]"), "settings controls match the reference form columns");
+  assert.ok(shell.includes("bg-ink text-sm font-medium text-terminal-panel"), "confirm action uses the reference neutral fill");
+  assert.ok(!shell.includes("bg-brand"), "settings actions do not use brand blue");
+  assert.ok(!controls.includes("focus:ring-brand"), "settings focus rings use neutral ink");
+});

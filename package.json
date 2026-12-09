@@ -1,0 +1,16 @@
+{
+  "name": "marketx",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test:guardrails": "node --test tools/guardrails/tests/*.test.mjs",
+    "guardrails": "node tools/guardrails/check.mjs"
+  },
+  "devDependencies": {
+    "jscpd": "5.4.3"
+  }
+}

@@ -1,0 +1,1133 @@
+@import 'tailwindcss';
+
+/*
+  Bind Tailwind's `dark:` variant to the app's theme class, not the OS
+  preference. Without this, a dark-OS machine running the light terminal would
+  still receive every `dark:` utility (and vice versa), which is exactly the
+  "one black panel on a white app" mismatch this theme layer must prevent.
+*/
+@custom-variant dark (&:where(.theme-dark, .theme-dark *));
+
+/* Font stack and light-surface ink observed in the reference chart UI. */
+[data-top-toolbar],
+[data-bottom-workspace],
+[data-bottom-dock],
+.chart-hud,
+.theme-light .chart-time-toolbar,
+[data-dropdown-portal],
+[data-tv-tooltip],
+.platform-dialog,
+[role="menu"] {
+  font-family: var(--font-sans);
+}
+
+.theme-light [data-top-toolbar],
+.theme-light .chart-hud,
+.theme-light .chart-time-toolbar,
+.theme-light [data-dropdown-portal],
+.theme-light .platform-dialog {
+  --text-rgb: 15 15 15;
+  --text-muted-rgb: 112 112 112;
+  --text-faint-rgb: 112 112 112;
+}
+
+@theme {
+  --color-terminal-bg: rgb(var(--bg-rgb));
+  --color-terminal-panel: rgb(var(--panel-rgb));
+  --color-terminal-panel-2: rgb(var(--panel-2-rgb));
+  --color-terminal-panel-3: rgb(var(--panel-3-rgb));
+  --color-terminal-raised: rgb(var(--surface-raised-rgb));
+  --color-terminal-border: rgb(var(--border-rgb));
+  --color-terminal-border-strong: rgb(var(--border-strong-rgb));
+  --color-terminal-hover: rgb(var(--hover-rgb));
+  --color-terminal-pressed: rgb(var(--pressed-rgb));
+  --color-terminal-scrim: var(--scrim);
+
+  --color-ink: rgb(var(--text-rgb));
+  --color-ink-muted: rgb(var(--text-muted-rgb));
+  --color-ink-faint: rgb(var(--text-faint-rgb));
+
+  --color-brand: rgb(var(--accent-rgb));
+  --color-brand-hover: var(--accent-hover);
+
+  /*
+    Toolbar chrome tokens, resolved from TradingView's own stylesheet layer
+    (evidence/b2-tv-palette.json: --color-toolbar-* → --color-cold-gray-*).
+    The top toolbar is NOT painted with the panel hover/pressed tokens — TV
+    gives it a colder, flatter ramp so the strip reads as chrome, not a card.
+  */
+  --color-toolbar-hover: rgb(var(--toolbar-hover-rgb));
+  --color-toolbar-active: rgb(var(--toolbar-active-rgb));
+  --color-toolbar-active-hover: rgb(var(--toolbar-active-hover-rgb));
+  /* An OPENED control (rail button whose panel is showing) uses a different
+     token than a pressed segment: --color-toolbar-opened-element-bg, which
+     resolves to the same value as hover in both themes. Kept separate because
+     the top toolbar's pressed token (#ebebeb / #303030) is visibly darker. */
+  --color-toolbar-opened: rgb(var(--toolbar-opened-rgb));
+  --color-toolbar-divider: rgb(var(--toolbar-divider-rgb));
+  --color-toolbar-capsule: rgb(var(--toolbar-capsule-rgb));
+  --color-toolbar-capsule-hover: rgb(var(--toolbar-capsule-hover-rgb));
+  --color-toolbar-ink: rgb(var(--toolbar-ink-rgb));
+
+  --color-bull: rgb(var(--bull-rgb));
+  --color-bear: rgb(var(--bear-rgb));
+  --color-bos: rgb(var(--bos-rgb));
+  --color-choch: rgb(var(--choch-rgb));
+  --color-fvg: rgb(var(--fvg-rgb));
+  --color-ob: rgb(var(--ob-rgb));
+  --color-liquidity: rgb(var(--liquidity-rgb));
+
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1rem;
+
+  --default-transition-duration: 160ms;
+
+  --radius-terminal: 10px;
+
+  --shadow-terminal: var(--shadow-panel);
+  --shadow-popover: 0 2px 8px #00000014;
+  --shadow-accent: var(--glow-accent);
+  --shadow-floating: var(--shadow-panel);
+  --shadow-glow: var(--glow-accent);
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/* =========================================================
+   THEME TOKENS — TradingView-style professional dark theme
+   ========================================================= */
+:root,
+.theme-dark {
+    color-scheme: dark;
+    /* Neutral chrome ramp observed in TradingView's dark workspace. */
+    --bg: #000;
+    --panel: #131313;
+    --panel-2: #222;
+    --panel-3: #303030;
+    --surface-raised: #222;
+    --border: #303030;
+    --border-strong: #464646;
+    --hover: #303030;
+    --pressed: #464646;
+    --text: #f2f2f2;
+    --text-muted: #b8b8b8;
+    --text-faint: #a8a8a8;
+    /* Keep the lighter brand color for readable links on dark surfaces. */
+    --accent: #4c8dff;
+    --accent-hover: #74a8ff;
+    --accent-soft: rgba(76, 141, 255, 0.16);
+    --accent-contrast: #ffffff;
+    --bull: #26a69a;
+    --bear: #ef5350;
+    --bos: #6f9cff;
+    --choch: #f3b95f;
+    --fvg: #5ec8ff;
+    --ob: #b47cff;
+    --liquidity: #f177c2;
+    --chart-bg: #000000;
+    --scrim: rgba(2, 5, 12, 0.72);
+    --shadow-color: rgba(0, 0, 0, 0.46);
+    --shadow-panel: 0 14px 44px var(--shadow-color);
+    --glow-accent: 0 0 0 1px rgba(76,141,255,.24), 0 10px 28px rgba(16,40,120,.18);
+    --bg-rgb: 0 0 0;
+    --panel-rgb: 19 19 19;
+    --panel-2-rgb: 34 34 34;
+    --panel-3-rgb: 48 48 48;
+    --surface-raised-rgb: 34 34 34;
+    --border-rgb: 48 48 48;
+    --border-strong-rgb: 70 70 70;
+    --hover-rgb: 48 48 48;
+    --pressed-rgb: 70 70 70;
+    --text-rgb: 242 242 242;
+    --text-muted-rgb: 184 184 184;
+    --text-faint-rgb: 168 168 168;
+    --accent-rgb: 76 141 255;
+    --bull-rgb: 38 166 154;
+    --bear-rgb: 239 83 80;
+    /* Toolbar chrome — TradingView semantic layer (b2-tv-palette.json, dark).
+       Resolved from the [data-theme="dark"] declaration block, not from a dark
+       screenshot: TV's dark-theme entry point is still unreachable (A-2). */
+    --toolbar-hover-rgb: 34 34 34;
+    --toolbar-active-rgb: 48 48 48;
+    --toolbar-active-hover-rgb: 70 70 70;
+    --toolbar-opened-rgb: 34 34 34;
+    --toolbar-divider-rgb: 70 70 70;
+    --toolbar-capsule-rgb: 48 48 48;
+    --toolbar-capsule-hover-rgb: 70 70 70;
+    --toolbar-ink-rgb: 184 184 184;
+    --bos-rgb: 111 156 255;
+    --choch-rgb: 243 185 95;
+    --fvg-rgb: 94 200 255;
+    --ob-rgb: 180 124 255;
+    --liquidity-rgb: 241 119 194;
+    --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Ubuntu, sans-serif;
+    --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
+}
+
+/*
+  Keep light surfaces white and use the neutral toolbar ramp for interactive
+  fills and separators. Color remains reserved for semantic accents.
+*/
+.theme-light {
+    color-scheme: light;
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #fafafa;
+    --panel-3: #f2f2f2;
+    --surface-raised: #ffffff;
+    --border: #ebebeb;
+    --border-strong: #dbdbdb;
+    --hover: #f2f2f2;
+    --pressed: #ebebeb;
+    --text: #0f0f0f;
+    --text-muted: #636363;
+    --text-faint: #707070;
+    --accent: #2962ff;
+    --accent-hover: #1e53e5;
+    --accent-soft: rgba(41, 98, 255, 0.10);
+    --accent-contrast: #ffffff;
+    --bull: #067a65;
+    --bear: #d9365a;
+    --bos: #2962ff;
+    --choch: #a96609;
+    --fvg: #1683ba;
+    --ob: #7547b7;
+    --liquidity: #bd367e;
+    --chart-bg: #ffffff;
+    --scrim: rgba(19, 23, 34, 0.42);
+    --shadow-color: rgba(0, 0, 0, 0.14);
+    --shadow-panel: 0 16px 42px var(--shadow-color);
+    --glow-accent: 0 0 0 1px rgba(41,98,255,.16), 0 10px 28px rgba(41,98,255,.10);
+    --bg-rgb: 255 255 255;
+    --panel-rgb: 255 255 255;
+    --panel-2-rgb: 250 250 250;
+    --panel-3-rgb: 242 242 242;
+    --surface-raised-rgb: 255 255 255;
+    --border-rgb: 235 235 235;
+    --border-strong-rgb: 219 219 219;
+    --hover-rgb: 242 242 242;
+    --pressed-rgb: 235 235 235;
+    --text-rgb: 15 15 15;
+    --text-muted-rgb: 99 99 99;
+    --text-faint-rgb: 112 112 112;
+    --accent-rgb: 41 98 255;
+    --bull-rgb: 6 122 101;
+    --bear-rgb: 217 54 90;
+    /* Toolbar chrome — TradingView semantic layer (b2-tv-palette.json, light). */
+    --toolbar-hover-rgb: 242 242 242;
+    --toolbar-active-rgb: 235 235 235;
+    --toolbar-active-hover-rgb: 219 219 219;
+    --toolbar-opened-rgb: 242 242 242;
+    --toolbar-divider-rgb: 235 235 235;
+    --toolbar-capsule-rgb: 235 235 235;
+    --toolbar-capsule-hover-rgb: 219 219 219;
+    --toolbar-ink-rgb: 0 0 0;
+    --bos-rgb: 41 98 255;
+    --choch-rgb: 169 102 9;
+    --fvg-rgb: 22 131 186;
+    --ob-rgb: 117 71 183;
+    --liquidity-rgb: 189 54 126;
+}
+
+.drawing-tool-menu {
+    scrollbar-width: none;
+}
+
+.drawing-tool-menu::-webkit-scrollbar {
+    display: none;
+}
+
+.drawing-rail-scroll-button {
+    background-color: rgb(19 19 19 / 60%);
+    transform: translateY(100%);
+    transition:
+        background-color 350ms,
+        transform 116.667ms cubic-bezier(0.55, 0.055, 0.675, 0.19);
+}
+
+.drawing-rail-scroll-from-up {
+    transform: translateY(-100%);
+}
+
+.drawing-rail-scroll-from-down {
+    transform: translateY(100%);
+}
+
+.drawing-rail-scroll-button:hover,
+.drawing-rail-scroll-button:focus-visible {
+    transition:
+        background-color 58.333ms,
+        transform 116.667ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+.drawing-rail-scroll-icon-wrap,
+.top-toolbar-scroll-icon-wrap,
+.drawing-rail-scroll-icon,
+.top-toolbar-scroll-icon {
+    transition: transform 60ms;
+}
+
+.drawing-rail-scroll-button[data-visible="true"] {
+    transform: translateY(0);
+    background-color: rgb(19 19 19 / 60%);
+}
+
+.drawing-rail-scroll-button:hover .drawing-rail-scroll-icon,
+.drawing-rail-scroll-button:active .drawing-rail-scroll-icon {
+    transform: translateY(1px);
+}
+
+.top-toolbar-scroll-button {
+    position: absolute;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    width: 24px;
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: #fff;
+    background-color: rgb(19 19 19 / 60%);
+    transition: none;
+}
+
+.top-toolbar-scroll-overlay {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.top-toolbar-scroll-from-left {
+    transform: translateX(-100%);
+}
+
+.top-toolbar-scroll-from-right {
+    transform: translateX(100%);
+}
+
+.top-toolbar-scroll-button:hover,
+.top-toolbar-scroll-button:active,
+.top-toolbar-scroll-button:focus-visible {
+    transition: none;
+}
+
+.top-toolbar-scroll-button[data-visible="true"] {
+    transform: translateX(0);
+    background-color: rgb(19 19 19 / 60%);
+}
+
+.top-toolbar-scroll-button:hover .top-toolbar-scroll-icon,
+.top-toolbar-scroll-button:active .top-toolbar-scroll-icon {
+    transform: translateY(1px);
+}
+
+/*
+ * Shared toolbar surfaces measured from the signed-in TradingView UI:
+ * opaque white fill, a soft 1px inset outline, 6px corners, and a
+ * two-layer outer shadow. Content height remains intrinsic so shorter menus
+ * stay shorter.
+ */
+.tv-toolbar-menu {
+    border: 0;
+    border-radius: 6px;
+    padding-block: 6px;
+    background: #fff;
+    box-shadow:
+        0 0 2px rgb(219 219 219),
+        0 3px 9px rgb(235 235 235);
+}
+
+.tv-toolbar-menu-item {
+    min-height: 40px;
+    border-radius: 6px;
+}
+
+.tv-toolbar-menu-item:hover,
+.tv-toolbar-menu-item:focus-visible {
+    background: rgb(0 0 0 / 4%);
+}
+
+.theme-dark .tv-toolbar-menu {
+    background: rgb(var(--panel-rgb));
+    box-shadow:
+        0 0 2px rgb(10 14 22 / 80%),
+        0 3px 9px rgb(0 0 0 / 35%);
+}
+
+.theme-dark .tv-toolbar-menu-item:hover,
+.theme-dark .tv-toolbar-menu-item:focus-visible {
+    background: rgb(255 255 255 / 7%);
+}
+
+.drawing-tool-menu {
+    z-index: 120;
+    border: 0;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow:
+        inset 0 0 0 1px rgb(0 0 0 / 0%),
+        0 0 2px rgb(219 219 219),
+        0 3px 9px rgb(235 235 235);
+}
+
+.theme-dark .drawing-tool-menu {
+    background: rgb(var(--panel-rgb));
+    box-shadow:
+        0 0 2px rgb(0 0 0 / 80%),
+        0 3px 9px rgb(0 0 0 / 35%);
+}
+
+.drawing-tool-menu [data-drawing-tool-id] {
+    min-height: 40px;
+    border-radius: 6px;
+    padding-inline: 10px;
+    font-weight: 400;
+}
+
+.drawing-tool-menu [data-drawing-tool-id][aria-pressed="true"],
+.drawing-tool-menu [data-drawing-tool-id][aria-pressed="true"]:hover {
+    background: #222;
+    color: #fff;
+}
+
+.theme-dark .drawing-tool-menu [data-drawing-tool-id][aria-pressed="true"],
+.theme-dark .drawing-tool-menu [data-drawing-tool-id][aria-pressed="true"]:hover {
+    background: #f2f2f2;
+    color: #222;
+}
+
+.drawing-tool-menu [data-drawing-tool-id]:hover {
+    background: #f2f2f2;
+}
+
+.theme-dark .drawing-tool-menu [data-drawing-tool-id]:hover {
+    background: rgb(255 255 255 / 7%);
+}
+
+/*
+  Element-level resets must live in `@layer base`. Tailwind v4 emits its
+  utilities inside real CSS cascade layers, and unlayered rules outrank every
+  layer regardless of specificity - an unlayered `button { font: inherit }`
+  would silently kill `text-*`, `font-*`, `leading-*` and `tracking-*` on every
+  button in the app. Declaring them here keeps the Tailwind v3 relationship:
+  these win over Tailwind's own preflight (same layer, later in source) and
+  utilities still win over these.
+*/
+@layer base {
+    * {
+        box-sizing: border-box;
+    }
+
+    *::selection { background: var(--accent); color: var(--accent-contrast); }
+
+    html,
+    body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    button, [role="button"] { cursor: pointer; }
+    button, input, select, textarea { font: inherit; }
+    :disabled, [aria-disabled="true"] { cursor: default; }
+    button:focus-visible, [role="button"]:focus-visible, input:focus-visible {
+        outline: 2px solid var(--text-muted);
+        outline-offset: 2px;
+    }
+}
+
+@layer base {
+    body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        overflow: hidden; /* full-screen terminal, panels scroll internally */
+    }
+
+    /* Low-noise scrollbars for dense workspaces. */
+    ::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: var(--border-strong);
+        border: 2px solid transparent;
+        background-clip: padding-box;
+        border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: var(--text-faint);
+        background-clip: padding-box;
+    }
+}
+
+/* Numeric tabular alignment for prices */
+.tabular {
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono);
+}
+
+/* Reusable focus ring */
+.focus-ring:focus-visible {
+    outline: 2px solid var(--text-muted);
+    outline-offset: 2px;
+}
+
+.surface-panel {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+    box-shadow: 0 1px 0 rgba(255,255,255,.02), 0 8px 24px rgba(0,0,0,.10);
+}
+
+.terminal-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--text-muted);
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.terminal-control:hover { background: var(--hover); color: var(--text); }
+.terminal-control[data-active="true"] { border-color: var(--border); background: rgb(var(--toolbar-active-rgb)); color: var(--text); }
+
+/* Chart menus inherit the interface font and use a
+   fixed 34px rhythm. Keep this separate from app dialogs so menu geometry is
+   stable across themes and viewport widths. */
+.tv-chart-menu {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 18px;
+    letter-spacing: 0;
+    font-weight: 400;
+    white-space: nowrap;
+}
+.tv-chart-menu > button,
+.tv-chart-menu [role="menuitemcheckbox"],
+.tv-chart-menu [role="menuitemradio"] {
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 400;
+}
+.tv-price-marker {
+    font-family: Arial, "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+/* Keep the wrapper directly under ToolbarButton and the SVG inside it.
+   Hover moves the wrapper; the menu's active state rotates the SVG. */
+.top-toolbar-caret-hover {
+    display: flex;
+    pointer-events: none;
+    transform: translateY(0);
+    transition: transform 350ms;
+}
+
+.top-toolbar-caret-icon {
+    transform: rotate(0deg);
+    transform-origin: center;
+    transition: transform 350ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+[data-toolbar-button][data-active="true"] > .top-toolbar-caret-hover > .top-toolbar-caret-icon {
+    transform: rotate(180deg);
+}
+
+/* Move the glyph without moving the button's hit area. An open menu lifts
+   the wrapper back into place even when the pointer stays on the button. */
+@media (hover: hover) {
+    [data-toolbar-button]:enabled:not([data-active="true"]):hover > .top-toolbar-caret-hover {
+        transform: translateY(2px);
+    }
+}
+
+/* TradingView dropdown/drawer caret: clockwise 180deg spin with inertial spring overshoot.
+   Wrapped in @layer components so Tailwind v4 @layer utilities (`rotate-180`, `-rotate-90`)
+   always override the `0deg` baseline while avoiding CSS `none -> 180deg` interpolation snap. */
+[data-drawing-body-cursor="pointer"] .tv-lightweight-charts {
+  cursor: pointer !important;
+}
+
+[data-drawing-body-cursor="grabbing"] .tv-lightweight-charts {
+  cursor: grabbing !important;
+}
+
+@layer components {
+    .tv-chevron-spring {
+        transform-origin: center;
+        rotate: 0deg;
+        transition:
+            transform 500ms cubic-bezier(0.175, 0.885, 0.32, 1.275),
+            rotate 500ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        will-change: transform, rotate;
+    }
+
+    .drawing-rail-chevron {
+        transform: rotate(0deg);
+        transform-origin: center;
+        transition: transform 160ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    [data-rail-arrow][aria-expanded="true"] > .drawing-rail-chevron {
+        transform: rotate(180deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .drawing-rail-chevron {
+            transition-timing-function: ease-out;
+        }
+    }
+}
+
+/* Chart right-click context menu pop-in */
+@keyframes contextPop {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+.context-menu-pop {
+    animation: contextPop 100ms ease-out;
+}
+
+/* Toast slide/fade-in */
+@keyframes toastIn {
+    from {
+        opacity: 0;
+        transform: translateX(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Watchlist tick flash ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â TradingView style: the Last cell alone flashes a
+   text color briefly; rows and cells keep their background stable. */
+@keyframes wlFlashUp {
+    0% {
+        color: var(--bull);
+        text-shadow: 0 0 8px color-mix(in srgb, var(--bull) 45%, transparent);
+    }
+    72% {
+        color: var(--bull);
+        text-shadow: 0 0 2px color-mix(in srgb, var(--bull) 16%, transparent);
+    }
+    to {
+        color: inherit;
+        text-shadow: none;
+    }
+}
+@keyframes wlFlashDown {
+    0% {
+        color: var(--bear);
+        text-shadow: 0 0 8px color-mix(in srgb, var(--bear) 45%, transparent);
+    }
+    72% {
+        color: var(--bear);
+        text-shadow: 0 0 2px color-mix(in srgb, var(--bear) 16%, transparent);
+    }
+    to {
+        color: inherit;
+        text-shadow: none;
+    }
+}
+.wl-flash-up {
+    animation: wlFlashUp 560ms ease-out;
+}
+.wl-flash-down {
+    animation: wlFlashDown 560ms ease-out;
+}
+
+/* Keep watchlist quote glyphs on a stable baseline during rapid ticks. */
+.wl-last-price {
+    font-feature-settings: "tnum" 1, "lnum" 1;
+    min-width: 0;
+}
+
+.wl-last-price__pip {
+    font-size: 9px;
+    line-height: 1;
+    margin-left: 1px;
+    position: relative;
+    top: -0.42em;
+}
+
+/* Tabular numerals in the UI sans font (TradingView numbers are not mono) */
+.tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Resizer handles */
+.resizer {
+    position: relative;
+    z-index: 20;
+    user-select: none;
+}
+.resizer-col {
+    cursor: col-resize;
+    /* Must match RIGHT_DIVIDER_WIDTH in store/workspaceDefaults.ts (4px, the
+       gutters TradingView leaves between .layout__area--center and the docked
+       panel). The alerts slot uses a plain spacer of the same width, so
+       switching the right dock between watchlist and alerts cannot shift the
+       chart. */
+    width: 4px;
+}
+.resizer-row {
+    cursor: row-resize;
+    height: 5px;
+}
+.resizer:hover,
+.resizer-active {
+    background: var(--pressed);
+}
+.theme-light [data-terminal-body] > .resizer-col { background-color: #ebebeb; }
+.chart-popup-draggable {
+    translate: var(--chart-popup-drag-x, 0px) var(--chart-popup-drag-y, 0px);
+}
+.chart-popup-drag-handle {
+    display: flex;
+    min-width: 28px;
+    min-height: 28px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background: rgb(var(--panel-rgb)/.92);
+    color: var(--text-faint);
+    box-shadow: var(--shadow-panel);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.chart-popup-drag-handle:active, .chart-popup-drag-handle.is-dragging { background: var(--pressed); color: var(--text); cursor: grabbing; }
+/* TradingView floating-toolbar handle: 24×38 rail, six-dot grip, no chrome. */
+.drawing-toolbar-drag-handle { min-width: 24px; width: 24px; min-height: 38px; height: 38px; border: 0; border-radius: 6px 0 0 6px; background: transparent; box-shadow: none; color: var(--text-muted); }
+.drawing-toolbar-drag-handle:hover { background: transparent; color: var(--text); }
+.indicator-legend-drag-handle { position: absolute; top: 0; left: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; }
+.risk-panel-drag-handle { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; box-shadow: none; pointer-events: auto; }
+
+@keyframes splashProgress {
+  0% { transform: translateX(-110%); }
+  50% { transform: translateX(55%); }
+  100% { transform: translateX(210%); }
+}
+
+.toast-stack {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.toast-stack::-webkit-scrollbar { display: none; }
+
+.toast-close {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+}
+
+.platform-dialog-overlay {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.platform-dialog {
+  min-width: 0;
+  min-height: 0;
+}
+
+.platform-dialog [data-dialog-header],
+.platform-dialog [data-dialog-tabs],
+.platform-dialog [data-dialog-footer] {
+  flex: none;
+}
+
+.platform-dialog [data-dialog-body] {
+  min-width: 0;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 1099px), (pointer: coarse) {
+  .toast-stack {
+    z-index: 100;
+    right: max(8px, env(safe-area-inset-right));
+    left: max(8px, env(safe-area-inset-left));
+    top: auto;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 64px);
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom)) - 80px);
+    gap: 8px;
+  }
+
+  .toast-stack > [data-toast] {
+    pointer-events: none !important;
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 12px 34px rgb(0 0 0 / 32%);
+  }
+
+  .toast-stack [data-toast-title],
+  .toast-stack [data-toast-message] {
+    overflow-wrap: anywhere;
+  }
+
+  .toast-stack [data-toast-message] {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .toast-stack .toast-close {
+    pointer-events: auto;
+    width: 44px;
+    height: 44px;
+    margin: -6px -6px -6px 0;
+  }
+
+  .platform-dialog-overlay {
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+  }
+
+  [data-chart-time-zone-menu] {
+    width: min(250px, calc(100vw - 16px)) !important;
+    max-height: min(520px, calc(100dvh - 48px)) !important;
+  }
+
+  [data-chart-time-zone-menu] button {
+    min-height: 44px;
+  }
+
+  .platform-dialog {
+    position: relative !important;
+    inset: auto !important;
+    left: auto !important;
+    top: auto !important;
+    display: flex !important;
+    width: min(100%, 480px) !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px) !important;
+    margin: 0 !important;
+    flex-direction: column;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 18px 60px rgb(0 0 0 / 42%);
+    overscroll-behavior: contain;
+    transform-origin: bottom center;
+    animation: dialogSheetIn 180ms cubic-bezier(.16, 1, .3, 1);
+  }
+
+  .platform-dialog--fullscreen {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    animation: none;
+  }
+
+  .platform-dialog-overlay:has(> .platform-dialog--fullscreen) {
+    align-items: stretch !important;
+    padding: 0 !important;
+  }
+
+  .platform-dialog [data-dialog-header],
+  .platform-dialog [data-dialog-tabs] {
+    cursor: default !important;
+  }
+
+  .platform-dialog [data-dialog-tabs] {
+    min-height: 48px;
+    margin-inline: 0 !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-inline: 16px !important;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+
+  .platform-dialog [data-dialog-tabs]::-webkit-scrollbar {
+    display: none;
+  }
+
+  .platform-dialog [data-dialog-tabs] > * {
+    min-width: max-content;
+  }
+
+  .platform-dialog [data-dialog-body] {
+    min-height: 0 !important;
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    padding-inline: 16px;
+    scrollbar-gutter: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .platform-dialog:not(.platform-dialog--fullscreen) [data-dialog-footer] {
+    position: static !important;
+    inset: auto !important;
+    min-height: 64px;
+    height: auto !important;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+    background: rgb(var(--surface-raised-rgb) / .96);
+    backdrop-filter: blur(16px);
+  }
+
+  .platform-dialog button:not([role="checkbox"]),
+  .platform-dialog input:not([type="range"]):not([type="color"]):not([type="checkbox"]):not([type="radio"]),
+  .platform-dialog select {
+    min-height: 44px;
+  }
+
+  .platform-dialog input[type="checkbox"],
+  .platform-dialog input[type="radio"] {
+    flex: none;
+  }
+
+  .platform-dialog label:has(input[type="checkbox"]),
+  .platform-dialog label:has(input[type="radio"]) {
+    min-height: 44px;
+  }
+
+  .platform-dialog button[role="checkbox"] {
+    position: relative;
+    width: 24px !important;
+    min-width: 24px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+  }
+
+  .platform-dialog button[role="checkbox"]::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
+
+  /* Interval visibility uses full-width tiles, not the compact square
+     checkbox control used by the other dialog fields. Keep the tile label
+     inside its grid cell on touch layouts. */
+  .platform-dialog [data-interval-visibility] button[role="checkbox"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  .platform-dialog [data-interval-visibility] button[role="checkbox"]::after {
+    content: none;
+  }
+
+  .platform-dialog input,
+  .platform-dialog select,
+  .platform-dialog textarea {
+    font-size: 16px;
+  }
+
+  .platform-dialog [aria-label="Choose color"] {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  .platform-dialog [aria-label="Line style"] {
+    min-height: 44px;
+  }
+
+  .popover-panel {
+    position: fixed !important;
+    z-index: 1500 !important;
+    left: max(12px, env(safe-area-inset-left)) !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+    top: auto !important;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px) !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 360px;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)) - 84px);
+    margin: 0 auto !important;
+    overflow-y: auto;
+    transform: none !important;
+    border-radius: 16px !important;
+    padding: 12px !important;
+    box-shadow: 0 18px 54px rgb(0 0 0 / 46%);
+  }
+
+  .popover-panel [data-color-option] {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 8px;
+  }
+
+  .popover-panel [data-color-grid] {
+    grid-template-columns: repeat(5, minmax(0, 44px));
+    justify-content: start;
+  }
+
+  .popover-panel[data-color-popover] {
+    width: 270px !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)) - 252px) !important;
+  }
+
+  .platform-dialog [data-coordinate-editor] input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dialog-field-row {
+    display: grid !important;
+    grid-template-columns: minmax(88px, 110px) minmax(0, 1fr);
+  }
+
+  .dialog-field-controls {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .dialog-field-controls > input,
+  .dialog-field-controls > select {
+    max-width: 100%;
+  }
+
+  [data-dropdown-portal] {
+    max-width: calc(100vw - 16px);
+  }
+
+  [data-dropdown-portal] button,
+  .context-menu-pop button {
+    min-height: 44px;
+  }
+
+  .context-menu-pop {
+    min-width: 0 !important;
+    max-width: calc(100vw - 16px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: 14px !important;
+    font-size: 13px;
+  }
+
+  .platform-drawer {
+    width: 100vw !important;
+    max-width: none !important;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-left: 0 !important;
+  }
+
+  .platform-drawer button,
+  .platform-drawer input,
+  .platform-drawer select {
+    min-height: 44px;
+  }
+
+  .platform-drawer input,
+  .platform-drawer select,
+  .platform-drawer textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .platform-dialog [data-dialog-body] {
+    padding-inline: 12px;
+  }
+
+  .platform-dialog [data-dialog-tabs] {
+    padding-inline: 12px !important;
+  }
+
+  .dialog-field-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .platform-dialog [data-coordinate-editor] .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .platform-dialog [data-interval-visibility] .grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@keyframes dialogSheetIn {
+  from { opacity: 0; transform: scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Keep the CAT browser extension's page-level mascot off the trading terminal. */
+body:has(.desktop-terminal) > laser-cat-app {
+  display: none !important;
+}
+
+/* Scoped layout menu geometry follows the paired Edge reference captures. */
+[data-saved-layout-menu] { color: #000; }
+[data-saved-layout-menu] [role="menuitem"] { color: inherit; }
+[data-saved-layout-menu] .saved-layout-hotkey { font-size: 12px; line-height: 16px; color: #707070; }
+.saved-layout-switch { display: flex; height: 32px; width: calc(100% - 12px); margin: 0 6px; padding: 0 8px; align-items: center; justify-content: space-between; border-radius: 6px; font-size: 14px; line-height: 18px; }
+.saved-layout-switch:disabled { color: #707070; }
+.saved-layout-switch:not(:disabled):hover { background: #f2f2f2; }
+.saved-layout-recent-heading { display: flex; height: 24px; align-items: center; padding: 0 14px; color: #707070; font-size: 11px; line-height: 16px; }
+.saved-layout-recent-row { position: relative; display: flex; height: 48px; margin: 0 6px; align-items: center; border-radius: 6px; }
+.saved-layout-recent-row:hover { background: #f2f2f2; }
+.saved-layout-recent-row[data-layout-active="true"] { background: #222; color: #fff; }
+.saved-layout-recent-label { min-width: 0; width: 100%; padding: 6px 38px 6px 8px; text-align: left; }
+.saved-layout-favorite { position: absolute; right: 6px; top: 4px; display: flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 4px; }
+.saved-layout-favorite:hover { background: rgb(128 128 128 / 20%); }
+.theme-dark [data-saved-layout-menu] { color: rgb(var(--ink-rgb)); }
+.theme-dark .saved-layout-switch:not(:disabled):hover,
+.theme-dark .saved-layout-recent-row:hover { background: rgb(255 255 255 / 7%); }

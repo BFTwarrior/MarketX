@@ -1,0 +1,469 @@
+.workspace {
+  --desk-surface: #fff;
+  --desk-chrome: #f7f7f7;
+  --desk-line: #e5e5e5;
+  --desk-control-line: #d4d4d4;
+  --desk-hover: #f0f0f0;
+  --desk-text: #171717;
+  --desk-muted: #666;
+  --desk-selected: #292929;
+  --desk-selected-text: #fff;
+  --desk-buy: #2455e9;
+  --desk-sell: #d62c44;
+  --desk-focus: #2455e9;
+  --desk-ready: #007d6e;
+  display: grid;
+  grid-template-columns: clamp(192px, 14vw, 264px) minmax(0, 1fr) clamp(272px, 20vw, 336px);
+  gap: 4px;
+  height: 100%;
+  min-height: 0;
+  padding: 4px;
+  background: var(--desk-line);
+  color: var(--desk-text);
+}
+
+:global(.theme-dark) .workspace {
+  --desk-surface: #141414;
+  --desk-chrome: #1b1b1b;
+  --desk-line: #303030;
+  --desk-control-line: #454545;
+  --desk-hover: #282828;
+  --desk-text: #ededed;
+  --desk-muted: #aaa;
+  --desk-selected: #e5e5e5;
+  --desk-selected-text: #171717;
+  --desk-focus: #85a4ff;
+  --desk-ready: #43c4ad;
+}
+
+.accounts,
+.desk,
+.orderTicket {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--desk-surface);
+}
+
+.desk,
+.positions {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--desk-line);
+  background: var(--desk-chrome);
+}
+
+.heading,
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--desk-text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--desk-muted);
+  font-size: 12px;
+}
+
+.ready::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--desk-ready);
+  content: "";
+}
+
+.summary {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  column-gap: clamp(14px, 2.5vw, 40px);
+  row-gap: 8px;
+  padding: 14px 16px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary > div > :first-child {
+  color: var(--desk-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.summary > div > :last-child {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px 16px 8px;
+  overflow-x: auto;
+}
+
+.tabs > button {
+  flex: none;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--desk-hover);
+  color: var(--desk-text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tabs > button:hover:not([aria-selected="true"]) {
+  background: var(--desk-line);
+}
+
+.tabs > button[aria-selected="true"] {
+  background: var(--desk-selected);
+  color: var(--desk-selected-text);
+}
+
+.tabs > button > span {
+  display: none;
+}
+
+.positions {
+  flex: 1;
+  min-height: 0;
+}
+
+.positions > div:has(> table),
+.positions table > thead {
+  background: var(--desk-surface);
+}
+
+.positions table {
+  min-width: 510px;
+  color: var(--desk-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.positions table thead tr,
+.positions table tbody tr {
+  border-color: var(--desk-line);
+}
+
+.positions table tbody tr:has(> td + td):hover {
+  background: var(--desk-hover);
+}
+
+.positions table th,
+.positions table td {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.positions table th {
+  height: 37px;
+  color: var(--desk-muted);
+  font-weight: 400;
+}
+
+.positions table th:global(.text-right) {
+  text-align: right;
+}
+
+.positions table td {
+  height: 36px;
+}
+
+.positions table tr > :first-child {
+  padding-inline-start: 16px;
+}
+
+.positions table tr > :last-child {
+  padding-inline-end: 16px;
+}
+
+.positions table td[colspan] {
+  padding-block: 38px;
+  color: var(--desk-muted);
+  white-space: normal;
+}
+
+/* The account rail owns account selection and the drag/drop feedback. */
+.accounts > aside {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--desk-surface);
+  box-shadow: none;
+}
+
+.accounts > aside > :first-child {
+  min-height: 48px;
+  border-color: var(--desk-line);
+  background: var(--desk-chrome);
+}
+
+.accounts > aside > :first-child > button {
+  border-color: var(--desk-control-line);
+  border-radius: 5px;
+  background: var(--desk-surface);
+  color: var(--desk-text);
+}
+
+.accounts > aside > :first-child > button:hover {
+  background: var(--desk-hover);
+}
+
+.accounts > aside > div:has(> button[data-managed-mt5-entry]) {
+  max-height: min(54dvh, 580px);
+  overflow-y: auto;
+  border-color: var(--desk-line);
+  border-radius: 5px;
+  background: var(--desk-chrome);
+}
+
+.accounts [data-execution-account-id] {
+  border-color: transparent;
+  border-radius: 5px;
+  background: var(--desk-surface);
+}
+
+.accounts [data-execution-account-id]:hover,
+.accounts [data-execution-account-id]:has(> button[aria-pressed="true"]) {
+  background: var(--desk-hover);
+}
+
+.accounts [data-execution-account-id]:has(> button[aria-pressed="true"]) {
+  border-color: var(--desk-line);
+}
+
+.accounts [data-execution-account-id] > button[aria-pressed] {
+  border-radius: inherit;
+}
+
+.accounts [data-execution-account-id] > button[aria-pressed] > span > span:first-child {
+  border-radius: 5px;
+  background: var(--desk-line);
+  color: var(--desk-text);
+}
+
+/* The ticket anchors styling to named regions, not child order. */
+.orderTicket [data-ticket-header] {
+  padding: 12px;
+  border-bottom: 1px solid var(--desk-line);
+}
+
+.orderTicket [data-ticket-header] > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+
+.orderTicket [data-ticket-header] > div + div {
+  margin-top: 8px;
+}
+
+.orderTicket [data-ticket-header] h2,
+.orderTicket [data-ticket-header] strong,
+.orderTicket h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.orderTicket [data-ticket-header] span,
+.orderTicket [data-ticket-note],
+.orderTicket legend small {
+  color: var(--desk-muted);
+  font-size: 12px;
+}
+
+.orderTicket [data-ticket-form] {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.orderTicket [data-ticket-side],
+.orderTicket [data-ticket-types],
+.orderTicket [data-ticket-grid] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.orderTicket [data-ticket-side] button,
+.orderTicket [data-ticket-footer] button {
+  min-height: 34px;
+  border: 1px solid var(--desk-control-line);
+  border-radius: 5px;
+  font-size: 13px;
+}
+
+.orderTicket [data-ticket-side] button:not([aria-pressed="true"]):hover,
+.orderTicket [data-ticket-footer] button:not(:disabled):hover {
+  background: var(--desk-hover);
+}
+
+.orderTicket [data-ticket-types] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-bottom: 1px solid var(--desk-line);
+}
+
+.orderTicket [data-ticket-types] button {
+  min-height: 36px;
+  border-bottom: 2px solid transparent;
+  color: var(--desk-muted);
+  font-size: 13px;
+}
+
+.orderTicket [data-ticket-types] button[aria-pressed="true"] {
+  border-bottom-color: var(--desk-selected);
+  color: var(--desk-text);
+  font-weight: 600;
+}
+
+.orderTicket [data-ticket-note] {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.orderTicket label {
+  min-width: 0;
+}
+
+.orderTicket label > span {
+  color: var(--desk-muted);
+  font-size: 12px;
+  text-transform: none;
+}
+
+.orderTicket :is(input, select) {
+  min-width: 0;
+  border-color: var(--desk-control-line);
+  border-radius: 5px;
+  background: var(--desk-surface);
+  color: var(--desk-text);
+  box-shadow: none;
+}
+
+.orderTicket :is(input, select):focus {
+  border-color: var(--desk-focus);
+  outline: 1px solid var(--desk-focus);
+  box-shadow: none;
+}
+
+.orderTicket input:read-only,
+.orderTicket [data-ticket-preview] {
+  background: var(--desk-chrome);
+}
+
+.orderTicket [data-ticket-protection] {
+  min-width: 0;
+  border-top: 1px solid var(--desk-line);
+  padding-top: 8px;
+}
+
+.orderTicket legend {
+  padding-inline-end: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.orderTicket [data-ticket-preview] {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--desk-line);
+  border-radius: 5px;
+}
+
+.orderTicket dl {
+  margin: 0;
+}
+
+.orderTicket dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding-block: 3px;
+  font-size: 12px;
+}
+
+.orderTicket dt {
+  color: var(--desk-muted);
+}
+
+.orderTicket dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.orderTicket [data-ticket-submit] {
+  min-height: 40px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.orderTicket [data-side="long"]:is([aria-pressed="true"], [data-ticket-submit]):not(:disabled) {
+  border-color: var(--desk-buy);
+  background: var(--desk-buy);
+  color: #fff;
+}
+
+.orderTicket [data-side="short"]:is([aria-pressed="true"], [data-ticket-submit]):not(:disabled) {
+  border-color: var(--desk-sell);
+  background: var(--desk-sell);
+  color: #fff;
+}
+
+.orderTicket [data-ticket-footer] {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 6px;
+  border-top: 1px solid var(--desk-line);
+  padding-top: 10px;
+}
+
+.orderTicket button:disabled {
+  cursor: not-allowed;
+  background: var(--desk-chrome);
+  color: var(--desk-muted);
+}
+
+.workspace :is(.tabs, .orderTicket) button:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: -2px;
+}

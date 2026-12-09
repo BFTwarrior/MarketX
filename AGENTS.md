@@ -38,40 +38,74 @@ follow day to day.
 - Crates: `marketx-core`, `marketx-pine`, `marketx-mt5`, `marketx-store`
   (kebab-case by layer). EA name: `MarketXExecutionEA`.
 
-## Frontend — rewritten from scratch
+## Frontend — owner-authored X baseline
 
-- The frontend (shell) is rewritten from scratch, like the kernel
-  (owner decision, 2026-12-09, reversing the earlier carry-over plan: the
-  old frontend carries too much upstream residue and its TradingView
-  styling is not pure). The old frontend is a behavioral specification and
-  experience source only — study it, do not copy its code into this repo.
-- The new frontend talks to the kernel through Tauri `invoke` from day
-  one. All storage keys are `marketx.*`; no MarketLens naming, keys, or
-  design-system directories anywhere in the frontend.
-- Visual and interaction work follows the TradingView design-spec skill
-  (see Mandatory skills) as the single standard, measured item by item.
-- All frontend files are fully subject to the code-size and duplication
-  rules below. There is no inherited-code exemption.
-- Drawing tools and candlestick patterns are rebuilt as part of the
-  frontend, each in **one folder per tool/pattern** (implementation,
-  property panel, tests in the folder). The old implementation's verified
-  behavior, control-point design, and acceptance checklists are the spec.
-- Pine indicators are maintained split into folders/modules, and shared as
-  a **zip package** (script + dependencies + notes). The product imports
-  these packages (auto expand/repack on edit, like docx) and must also
-  import community single-file `.pine` scripts.
+- C:/Users/Liu HuiXin/Desktop/X contains the owner's own frontend work. It is
+  distinct from the upstream MarketLens project. Treat X as the primary source
+  and implementation baseline; do not describe X-authored code as upstream or
+  discard it because of its resemblance to TradingView. Treat Desktop/X as
+  read-only; make all edits in MarketX.
+- Preserve X's aligned icons, chart appearance, measurements, pixel positions,
+  tested interactions, existing components, and relevant owner-authored design
+  and behavior notes when they fit the target shell. Follow verified rules such
+  as dimming an item versus omitting it entirely. Resolve inconsistent styling
+  in place; do not redesign or replace aligned parts. This is a targeted
+  consistency refactor: preserve the icons the owner has compared, including
+  their assets, sizes, and measured pixel positions.
+- Evidence precedence: the owner has visually confirmed most of X's frontend;
+  preserve those measured details as the strongest baseline. The current
+  owner-authored X implementation code is the primary source for its behavior
+  and appearance. Tests, behavior notes, and visual evidence are supporting
+  evidence and may be stale or wrong. Some areas may be difficult to inspect
+  visually or may not have been adjusted yet; do not assume every detail is
+  visually verified. For those areas, inspect the current X code first and use
+  owner-authored notes, tests, and the repository-local TradingView design-spec
+  skill as supporting references. If any reference conflicts with current X
+  code or an owner-confirmed detail, follow the code/confirmed detail and
+  review the conflicting reference. The skill is never the highest authority.
+  The archived project is supplemental evidence only.
+
+- Violet is explicitly rejected as the product's primary/brand color. Use the
+  current X blue accent and measured TradingView-aligned values. The old
+  owner-authored X/frontend/design-system/marketlens/MASTER.md is historical
+  where it prescribes violet as the brand or a 56px toolbar. Keep purple only
+  for existing chart/data semantics that already assign it that role.
+- Adapt the existing frontend incrementally where Next.js, Go, HTTP, browser
+  storage, or browser-only assumptions cross the new Tauri/Rust boundary.
+  Reuse owner-authored code wherever compatible; shell/kernel communication
+  remains through Tauri invoke.
+- MarketLens is the upstream project, not the source of X. Do not import its
+  code, branding, keys, or design conventions into MarketX. X's existing keys
+  are owner-authored; migrate their data explicitly when adopting the MarketX
+  namespace. The archive is supplemental behavior evidence; X is the primary
+  frontend reference.
+- New code follows the English naming rules below. Existing X code may retain
+  its established identifiers unless a boundary migration requires a change.
+  Existing authored frontend files are registered for archive similarity and
+  legacy size checks; new files and substantive rewrites follow normal guardrails.
+
+## Current milestone boundary
+
+- The owner-approved current milestone is frontend migration plus the removable development launcher, mouse-pointer seam, and stdio MCP interface. Do not implement a Rust backend, market-data service, or persistence backend during this frontend-only phase.
+- Keep the Vite/Edge preview backend-free. Never create sample candles or quotes. Any later backend phase requires explicit owner direction and must honor the Tauri command boundary.
+- Treat the Vite launcher and MCP adapter as development tools only; they must not become product runtime or installer dependencies.
 
 ## Naming
 
 - All new identifiers in English, following each language's community
   conventions. Unified product identifier: `marketx`. Display name:
   `Market X`. New storage keys: `marketx.*`. User config directory: `MarketX`.
+- All source-code comments and docstrings must be written in English,
+  including comments translated from migrated source. Keep localized UI copy
+  in its intended product language; do not confuse user-facing text with
+  comments.
 - Rust: modules/functions `snake_case`, types `PascalCase`.
   TypeScript/React: components `PascalCase`, hooks `useXxx`, other
   files/functions `camelCase`, types `PascalCase`.
-- No new MarketLens naming anywhere in code, files, or documents
-  (the MIT license notice is the only exception).
-- No `_v2` / `_new` / `_old` suffixes. No Chinese file or directory names.
+- Do not add MarketLens to product identifiers, filenames, new storage keys, or UI
+  branding. Docs may name MarketLens when distinguishing the upstream project.
+  Existing X identifiers are owner-authored, not upstream residue. Migrate active
+  storage namespaces only through a documented, data-preserving path.
 
 ## Code size — the alarm, not the goal
 
@@ -108,9 +142,11 @@ follow day to day.
 
 ## Mandatory skills
 
-- **UI / chart work**: the TradingView design-spec skill
-  (`tradingview-design-spec/SKILL.md`) must be read before touching any
-  interface or chart, and its measurements are the acceptance standard.
+- **UI / chart work**: read the repository-local TradingView design-spec skill
+  (tradingview-design-spec/SKILL.md) before touching any interface or chart.
+  Use its measurements as a reference when they agree with the current X
+  implementation; it does not supersede the code.
+
 - **Coding skills**: the `agent-skills` pack (Addy Osmani,
   `addyosmani/agent-skills`, pinned version) is this project's standard
   skill library, vendored into the repo. Five skills are **mandatory** in
@@ -125,6 +161,24 @@ follow day to day.
   starting work, keep it in sync after changes, and commit the snapshot
   (`.codebase-memory/`) with the code. A module whose graph and code
   disagree is not done.
+
+## Test integrity
+
+- Project code defines the behavior being verified. Tests are checks, not an
+  independent source of truth; their expectations may be stale, incomplete, or
+  wrong.
+- Before changing implementation to satisfy a failing assertion, inspect the
+  relevant source and compare it with the owner-approved behavior. If a test
+  conflicts with the current X implementation, follow the implementation,
+  confirm the mismatch, and correct the test. Never change verified code only
+  to make an unverified test pass.
+- Derive new and updated assertions from inspected implementation or an
+  explicit owner decision. Do not copy expectations blindly from old tests,
+  documentation, or a design-spec skill. Record confirmed test defects and
+  their correction in docs/development/error-log.md.
+- Inspect the test runner configuration and report the actual files and test
+  count discovered. A scoped, single-file, or empty test run is not a full
+  suite; never describe it as one.
 
 ## Guardrails — four layers, do not loosen
 
@@ -154,11 +208,27 @@ Guardrails are in place before the first business module is written.
 - One status file only (`STATUS.md`). Task evidence goes to the task-record
   convention in the charter, not into new ad-hoc status files.
 
+## Error log
+
+- Maintain the append-only project error log at
+  docs/development/error-log.md. Proactively record implementation,
+  runtime, build, test, guardrail, and tooling errors as they occur; do not
+  wait for the owner to ask.
+- Each entry must state the date, area, observed symptom, known cause,
+  correction or next action, verification, and current status. Add a concise
+  follow-up entry when an unresolved error is fixed.
+- Write every error-log entry in English. Keep reports factual and concise,
+  and never include credentials, tokens, or other secrets.
+
 ## Working agreements
 
-- Development environment: Windows + WSL. Agents run on the Windows side;
-  code and builds live in WSL. Windows is the first platform (MT5);
-  do not spend founding-phase effort on cross-platform extras.
+- Development environment: WSL only for repository inspection, edits, search,
+  Git, builds, and tests. Windows paths are accessed through WSL mounts when
+  needed. Windows is the first platform (MT5); do not spend founding-phase
+  effort on cross-platform extras.
+- The Agent control launcher/MCP is development-only and must not become a
+  MarketX runtime dependency or enter the product installer. See
+  docs/development/agent-automation.md.
 - No automatic commit or push without the owner's instruction for that
   change. Never `git add .` blindly; verify file inventories (sizes/hashes)
   before pushing, and read back after pushing.

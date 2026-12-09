@@ -1,0 +1,15 @@
+[workspace]
+members = [
+  "crates/marketx-core",
+  "crates/marketx-pine",
+  "crates/marketx-mt5",
+  "crates/marketx-store",
+  "frontend/src-tauri"
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.0.1"
+rust-version = "1.85"

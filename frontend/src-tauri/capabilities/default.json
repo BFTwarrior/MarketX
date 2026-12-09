@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Default capability for the Market X desktop window.",
+  "windows": ["main"],
+  "permissions": ["allow-get-app-version"]
+}

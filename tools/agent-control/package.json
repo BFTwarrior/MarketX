@@ -1,0 +1,19 @@
+{
+  "name": "@marketx/agent-control",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Development-only stdio MCP for accessible Market X desktop control.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "smoke:windows": "node scripts/smoke-windows-uia.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
+  }
+}

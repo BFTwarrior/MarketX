@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  finiteIndicatorSeriesData,
+  indicatorSeriesDataForCandles,
+  indicatorSeriesDataThroughCutoff,
+} from "../../src/services/indicatorSeriesProjection";
+import type { Candle, IndicatorSeries, LinePoint } from "../../src/types";
+
+const candles: Candle[] = [
+  { time: 100, open: 1, high: 2, low: 0.5, close: 1.5, volume: 1 },
+  { time: 200, open: 2, high: 3, low: 1.5, close: 2.5, volume: 1 },
+  { time: 300, open: 3, high: 4, low: 2.5, close: 3.5, volume: 1 },
+];
+
+describe("indicator series viewport projection", () => {
+  it("drops null and non-finite runtime points before native chart writes", () => {
+    const valid = { time: 100, value: 70 };
+    const runtimePoints = [
+      valid,
+      { time: 200, value: null },
+      { time: 300, value: Number.NaN },
+      { time: Number.POSITIVE_INFINITY, value: 71 },
+      { time: 400, value: 72 },
+    ] as unknown as LinePoint[];
+
+    const finite = finiteIndicatorSeriesData(runtimePoints);
+    assert.deepEqual(finite, [
+      valid,
+      { time: 400, value: 72 },
+    ]);
+    assert.equal(
+      finiteIndicatorSeriesData(runtimePoints),
+      finite,
+      "invalid immutable snapshots should reuse one sanitized projection",
+    );
+  });
+
+  it("preserves valid indicator data by reference", () => {
+    const points: LinePoint[] = [
+      { time: 100, value: 70 },
+      { time: 200, value: 72 },
+    ];
+
+    assert.equal(finiteIndicatorSeriesData(points), points);
+  });
+
+  it("sanitizes dynamic baseline data on the common projection path", () => {
+    const series: IndicatorSeries = {
+      key: "Warm-up fill",
+      color: "rgba(255,0,255,0.1)",
+      type: "baselineFill",
+      data: [
+        { time: 100, value: 70 },
+        { time: 200, value: null },
+        { time: 300, value: 72 },
+      ] as unknown as LinePoint[],
+    };
+
+    assert.deepEqual(indicatorSeriesDataForCandles(series, candles), [
+      { time: 100, value: 70 },
+      { time: 300, value: 72 },
+    ]);
+  });
+
+  it("drops bandFill points when either upper value or lowerValue is non-finite", () => {
+    const series: IndicatorSeries = {
+      key: "Channel fill",
+      color: "rgba(33,150,243,0.08)",
+      type: "bandFill",
+      data: [
+        { time: 100, value: 110, lowerValue: 90 },
+        { time: 200, value: 112, lowerValue: Number.NaN },
+        { time: 300, value: Number.POSITIVE_INFINITY, lowerValue: 95 },
+        { time: 400, value: 115, lowerValue: 95 },
+      ] as LinePoint[],
+    };
+
+    assert.deepEqual(indicatorSeriesDataForCandles(series, candles), [
+      { time: 100, value: 110, lowerValue: 90 },
+      { time: 400, value: 115, lowerValue: 95 },
+    ]);
+  });
+
+  it("extends marked reference lines to the current candle range", () => {
+    const series: IndicatorSeries = {
+      key: "High",
+      color: "#fff",
+      type: "line",
+      extendToVisibleRange: true,
+      data: [
+        { time: 10, value: 70 },
+        { time: 20, value: 70 },
+      ],
+    };
+
+    assert.deepEqual(indicatorSeriesDataForCandles(series, candles), [
+      { time: 100, value: 70 },
+      { time: 300, value: 70 },
+    ]);
+  });
+
+  it("does not extend dynamic plots or line-break helper segments", () => {
+    const series: IndicatorSeries = {
+      key: "Oversold color:1",
+      color: "#ef4444",
+      type: "line",
+      statusLineVisible: false,
+      lastValueVisible: false,
+      data: [
+        { time: 100, value: 29 },
+        { time: 200, value: 18 },
+      ],
+    };
+
+    assert.deepEqual(indicatorSeriesDataForCandles(series, candles), series.data);
+  });
+
+  it("extends marked reference lines through right-offset whitespace", () => {
+    const series: IndicatorSeries = {
+      key: "Background color",
+      color: "rgba(255,0,255,0.1)",
+      type: "baselineFill",
+      baseValue: 30,
+      extendToVisibleRange: true,
+      data: [
+        { time: 100, value: 70 },
+        { time: 300, value: 70 },
+      ],
+    };
+
+    assert.deepEqual(indicatorSeriesDataForCandles(series, candles, { from: 1, to: 5 }), [
+      { time: 200, value: 70 },
+      { time: 600, value: 70 },
+    ]);
+  });
+
+  it("clips a crossing future extension at the replay cutoff", () => {
+    assert.deepEqual(
+      indicatorSeriesDataThroughCutoff(
+        [
+          { time: 100, value: 70 },
+          { time: 600, value: 70 },
+        ],
+        300,
+      ),
+      [
+        { time: 100, value: 70 },
+        { time: 300, value: 70 },
+      ],
+    );
+  });
+
+  it("drops indicator geometry that exists only after the replay cutoff", () => {
+    assert.deepEqual(
+      indicatorSeriesDataThroughCutoff(
+        [
+          { time: 400, value: 70 },
+          { time: 600, value: 70 },
+        ],
+        300,
+      ),
+      [],
+    );
+  });
+
+  it("does not synthesize a boundary sample for discrete histograms", () => {
+    assert.deepEqual(
+      indicatorSeriesDataThroughCutoff(
+        [
+          { time: 100, value: 7 },
+          { time: 600, value: 9 },
+        ],
+        300,
+        false,
+      ),
+      [{ time: 100, value: 7 }],
+    );
+  });
+});
