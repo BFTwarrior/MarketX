@@ -1,4 +1,4 @@
-# MarketX 重新立项书（草案）
+# MarketX 重新立项书
 
 > 状态：已入新仓（`BFTwarrior/MarketX` 的 `docs/founding-charter.md`，与新仓
 > AGENTS.md 配套）。盘点基线为 2026-12-08 旧仓 HEAD `3b484e9`；其后旧仓
