@@ -35,20 +35,24 @@ follow day to day.
 - Crates: `marketx-core`, `marketx-pine`, `marketx-mt5`, `marketx-store`
   (kebab-case by layer). EA name: `MarketXExecutionEA`.
 
-## Inherited frontend — do not rewrite
+## Frontend — rewritten from scratch
 
-- The frontend was carried over from the old repository **verbatim**. Its
-  code, existing drawing tools, and existing candlestick patterns must not
-  be rewritten, restructured, or renamed. This includes its `marketlens.*`
-  storage keys and the `marketlens/` design-system directory (whitelisted).
-- The only frontend code that may change is the **connection layer**
-  (HTTP-to-Go calls replaced by Tauri `invoke`). The exact file list must be
-  confirmed by the owner before any of those files are touched.
-- Inherited frontend files are exempt from the code-size and cross-repo
-  duplication rules (registered exemption). Newly written files are not.
-- Future drawing tools and candlestick patterns are added **one folder per
-  tool/pattern** (implementation, property panel, tests in the folder).
-  This applies to new additions only — never restructure inherited ones.
+- The frontend (shell) is rewritten from scratch, like the kernel
+  (owner decision, 2026-12-09, reversing the earlier carry-over plan: the
+  old frontend carries too much upstream residue and its TradingView
+  styling is not pure). The old frontend is a behavioral specification and
+  experience source only — study it, do not copy its code into this repo.
+- The new frontend talks to the kernel through Tauri `invoke` from day
+  one. All storage keys are `marketx.*`; no MarketLens naming, keys, or
+  design-system directories anywhere in the frontend.
+- Visual and interaction work follows the TradingView design-spec skill
+  (see Mandatory skills) as the single standard, measured item by item.
+- All frontend files are fully subject to the code-size and duplication
+  rules below. There is no inherited-code exemption.
+- Drawing tools and candlestick patterns are rebuilt as part of the
+  frontend, each in **one folder per tool/pattern** (implementation,
+  property panel, tests in the folder). The old implementation's verified
+  behavior, control-point design, and acceptance checklists are the spec.
 - Pine indicators are maintained split into folders/modules, and shared as
   a **zip package** (script + dependencies + notes). The product imports
   these packages (auto expand/repack on edit, like docx) and must also
@@ -62,8 +66,8 @@ follow day to day.
 - Rust: modules/functions `snake_case`, types `PascalCase`.
   TypeScript/React: components `PascalCase`, hooks `useXxx`, other
   files/functions `camelCase`, types `PascalCase`.
-- No new MarketLens naming anywhere in new code, files, or documents
-  (inherited frontend identifiers and the MIT notice are the only exceptions).
+- No new MarketLens naming anywhere in code, files, or documents
+  (the MIT license notice is the only exception).
 - No `_v2` / `_new` / `_old` suffixes. No Chinese file or directory names.
 
 ## Code size — the alarm, not the goal
@@ -72,7 +76,7 @@ follow day to day.
   (review must ask whether a split by responsibility is due); **> 800 lines
   must not merge**. Single function: target ≤ 80 lines, must split past 120.
 - Registered exemptions: generated code, i18n packs, data/constant tables,
-  DB migrations; tests relaxed to 1,200 lines; inherited frontend files.
+  DB migrations; tests relaxed to 1,200 lines.
 - Tiny pass-through fragment files are also bloat. Split by responsibility;
   the criterion is "one file, one clearly statable job". Line count is the
   alarm, not the purpose.
@@ -97,7 +101,7 @@ follow day to day.
   **> 40% token similarity** to any old file blocks review and must be
   explained. In-repo duplication must stay **< 3%** (jscpd in CI).
 - Registered exemptions: protocol constants, interface/type definitions,
-  test scenarios, i18n data, and the inherited frontend.
+  test scenarios, and i18n data.
 
 ## Mandatory skills
 
