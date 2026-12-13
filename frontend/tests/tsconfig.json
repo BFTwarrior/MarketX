@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../src/*"],
+      "next/server": ["./support/nextServer.ts"],
+      "firebase-admin/*": ["./support/unavailableAdmin.ts"]
+    }
+  },
+  "include": ["**/*.ts"]
+}

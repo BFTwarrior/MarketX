@@ -32,6 +32,15 @@ export const chartDataExportCopy: Record<AppLanguage, ChartDataExportCopy> = {
     description: "銘柄やインジケーターを含む、選択したチャートのすべての情報をCSVファイルに保存します。",
     chart: "チャート", timeFormat: "時刻の形式 (UTC)", iso: "ISO形式", unix: "UNIXタイムスタンプ", download: "ダウンロード",
   },
+  ko: {
+    title: "차트 데이터 내보내기",
+    description: "선택한 차트의 종목과 보조지표를 포함한 모든 정보가 CSV 파일로 저장됩니다.",
+    chart: "차트",
+    timeFormat: "시간 형식 (UTC)",
+    iso: "ISO 시간",
+    unix: "UNIX 타임스탬프",
+    download: "다운로드",
+  },
   vi: {
     title: "Xuất dữ liệu biểu đồ",
     description: "Tất cả thông tin từ biểu đồ đã chọn, bao gồm mã giao dịch và chỉ báo, sẽ được lưu vào tệp CSV.",

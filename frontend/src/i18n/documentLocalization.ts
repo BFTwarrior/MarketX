@@ -7,7 +7,7 @@ import { ZH_LEGACY_COPY_A_TO_H } from "./zhLegacyCopyAtoH";
 import { ZH_LEGACY_COPY_I_TO_P } from "./zhLegacyCopyItoP";
 import { ZH_LEGACY_COPY_Q_TO_Z } from "./zhLegacyCopyQtoZ";
 import { ZH_LEGACY_VI_SOURCE_COPY } from "./zhLegacyVietnameseCopy";
-import { ZH_ALERT_COPY } from "./alertCopy";
+import { ALERT_COPY, ZH_ALERT_COPY } from "./alertCopy";
 
 export { ZH_LEGACY_VI_SOURCE_COPY } from "./zhLegacyVietnameseCopy";
 
@@ -419,7 +419,7 @@ export const EN_UI_COPY: Readonly<Record<string, string>> = {
   "Không thể tạo token. Hãy đăng nhập lại và thử lần nữa.": "Unable to create a token. Reconnect the workspace service and retry.",
   "Ngắt kết nối EA": "Disconnect EA",
   "Các thao tác trên không đóng position đang mở tại broker. Hãy kiểm tra MT5 trước khi ngắt hoặc xóa account.": "These actions do not close positions at the broker. Check MT5 before disconnecting or removing the account.",
-  "Hướng dẫn cài MarketLensExecutionEA": "MarketLensExecutionEA setup guide",
+  "Hướng dẫn cài MarketXExecutionEA": "MarketXExecutionEA setup guide",
   "Một EA dùng chung cho FTMO, Exness và các broker MT5. Hoàn tất khoảng 5 phút.": "One EA for FTMO, Exness, and other MT5 brokers. Setup takes about 5 minutes.",
   "Đóng hướng dẫn cài EA": "Close EA setup guide",
   "Đã hiểu": "Got it",
@@ -428,7 +428,7 @@ export const EN_UI_COPY: Readonly<Record<string, string>> = {
   "Mỗi account cần một terminal MT5 riêng đang chạy": "Each account needs its own running MT5 terminal",
   "Tải EA chính thức": "Download the official EA",
   "Tải file đã compile; user không cần truy cập source hoặc tự dùng MetaEditor.": "Download the compiled file; users do not need source access or MetaEditor.",
-  "Tải MarketLensExecutionEA.ex5": "Download MarketLensExecutionEA.ex5",
+  "Tải MarketXExecutionEA.ex5": "Download MarketXExecutionEA.ex5",
   "Tải SHA-256": "Download SHA-256",
   "Chép EA vào MT5": "Copy the EA into MT5",
   "Trong MT5 chọn File → Open Data Folder.": "In MT5, choose File → Open Data Folder.",
@@ -441,7 +441,7 @@ export const EN_UI_COPY: Readonly<Record<string, string>> = {
   "Tạo token mới": "Create new token",
   "Tạo token 5 phút": "Create 5-minute token",
   "Gắn EA vào chart và kết nối": "Attach the EA to a chart and connect",
-  "Kéo MarketLensExecutionEA vào đúng một chart trong terminal.": "Attach MarketLensExecutionEA to exactly one chart in the terminal.",
+  "Kéo MarketXExecutionEA vào đúng một chart trong terminal.": "Attach MarketXExecutionEA to exactly one chart in the terminal.",
   "Bật Allow Algo Trading trong tab Common.": "Enable Allow Algo Trading on the Common tab.",
   "Bật nút Algo Trading trên thanh công cụ MT5.": "Enable Algo Trading on the MT5 toolbar.",
   "Dùng nhiều tài khoản": "Use multiple accounts",
@@ -543,7 +543,31 @@ export function translateLegacyCopy(
   language: AppLanguage,
   source: string,
 ): string {
-  return translateEnglishCopy(language, source) ?? translateDocumentText(language, source);
+  const guideSource = normalizeEaGuideSource(source.trim());
+  if (Object.hasOwn(EA_GUIDE_CHINESE_COPY, guideSource)) {
+    return translateDocumentText(language, source);
+  }
+  const catalogCopy = translateEnglishCopy(language, source);
+  if (catalogCopy !== null && catalogCopy !== undefined) return catalogCopy;
+  const alertCopy = ALERT_COPY[source];
+  if (alertCopy) {
+    if (language === "zh-TW") return alertCopy[0];
+    if (language === "ja") return alertCopy[1];
+    if (language === "vi") return alertCopy[2];
+    if (language === "ko") return alertCopy[3];
+  }
+  return translateDocumentText(language, source);
+}
+
+const EA_GUIDE_CHINESE_COPY: Readonly<Record<string, string>> = {
+  "Hướng dẫn cài MarketXExecutionEA": "MarketXExecutionEA 安装指南",
+  "Tải MarketXExecutionEA.ex5": "下载 MarketXExecutionEA.ex5",
+  "Kéo MarketXExecutionEA vào đúng một chart trong terminal.": "将 MarketXExecutionEA 拖到终端中的一个图表上。",
+};
+
+function normalizeEaGuideSource(source: string): string {
+  const normalized = source.replace(/\b[A-Za-z][A-Za-z0-9]*ExecutionEA\b/g, "MarketXExecutionEA");
+  return Object.hasOwn(EA_GUIDE_CHINESE_COPY, normalized) ? normalized : source;
 }
 
 export function translateDocumentText(
@@ -552,7 +576,7 @@ export function translateDocumentText(
 ): string {
   const leading = source.match(/^\s*/)?.[0] ?? "";
   const trailing = source.match(/\s*$/)?.[0] ?? "";
-  const core = source.trim();
+  const core = normalizeEaGuideSource(source.trim());
   const translated =
     language === "vi"
       ? translateCore(core)
@@ -561,11 +585,12 @@ export function translateDocumentText(
         : language === "zh-TW" || language === "ja"
           ? translateEnglishCopy(language, core)
           : EN_UI_COPY[core] ?? null;
-  return translated === null ? source : `${leading}${translated}${trailing}`;
+  if (translated !== null) return `${leading}${translated}${trailing}`;
+  return core === source.trim() ? source : `${leading}${core}${trailing}`;
 }
 
 function translateChineseCore(source: string): string | null {
-  const vietnameseSource = ZH_LEGACY_VI_SOURCE_COPY[source];
+  const vietnameseSource = EA_GUIDE_CHINESE_COPY[source] ?? ZH_LEGACY_VI_SOURCE_COPY[source];
   if (vietnameseSource) return vietnameseSource;
   const englishSource = EN_UI_COPY[source] ?? source;
   const exact = ZH_UI_COPY[englishSource];

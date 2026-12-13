@@ -36,6 +36,9 @@ export function formatAxisTime(
   if (language === "zh" || language === "zh-TW" || language === "ja") {
     return `${get("year")}年${get("month")}月${get("day")}日 ${get("weekday")} ${get("hour")}:${get("minute")}`;
   }
+  if (language === "ko") {
+    return `${get("year")}년 ${get("month")} ${get("day")}일 (${get("weekday")}) ${get("hour")}:${get("minute")}`;
+  }
   if (language === "vi") {
     return `${get("weekday")} ${get("day")} ${get("month")} ${get("year")} ${get("hour")}:${get("minute")}`;
   }

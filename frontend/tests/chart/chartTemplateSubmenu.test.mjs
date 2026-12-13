@@ -6,7 +6,7 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 
 const nodeRequire = createRequire(import.meta.url);
 

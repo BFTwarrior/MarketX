@@ -18,10 +18,7 @@ import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   ChevronDown,
-  ChevronUp,
-  Plus,
   Trash2,
-  X,
 } from "lucide-react";
 import { useAtomValue } from "jotai";
 import { symbolAtom } from "@/store/chartStore";
@@ -49,25 +46,15 @@ import { useI18n } from "@/hooks/useI18n";
 import { translateLegacyCopy } from "@/i18n/documentLocalization";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { cn } from "@/utils/cn";
-
-/** TV's operator list: two-way crossing first, then the directional variants. */
-type OperatorValue = "cross" | "crossUp" | "crossDown" | "above" | "below";
-
-const OPERATORS: readonly OperatorValue[] = [
-  "cross",
-  "crossUp",
-  "crossDown",
-  "above",
-  "below",
-];
-
-const OPERATOR_LABEL: Record<OperatorValue, string> = {
-  cross: "Crossing",
-  crossUp: "Crossing up",
-  crossDown: "Crossing down",
-  above: "Above",
-  below: "Below",
-};
+import { AlertFormHeader } from "./AlertFormHeader";
+import {
+  AlertFormCondition,
+  formatTargetPrice,
+  OPERATOR_LABEL,
+  parseTargetPrice,
+  type ConditionRow,
+  type OperatorValue,
+} from "./AlertFormCondition";
 
 const EXPIRY_KINDS: readonly AlertExpiryKind[] = [
   "never",
@@ -97,25 +84,10 @@ const CHANNEL_LABEL: Record<AlertChannel, string> = {
   discord: "Discord",
 };
 
-type ConditionRow = {
-  key: string;
-  operator: OperatorValue;
-  price: string;
-};
-
 let rowSequence = 0;
 function newRow(price = ""): ConditionRow {
   rowSequence += 1;
   return { key: `row-${rowSequence}`, operator: "cross", price };
-}
-
-/** TV prints grouped prices ("80,472.4"); parse the same text back. */
-function parseTargetPrice(value: string): number {
-  return Number(value.replace(/,/g, "").trim());
-}
-
-function formatTargetPrice(value: number, precision: number): string {
-  return fmtPrice(value, precision);
 }
 
 /**
@@ -518,197 +490,35 @@ export function AlertFormDialog({
         className="platform-dialog flex max-h-[min(88vh,640px)] w-full max-w-[480px] flex-col overflow-hidden rounded-md border border-terminal-border-strong bg-terminal-panel shadow-floating"
         onClick={(event) => event.stopPropagation()}
       >
-        {/* Header: title + symbol pill + pop-out/close (TradingView 70px header) */}
-        <div
-          data-dialog-header
-          className="flex h-[70px] shrink-0 items-center gap-2 border-b border-terminal-border px-5"
-        >
-          <span className="shrink-0 text-xl font-semibold text-ink">
-            {mode === "edit" ? copy("Edit alert") : copy("Create alert")}
-          </span>
-          <div className="relative flex w-[160px] shrink-0 items-center">
-            <span
-              aria-hidden
-              className="pointer-events-none absolute left-2 h-2 w-2 rounded-full bg-ink-muted"
-            />
-            <select
-              aria-label="Alert symbol"
-              data-testid="alert-symbol-select"
-              value={symbol}
-              disabled={mode === "edit"}
-              onChange={(event) => {
-                setSymbol(event.target.value);
-                priceEditedRef.current = false;
-                setRows([newRow()]);
-              }}
-              className="h-[34px] w-full appearance-none truncate rounded-lg border border-transparent bg-transparent pl-5 pr-7 text-base font-semibold text-ink outline-hidden hover:bg-terminal-hover focus:border-[#2962ff] disabled:opacity-80"
-            >
-              {sortedSymbols.map((id) => (
-                <option key={id} value={id}>
-                  {id.split(":").pop() ?? id}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={14}
-              className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-ink-faint"
-            />
-          </div>
-          <div className="ml-auto flex shrink-0 items-center gap-4">
-            <button
-              type="button"
-              data-testid="alert-popout"
-              aria-disabled="true"
-              aria-label={copy("Pop out alert")}
-              title={copy("Pop out to a separate window (not implemented)")}
-              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-terminal-hover hover:text-ink"
-            >
-              <PopOutGlyph />
-            </button>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={onClose}
-              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-terminal-hover hover:text-ink"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
+        <AlertFormHeader
+          mode={mode}
+          symbol={symbol}
+          sortedSymbols={sortedSymbols}
+          copy={copy}
+          onSymbolChange={(nextSymbol) => {
+            setSymbol(nextSymbol);
+            priceEditedRef.current = false;
+            setRows([newRow()]);
+          }}
+          onClose={onClose}
+        />
 
         <div data-dialog-body className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-4">
-          {/* Condition section */}
-          <div className="grid grid-cols-[131px_minmax(0,1fr)] items-start">
-            <span className="pt-[9px] text-sm text-ink-muted">{copy("Condition")}</span>
-            <div className="space-y-2">
-              <div
-                aria-label="Condition type"
-                data-testid="alert-condition-type"
-                className="flex h-[34px] items-center rounded-lg border border-transparent bg-terminal-panel-3 px-2 text-sm text-ink"
-              >
-                {isDrawingTarget ? copy("Drawing target") : copy("Price")}
-              </div>
-
-              {rows.map((row, index) => (
-                <div key={row.key} className="space-y-2" data-testid="alert-condition-row">
-                  <div className="relative min-w-0">
-                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint">
-                      <CrossingGlyph />
-                    </span>
-                    <select
-                      aria-label="Condition operator"
-                      data-testid={index === 0 ? "alert-operator-select" : undefined}
-                      value={row.operator}
-                      disabled={channelLocked}
-                      onChange={(event) =>
-                        updateRow(row.key, {
-                          operator: event.target.value as OperatorValue,
-                        })
-                      }
-                      className="h-[34px] w-full appearance-none rounded-lg border border-terminal-border bg-terminal-panel-2 pl-8 pr-8 text-sm text-ink outline-hidden hover:bg-terminal-hover focus:border-[#2962ff] focus:ring-2 focus:ring-[#2962ff]/15 disabled:opacity-60"
-                    >
-                      {OPERATORS.map((value) => (
-                        <option key={value} value={value}>
-                          {copy(OPERATOR_LABEL[value])}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      size={14}
-                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
-                    />
-                  </div>
-                  <div className="relative min-w-0">
-                    <input
-                      aria-label="Target price"
-                      data-testid={index === 0 ? "alert-price-input" : `alert-price-input-${index}`}
-                      type="text"
-                      inputMode="decimal"
-                      autoFocus={index === 0}
-                      value={row.price}
-                      disabled={geometryLocked && index === 0}
-                      onChange={(event) => {
-                        priceEditedRef.current = true;
-                        updateRow(row.key, { price: event.target.value });
-                      }}
-                      onBlur={() => {
-                        const parsed = parseTargetPrice(row.price);
-                        if (Number.isFinite(parsed) && parsed > 0) {
-                          updateRow(row.key, {
-                            price: formatTargetPrice(parsed, precision),
-                          });
-                        }
-                      }}
-                      placeholder={
-                        livePrice != null
-                          ? `Live ${formatTargetPrice(livePrice, precision)}`
-                          : "Price"
-                      }
-                      className="h-[34px] w-full rounded-lg border border-terminal-border bg-terminal-panel-2 px-2 pr-7 text-sm tabular-nums text-ink outline-hidden placeholder:text-ink-faint focus:border-[#2962ff] focus:ring-2 focus:ring-[#2962ff]/15 disabled:opacity-60"
-                    />
-                    {rows.length === 1 && (
-                      <div className="absolute right-1 top-1/2 flex h-[32px] w-[18px] -translate-y-1/2 flex-col items-center justify-center">
-                        <button
-                          type="button"
-                          aria-label={copy("Increase price")}
-                          title={copy("Increase price")}
-                          onClick={() => stepPrice(row.key, 1)}
-                          className="flex h-4 w-full items-center justify-center rounded-[3px] text-ink-faint outline-hidden hover:bg-terminal-hover hover:text-ink"
-                        >
-                          <ChevronUp size={11} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={copy("Decrease price")}
-                          title={copy("Decrease price")}
-                          onClick={() => stepPrice(row.key, -1)}
-                          className="flex h-4 w-full items-center justify-center rounded-[3px] text-ink-faint outline-hidden hover:bg-terminal-hover hover:text-ink"
-                        >
-                          <ChevronDown size={11} />
-                        </button>
-                      </div>
-                    )}
-                    {rows.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeRow(row.key)}
-                        aria-label={copy("Remove condition")}
-                        title={copy("Remove condition")}
-                        className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-ink-faint hover:bg-terminal-hover hover:text-bear"
-                      >
-                        <X size={13} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={addRow}
-                  disabled={!canAddCondition}
-                  title={
-                    canAddCondition
-                      ? copy("Add condition")
-                      : copy("Multiple conditions are not available while editing")
-                  }
-                  data-testid="alert-add-condition"
-                  className="inline-flex items-center gap-1 text-sm text-[#2962ff] hover:opacity-80 disabled:cursor-default disabled:text-ink-faint"
-                >
-                  <Plus size={14} />
-                  {copy("Add condition")}
-                </button>
-                <span
-                  aria-hidden
-                  title={copy("Each condition is checked against the live price")}
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-ink-faint text-xs font-semibold leading-none text-ink-faint"
-                >
-                  ?
-                </span>
-              </div>
-            </div>
-          </div>
+          <AlertFormCondition
+            copy={copy}
+            rows={rows}
+            isDrawingTarget={isDrawingTarget}
+            channelLocked={channelLocked}
+            geometryLocked={geometryLocked}
+            canAddCondition={canAddCondition}
+            priceEditedRef={priceEditedRef}
+            precision={precision}
+            livePrice={livePrice}
+            updateRow={updateRow}
+            stepPrice={stepPrice}
+            removeRow={removeRow}
+            addRow={addRow}
+          />
 
           <div className="my-4 border-t border-terminal-border" />
 
@@ -930,30 +740,6 @@ export function AlertFormDialog({
       </div>
     </div>,
     document.body,
-  );
-}
-
-function PopOutGlyph() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <rect x="2.3" y="2.3" width="4.2" height="4.2" rx="0.7" stroke="currentColor" strokeWidth="1.2" />
-      <rect x="9.5" y="2.3" width="4.2" height="4.2" rx="0.7" stroke="currentColor" strokeWidth="1.2" />
-      <rect x="2.3" y="9.5" width="4.2" height="4.2" rx="0.7" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M9.7 11.6h4M11.7 9.6v4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function CrossingGlyph() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path
-        d="M2.5 5.5 13.5 10.5M2.5 10.5 13.5 5.5"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
 

@@ -4,8 +4,25 @@ import http from 'node:http';
 import net from 'node:net';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { chromium } from '@playwright/test';
-import { createDevProxy, upstreamOrigin, productionApi } from '../../tools/dev-api-proxy.mjs';
+import { existsSync } from 'node:fs';
+
+// The inherited Next tooling is absent in this frontend-only Vite workspace.
+// Register every original case, including its reason when the target is absent.
+const legacyTool = new URL('../../tools/dev-api-proxy.mjs', import.meta.url);
+const available = existsSync(legacyTool);
+const legacyTest = available ? test : (name) => test(name, { skip: 'Retired dev-api-proxy.mjs is absent' });
+
+const { createDevProxy, upstreamOrigin, productionApi } = available ? await import(legacyTool.href) : {};
+
+test('Vite preview stays on loopback without forwarding API or websocket requests', async () => {
+  const { resolveConfig } = await import('vite');
+  const { server } = await resolveConfig({}, 'serve');
+  assert.equal(server.host, '127.0.0.1');
+  assert.equal(server.port, 1420);
+  assert.equal(server.strictPort, true);
+  assert.deepEqual(Object.keys(server.proxy ?? {}), []);
+  assert.notEqual(server.cors, true);
+});
 
 async function listen(server) {
   server.listen(0, '127.0.0.1');
@@ -85,13 +102,13 @@ function request(f, path, { method = 'GET', headers = {}, body = '' } = {}) {
   });
 }
 
-test('upstream validation and generated destination matrix', () => {
+legacyTest('upstream validation and generated destination matrix', () => {
   assert.equal(upstreamOrigin(), productionApi);
   for (const value of ['http://127.0.0.1:8080', 'http://localhost:8080', 'http://[::1]:8080', 'https://api.example.test']) assert.equal(upstreamOrigin(value), value);
   for (const value of ['file:///etc/passwd', 'http://remote.test', 'https://user:pass@remote.test', 'https://remote.test/api', 'https://remote.test/?x=1', 'https://remote.test/#x', 'garbage']) assert.throws(() => upstreamOrigin(value));
 });
 
-test('request-response-fidelity and explicit-local-override', async t => {
+legacyTest('request-response-fidelity and explicit-local-override', async t => {
   const f = await fixture(t);
   for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
     const result = await request(f, '/api/v1/echo?a=%2F&b=2', { method, headers: { origin: f.origin, 'content-type': 'application/octet-stream', 'x-forwarded-host': 'hostile.test', forwarded: 'host=hostile.test' }, body: method === 'GET' ? '' : Buffer.from([0, 255, 10]) });
@@ -114,7 +131,7 @@ test('request-response-fidelity and explicit-local-override', async t => {
   assert.equal(f.seen.some(req => req.url === '/api/push/status'), false);
 });
 
-test('no-open-proxy: generated hostile paths, hosts, origins and connection tokens', async t => {
+legacyTest('no-open-proxy: generated hostile paths, hosts, origins and connection tokens', async t => {
   const f = await fixture(t);
   for (const path of ['http://hostile.test/api/v1/x', '//hostile.test/api/v1/x', '/api/v1/../private', '/api/v1/%2e%2e/private', '/api/v1/%252e%252e/private', '/api/v1/%5cprivate', '/api/v1/%GG', '/api/v1//private']) {
     assert.equal((await request(f, path)).status, 403, path);
@@ -126,7 +143,7 @@ test('no-open-proxy: generated hostile paths, hosts, origins and connection toke
   assert.equal(f.seen.length, 0);
 });
 
-test('upstream-failure is bounded and never falls back', async t => {
+legacyTest('upstream-failure is bounded and never falls back', async t => {
   const f = await fixture(t, { timeoutMs: 80 });
   const hung = await request(f, '/api/v1/hang');
   assert.equal(hung.status, 502);
@@ -145,7 +162,7 @@ async function rawUpgrade(f, path, origin = f.origin) {
   return Buffer.concat(chunks).toString();
 }
 
-test('websocket errors and Next HMR dispatch', async t => {
+legacyTest('websocket errors and Next HMR dispatch', async t => {
   const f = await fixture(t, { timeoutMs: 80 });
   assert.match(await rawUpgrade(f, '/_next/webpack-hmr'), /^HTTP\/1.1 418/);
   assert.match(await rawUpgrade(f, '/api/v1/denied'), /^HTTP\/1.1 401[\s\S]*denied$/);
@@ -153,8 +170,9 @@ test('websocket errors and Next HMR dispatch', async t => {
   assert.match(await rawUpgrade(f, '/api/v1/stream', 'https://hostile.test'), /^HTTP\/1.1 403/);
 });
 
-test('session-cookie-roundtrip: real browser refresh, websocket frames, path scoping and logout', { timeout: 30000 }, async t => {
+legacyTest('session-cookie-roundtrip: real browser refresh, websocket frames, path scoping and logout', { timeout: 30000 }, async t => {
   const f = await fixture(t);
+  const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ headless: true, ...(process.platform === 'win32' ? { channel: 'msedge' } : {}) });
   t.after(() => browser.close());
   const context = await browser.newContext();

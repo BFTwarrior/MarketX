@@ -14,3 +14,16 @@
 /.env.*
 !/.env.example
 *.tsbuildinfo
+
+# Private development tools and local-only SD card folders
+/tools/agent-control/
+/tools/browser-control/
+/*（不上传）/
+chrome-for-testing/
+chrome-win64/
+chrome-win64.zip
+agent-control-runtime/
+browser-runtime/
+lan-launcher-check/
+/frontend/src/local-preview/
+/docs/development/agent-automation.md

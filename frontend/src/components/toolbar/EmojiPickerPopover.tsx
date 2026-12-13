@@ -25,6 +25,7 @@ import {
   type EmojiPickerKind,
   type EmojiPickerSelection,
 } from "@/types/emojiCatalog";
+import { emojiPickerCopy as COPY } from "@/i18n/emojiPickerCopy";
 import type { AppLanguage } from "@/i18n/localization";
 
 interface EmojiPickerPopoverProps {
@@ -49,89 +50,6 @@ const CATEGORY_NAV: readonly {
   { id: "symbols", icon: Heart },
   { id: "flags", icon: Flag },
 ];
-
-const COPY = {
-  en: {
-    recent: "Recently used",
-    smileys: "Smileys & people",
-    animals: "Animals & nature",
-    food: "Food & drink",
-    activities: "Activities",
-    travel: "Travel & places",
-    objects: "Objects",
-    symbols: "Symbols",
-    flags: "Flags",
-    emoji: "Emojis",
-    sticker: "Stickers",
-    icon: "Icons",
-    iconType: "Icon type",
-    empty: "Your recently used items will appear here.",
-  },
-  vi: {
-    recent: "Dùng gần đây",
-    smileys: "Mặt cười & con người",
-    animals: "Động vật & thiên nhiên",
-    food: "Đồ ăn & thức uống",
-    activities: "Hoạt động",
-    travel: "Du lịch & địa điểm",
-    objects: "Đồ vật",
-    symbols: "Biểu tượng",
-    flags: "Cờ",
-    emoji: "Emoji",
-    sticker: "Nhãn dán",
-    icon: "Biểu tượng",
-    iconType: "Loại biểu tượng",
-    empty: "Những mục bạn dùng gần đây sẽ xuất hiện tại đây.",
-  },
-  zh: {
-    recent: "最近使用",
-    smileys: "表情与人物",
-    animals: "动物与自然",
-    food: "食物与饮品",
-    activities: "活动",
-    travel: "旅行与地点",
-    objects: "物品",
-    symbols: "符号",
-    flags: "旗帜",
-    emoji: "表情符号",
-    sticker: "贴纸",
-    icon: "图标",
-    iconType: "图标类型",
-    empty: "最近使用的项目会显示在这里。",
-  },
-  "zh-TW": {
-    recent: "最近使用",
-    smileys: "表情與人物",
-    animals: "動物與自然",
-    food: "食物與飲品",
-    activities: "活動",
-    travel: "旅行與地點",
-    objects: "物品",
-    symbols: "符號",
-    flags: "旗幟",
-    emoji: "表情符號",
-    sticker: "貼圖",
-    icon: "圖示",
-    iconType: "圖示類型",
-    empty: "最近使用的項目會顯示在這裡。",
-  },
-  ja: {
-    recent: "最近使用した項目",
-    smileys: "スマイリーと人物",
-    animals: "動物と自然",
-    food: "食べ物と飲み物",
-    activities: "アクティビティ",
-    travel: "旅行と場所",
-    objects: "オブジェクト",
-    symbols: "記号",
-    flags: "旗",
-    emoji: "絵文字",
-    sticker: "ステッカー",
-    icon: "アイコン",
-    iconType: "アイコンの種類",
-    empty: "最近使用したアイテムがここに表示されます。",
-  },
-} satisfies Record<AppLanguage, Record<string, string>>;
 
 const TABS: readonly EmojiPickerKind[] = ["emoji", "sticker", "icon"];
 

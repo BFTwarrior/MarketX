@@ -305,3 +305,32 @@ test("top and bottom edge labels narrower than half the font height are clipped"
   assert.equal(isPriceLabelVisible(594, 600, 12), true);
   assert.equal(isPriceLabelVisible(595, 600, 12), false);
 });
+
+test("price ticks emphasize whole units at a 0.20 interval and keep minor labels regular", () => {
+  const { ticks } = buildPriceTicks(338, 340.2, 266, 2);
+  assert.deepEqual(ticks.filter((tick) => tick.major).map((tick) => tick.text),
+    ["338.00", "339.00", "340.00"]);
+  assert.equal(ticks.length, 12);
+});
+
+test("zooming below an instrument's price increment does not repeat a label", () => {
+  const { ticks } = buildPriceTicks(0.28, 0.32, 30000, 2);
+  assert.deepEqual(ticks.map((tick) => tick.text), ["0.28", "0.29", "0.30", "0.31", "0.32"]);
+});
+
+test("the left and right price axes mirror their outer text margin", () => {
+  for (const side of ["left", "right"] as const) {
+    const axis = createPricedAxisForGrid();
+    const theme = axis.readTheme();
+    axis.readTheme = () => ({ ...theme, side });
+    const labels: number[] = [];
+    const ctx = {
+      save() {}, restore() {}, textAlign: "",
+      fillText(_text: string, x: number) { labels.push(x); },
+    };
+    axis.priceAxisPaneViews()[0].renderer()!.draw(createMediaSpaceTarget(ctx) as never);
+    assert.equal(ctx.textAlign, side);
+    assert.ok(labels.length);
+    assert.equal(labels[0], side === "left" ? 8 : GRID_PANE_WIDTH - 8);
+  }
+});

@@ -27,13 +27,9 @@ export function chartColors(theme: Theme) {
     // blue-tinted. The price axis draws no vertical border at all — see
     // `mainPriceScaleOptions`.
     border: dark ? "#303030" : "#ebebeb",
-    // Crosshair line + label box. Live TV measurement: the dashed crosshair
-    // prints at RGB 156,156,156 (neutral) and its axis label sits on #2962FF
-    // with white text — the previous blue-grey pair read darker and colder.
+    // Both cursor tags use the same dark surface in the light chart.
     crosshair: dark ? "rgba(184,184,184,0.72)" : "#9c9c9c",
-    // TV labels the two axes differently: the price tag sits on blue #2962FF,
-    // the time tag on solid black.
-    crosshairLabelBg: dark ? "#464646" : "#2962ff",
+    crosshairLabelBg: dark ? "#464646" : "#000000",
     timeLabelBg: dark ? "#464646" : "#000000",
     // Candles — TradingView's current palette uses the same bull/bear pair
     // in both themes (#089981 / #f23645)
@@ -91,8 +87,8 @@ function zonedTimeParts(
 export const DEFAULT_BAR_SPACING = 6;
 
 /**
- * Crosshair time-tooltip formatter: HH:mm for intraday, "d MMM 'yy" for daily+,
- * matching TradingView's floating time label. `timeZone` is the backend-owned
+ * Crosshair date and time in the selected locale, with a weekday on the
+ * simplified Chinese intraday label. `timeZone` is the backend-owned
  * IANA display zone from the time-navigation catalog; the timestamp itself
  * remains the UTC Unix coordinate supplied by Lightweight Charts.
  */
@@ -103,11 +99,26 @@ export function makeTimeFormatter(
 ) {
   const intraday = TF_SECONDS[tf] < 86400;
   const locale = APP_LOCALES[language] || "en-US";
+  if (intraday && language === "zh") {
+    const formatter = new Intl.DateTimeFormat(locale, {
+      timeZone, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    return (time: number) => {
+      const parts = formatter.formatToParts(new Date(time * 1000));
+      const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value;
+      return `${get("weekday")} ${get("year")}-${get("month")}-${get("day")}  ${get("hour")}:${get("minute")}`;
+    };
+  }
   return (time: number) => {
     const d = new Date(time * 1000);
     const parts = zonedTimeParts(d, timeZone, locale);
+    if (language === "ko") {
+      const date = `${parts.month} ${parts.day}일`;
+      return intraday ? `${date}  ${parts.hour}:${parts.minute}` : `${parts.year}년 ${date}`;
+    }
     if (intraday) {
-      if (language === "zh" || language === "zh-TW" || language === "ja") {
+      if (language === "zh-TW" || language === "ja") {
         return `${parts.month}月${parts.day}日  ${parts.hour}:${parts.minute}`;
       }
       if (language === "vi") {

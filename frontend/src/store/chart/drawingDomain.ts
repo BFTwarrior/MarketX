@@ -317,6 +317,7 @@ export const updateDrawingAtom = atom(
         ...d,
         ...patch,
         clientRevision: (d.clientRevision ?? 0) + 1,
+        updatedAt: Date.now(),
       };
       return updatedDrawing;
     });
@@ -387,6 +388,7 @@ export const duplicateDrawingAtom = atom(null, (_get, set, id: string) => {
     id: uid("dw"),
     serverRevision: undefined,
     clientRevision: 1,
+    updatedAt: Date.now(),
     zIndex: top + 1,
     points: src.points.map((p) => ({ ...p })),
   };

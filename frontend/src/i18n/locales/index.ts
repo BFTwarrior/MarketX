@@ -4,6 +4,7 @@ import zh, { localeMeta as zhMeta } from "./zh";
 import zhTW, { localeMeta as zhTWMeta } from "./zh-TW";
 import ja, { localeMeta as jaMeta } from "./ja";
 import vi, { localeMeta as viMeta } from "./vi";
+import ko, { localeMeta as koMeta } from "./ko";
 
 /**
  * Language registry. Adding a language pack is two steps:
@@ -19,6 +20,7 @@ export const LOCALE_REGISTRY = {
   "zh-TW": { messages: zhTW, ...zhTWMeta },
   ja: { messages: ja, ...jaMeta },
   vi: { messages: vi, ...viMeta },
+  ko: { messages: ko, ...koMeta },
 } as const satisfies Record<string, LocalePack>;
 
 export type { LocaleCode, LocaleMeta, LocalePack, Messages } from "./types";

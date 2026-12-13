@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAtomValue } from "jotai";
+import { Eye, EyeOff } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
 import {
-  activeIndicatorsAtom,
   candlesAtom,
   crosshairAtom,
   resolvedChartTimeZoneAtom,
@@ -19,162 +19,150 @@ import {
   fmtWatchlistVolume,
   formatWatchlistTicker,
 } from "@/components/watchlist/watchlistModel";
-import type { Candle, IndicatorConfig } from "@/types";
+import type { Candle } from "@/types";
 import { cn } from "@/utils/cn";
 import { fmtPrice } from "@/utils/format";
+import type { Translate } from "@/i18n/localization";
+import {
+  findPreviousDataWindowCandle,
+  formatDataWindowDate,
+  formatDataWindowInstrumentTitle,
+  formatObjectTreeTimeframeLabel,
+  selectDataWindowCandle,
+} from "./dataWindowModel";
 
-function formatBarTimestamp(unixSeconds: number, timeZone: string, language: string): string {
-  if (!Number.isFinite(unixSeconds)) return "—";
-  const date = new Date(unixSeconds * 1000);
-  try {
-    return new Intl.DateTimeFormat(language.startsWith("zh") ? "zh-CN" : "en-US", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(date);
-  } catch {
-    return date.toISOString().slice(0, 16).replace("T", " ");
-  }
+interface DataWindowRow {
+  label: string;
+  value: string;
+  valueClass?: string;
 }
 
-function resolvePreviousCandle(candles: readonly Candle[], target: Candle | null): Candle | null {
-  if (!target || candles.length === 0) return null;
-  const idx = candles.findIndex((c) => c.time === target.time);
-  if (idx > 0) return candles[idx - 1];
-  if (idx === -1 && candles.length >= 2) return candles[candles.length - 2];
-  return null;
-}
-
-function indicatorDisplayTitle(indicator: IndicatorConfig): string {
-  if (indicator.name?.trim()) return indicator.name.trim();
-  const base = indicator.type.toUpperCase();
-  return typeof indicator.length === "number" ? `${base} (${indicator.length})` : base;
-}
-
-/**
- * TradingView-aligned Data Window panel showing the hovered (or latest) bar
- * OHLCV values and currently attached chart indicators.
- */
 export function DataWindowPanel() {
-  const { t, language } = useI18n();
+  const { t, language, locale } = useI18n();
   const symbol = useAtomValue(symbolAtom);
   const timeframe = useAtomValue(timeframeAtom);
   const candles = useAtomValue(candlesAtom);
   const crosshair = useAtomValue(crosshairAtom);
-  const activeIndicators = useAtomValue(activeIndicatorsAtom);
   const timeZone = useAtomValue(resolvedChartTimeZoneAtom);
+  const [showData, setShowData] = useState(true);
 
   const marketMeta = symbol ? getMarketSymbol(symbol) : undefined;
   const precision = marketMeta?.pricePrecision ?? 2;
   const displayTicker = formatWatchlistTicker(symbol || "—");
-  const tfLabel = timeframeShortLabel(timeframe, language);
+  const timeframeLabel = formatObjectTreeTimeframeLabel(
+    timeframeShortLabel(timeframe, language),
+    timeframe,
+    language,
+  );
+  const instrumentTitle = formatDataWindowInstrumentTitle(
+    displayTicker,
+    timeframeLabel,
+    marketMeta?.exchange,
+  );
 
-  const { targetCandle, prevCandle } = useMemo(() => {
-    const active = crosshair?.candle ?? candles[candles.length - 1] ?? null;
+  const { targetCandle, previousCandle } = useMemo(() => {
+    const target = selectDataWindowCandle(crosshair?.candle ?? null, candles, crosshair?.time);
     return {
-      targetCandle: active,
-      prevCandle: resolvePreviousCandle(candles, active),
+      targetCandle: target,
+      previousCandle: findPreviousDataWindowCandle(candles, target),
     };
   }, [candles, crosshair]);
 
-  const refClose = prevCandle?.close ?? targetCandle?.open ?? 0;
-  const change = targetCandle ? targetCandle.close - refClose : 0;
-  const changePct = refClose !== 0 ? (change / refClose) * 100 : 0;
-  const changeTone =
-    change > 0 ? "text-bull" : change < 0 ? "text-bear" : "text-ink-muted";
-
-  const rows: Array<{ label: string; value: string; valueClass?: string }> = targetCandle
-    ? [
-        {
-          label: t("dataWindow.date"),
-          value: formatBarTimestamp(targetCandle.time, timeZone, language),
-          valueClass: "text-ink-muted",
-        },
-        {
-          label: t("dataWindow.open"),
-          value: fmtPrice(targetCandle.open, precision),
-        },
-        {
-          label: t("dataWindow.high"),
-          value: fmtPrice(targetCandle.high, precision),
-        },
-        {
-          label: t("dataWindow.low"),
-          value: fmtPrice(targetCandle.low, precision),
-        },
-        {
-          label: t("dataWindow.close"),
-          value: fmtPrice(targetCandle.close, precision),
-        },
-        {
-          label: t("dataWindow.change"),
-          value: `${fmtChg(change, precision)} (${fmtChgPct(changePct)})`,
-          valueClass: changeTone,
-        },
-        {
-          label: t("dataWindow.volume"),
-          value: fmtWatchlistVolume(targetCandle.volume),
-        },
-      ]
-    : [];
+  const rows = buildDataWindowRows(targetCandle, previousCandle, precision, t);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2" data-data-window>
-      <div className="mb-1.5 flex items-center justify-between border-b border-terminal-border pb-2">
-        <span className="truncate text-[13px] font-semibold text-ink">
-          {displayTicker}, {tfLabel}
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-8 pb-2" data-data-window>
+      <div
+        className="flex h-[26px] items-center truncate text-[14px] text-ink-muted"
+        data-data-window-date
+      >
+        {targetCandle
+          ? formatDataWindowDate(targetCandle.time, timeZone, locale)
+          : "—"}
+      </div>
+
+      <div
+        className="mt-[27px] flex h-[22px] items-center"
+        data-data-window-instrument
+      >
+        <button
+          type="button"
+          aria-label={showData ? t("objectTree.hide") : t("objectTree.show")}
+          aria-pressed={!showData}
+          onClick={() => setShowData((visible) => !visible)}
+          className="mr-[14px] flex h-[22px] w-[22px] shrink-0 items-center justify-center text-ink-muted hover:text-ink"
+        >
+          {showData ? <Eye size={16} /> : <EyeOff size={16} />}
+        </button>
+        <span className="min-w-0 truncate text-[14px] font-medium text-ink">
+          {instrumentTitle}
         </span>
       </div>
 
-      {targetCandle ? (
-        <div className="divide-y divide-terminal-border/40">
-          {rows.map((row) => (
-            <div
-              key={row.label}
-              className="flex h-[30px] items-center justify-between gap-3 text-[13px]"
-            >
-              <span className="truncate text-ink-muted">{row.label}</span>
-              <span className={cn("font-mono tabular-nums text-ink", row.valueClass)}>
-                {row.value}
-              </span>
+      {showData && (
+        <div className="mt-3" data-data-window-values>
+          {targetCandle ? (
+            <DataWindowValueRows rows={rows} />
+          ) : (
+            <div className="flex h-[26px] items-center text-[14px] text-ink-faint">
+              —
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="py-8 text-center text-xs text-ink-faint">—</div>
-      )}
+          )}
 
-      {activeIndicators.length > 0 && (
-        <div className="mt-3 border-t border-terminal-border pt-2.5">
-          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-ink-faint">
-            {t("dataWindow.indicators")}
-          </div>
-          <div className="divide-y divide-terminal-border/40">
-            {activeIndicators.map((indicator) => (
-              <div
-                key={indicator.id}
-                className="flex h-[28px] items-center justify-between gap-2 text-[12px]"
-              >
-                <span className="flex min-w-0 items-center gap-2 truncate text-ink-muted">
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: indicator.color || "#2962ff" }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{indicatorDisplayTitle(indicator)}</span>
-                </span>
-                <span className="shrink-0 font-mono text-xs text-ink-faint">
-                  {indicator.visible ? "ON" : "OFF"}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function buildDataWindowRows(
+  target: Candle | null,
+  previous: Candle | null,
+  precision: number,
+  translate: Translate,
+): DataWindowRow[] {
+  if (!target) return [];
+
+  const referenceClose = previous?.close;
+  const change = referenceClose == null ? null : target.close - referenceClose;
+  const changePercent =
+    change != null && referenceClose != null && referenceClose !== 0
+      ? (change / referenceClose) * 100
+      : null;
+  const changeTone =
+    change != null && change > 0 ? "text-bull" : change != null && change < 0 ? "text-bear" : "text-ink-muted";
+
+  return [
+    { label: translate("dataWindow.open"), value: fmtPrice(target.open, precision) },
+    { label: translate("dataWindow.high"), value: fmtPrice(target.high, precision) },
+    { label: translate("dataWindow.low"), value: fmtPrice(target.low, precision) },
+    { label: translate("dataWindow.close"), value: fmtPrice(target.close, precision) },
+    {
+      label: translate("dataWindow.change"),
+      value: change == null ? "—" : `${fmtChg(change, precision)} (${changePercent == null ? "—" : fmtChgPct(changePercent)})`,
+      valueClass: changeTone,
+    },
+    {
+      label: translate("dataWindow.volume"),
+      value: fmtWatchlistVolume(target.volume),
+    },
+  ];
+}
+
+function DataWindowValueRows({ rows }: { rows: readonly DataWindowRow[] }) {
+  return (
+    <div className="divide-y divide-terminal-border/40">
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          className="flex h-[26px] items-center justify-between gap-3 text-[14px]"
+        >
+          <span className="truncate text-ink-muted">{row.label}</span>
+          <span className={cn("font-mono tabular-nums text-ink", row.valueClass)}>
+            {row.value}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
 } from "./alertModel";
 import {
   alertsAtom,
+  clearedAlertLogKeysAtom,
   editingAlertIdAtom,
   expiredAlertsAtom,
   historyAtom,
@@ -181,6 +182,7 @@ export const resetAlertsToDefaultsAtom = atom(null, (_get, set) => {
   set(triggeredAlertsAtom, []);
   set(expiredAlertsAtom, []);
   set(historyAtom, []);
+  set(clearedAlertLogKeysAtom, []);
   set(settingsAtom, DEFAULT_SETTINGS);
   set(selectedAlertIdAtom, null);
   set(editingAlertIdAtom, null);

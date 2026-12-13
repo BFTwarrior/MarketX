@@ -1,10 +1,23 @@
 import type { AppLanguage } from "@/i18n/localization";
+import { CHART_SETTINGS_TRANSLATIONS } from "./chartSettingsTranslations";
 
-const ENGLISH_COPY: Record<string, string> = {
+export const ENGLISH_COPY: Record<string, string> = {
   "(UTC-5) 纽约": "(UTC-5) New York",
   "(UTC+0) 伦敦": "(UTC+0) London",
   "(UTC+8) 上海": "(UTC+8) Shanghai",
   "(UTC+8) 香港": "(UTC+8) Hong Kong",
+  "基准 100": "Indexed to 100",
+  "高低价线": "High/low price lines",
+  "Bid/Ask线": "Bid/ask line",
+  "价格坐标标签": "Price scale labels",
+  "前收标签": "Previous close label",
+  "前收线": "Previous close line",
+  "坐标轴刻度线": "Scale ticks",
+  "坐标轴边框": "Scale border",
+  "当前价格线": "Current price line",
+  "指标和财务值标签": "Indicator and financial value labels",
+  "指标和财务名称标签": "Indicator and financial name labels",
+  "根K线": " bars",
   "12小时": "12 hours",
   "24小时": "24 hours",
   "按钮": "Buttons",
@@ -210,14 +223,31 @@ const ENGLISH_COPY: Record<string, string> = {
 
 export function chartSettingsCopy(language: AppLanguage, chineseCopy: string): string {
   if (language === "zh") return chineseCopy;
+  const languageIndex = { ja: 0, ko: 1, vi: 2, "zh-TW": 3 } as const;
+  const index = language === "en" ? undefined : languageIndex[language];
+  const translated = index === undefined ? undefined : CHART_SETTINGS_TRANSLATIONS[chineseCopy]?.[index];
+  if (translated !== undefined) return translated;
   const precision = chineseCopy.match(/^(\d+)小数$/);
-  if (precision) return `${precision[1]} decimal places`;
-  if (chineseCopy.endsWith("上涨")) {
-    return `${chartSettingsCopy(language, chineseCopy.slice(0, -2))} up`;
+  if (precision) {
+    const n = precision[1];
+    switch (language) {
+      case "ja": return `小数点以下${n}桁`;
+      case "ko": return `소수점 ${n}자리`;
+      case "vi": return `${n} chữ số thập phân`;
+      case "zh-TW": return `${n}位小數`;
+      default: return `${n} decimal places`;
+    }
   }
-  if (chineseCopy.endsWith("下跌")) {
-    return `${chartSettingsCopy(language, chineseCopy.slice(0, -2))} down`;
+  const direction = chineseCopy.endsWith("上涨") ? "up" : chineseCopy.endsWith("下跌") ? "down" : null;
+  if (direction) {
+    const base = chartSettingsCopy(language, chineseCopy.slice(0, -2));
+    switch (language) {
+      case "ja": return `${base}（${direction === "up" ? "上昇" : "下落"}）`;
+      case "ko": return `${base} ${direction === "up" ? "상승" : "하락"}`;
+      case "vi": return `${base} ${direction === "up" ? "tăng" : "giảm"}`;
+      case "zh-TW": return `${base}${direction === "up" ? "上漲" : "下跌"}`;
+      default: return `${base} ${direction}`;
+    }
   }
-  return ENGLISH_COPY[chineseCopy] ?? chineseCopy;
+  return language === "en" ? ENGLISH_COPY[chineseCopy] ?? chineseCopy : chineseCopy;
 }
-

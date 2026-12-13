@@ -61,3 +61,10 @@ test("repeated ids retain sequential revision and patch semantics without interm
   assert.equal(noMatch.drawings, current);
   assert.equal(noMatch.updatedById.size, 0);
 });
+
+test("drawing edits record a real modification timestamp", () => {
+  const before = Date.now();
+  const result = applyDrawingBatchUpdates([fixture("a")], [{ id: "a", patch: { color: "red" } }]);
+  assert.ok(result.drawings[0].updatedAt! >= before);
+  assert.ok(result.drawings[0].updatedAt! <= Date.now());
+});

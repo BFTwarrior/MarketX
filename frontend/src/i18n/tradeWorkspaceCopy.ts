@@ -1,3 +1,4 @@
+import { tradeWorkspaceTranslations } from "./tradeWorkspaceTranslations";
 import type { AppLanguage } from "./localization";
 
 const en = {
@@ -37,7 +38,7 @@ const zh: typeof en = {
 };
 
 export function getTradeWorkspaceCopy(language: AppLanguage) {
-  return language === "zh" ? zh : en;
+  return language === "zh" ? zh : tradeWorkspaceTranslations[language as keyof typeof tradeWorkspaceTranslations]?.workspace ?? en;
 }
 
 const zhActivityTypes: Record<string, string> = {
@@ -50,11 +51,33 @@ const zhActivityTypes: Record<string, string> = {
 };
 
 export function tradeActivityType(language: AppLanguage, type: string): string {
-  return language === "zh" ? zhActivityTypes[type] ?? type : type;
+  if (language === "zh") return zhActivityTypes[type] ?? type;
+  const activity: Record<string, string> | undefined = tradeWorkspaceTranslations[language as keyof typeof tradeWorkspaceTranslations]?.activity;
+  return activity?.[type] ?? type;
 }
 
 export function tradeActivityMessage(language: AppLanguage, message: string): string {
-  if (language !== "zh") return message;
+  if (language !== "zh") {
+    const translation = tradeWorkspaceTranslations[language as keyof typeof tradeWorkspaceTranslations];
+    if (!translation) return message;
+    const [closeAll, actions, counts] = translation.messages;
+    if (message === "Close all sent") return closeAll;
+    const ticket = /^(Close|Modify|Cancel) ticket (.+)$/.exec(message);
+    if (ticket) {
+      const action = actions.split("|")[["Close", "Modify", "Cancel"].indexOf(ticket[1])];
+      if (language === "ja") return `チケット ${ticket[2]}を${action}`;
+      if (language === "zh-TW") return `${action}單號 ${ticket[2]}`;
+      if (language === "vi") return `${action} lệnh ${ticket[2]}`;
+      return `주문 ${ticket[2]} ${action}`;
+    }
+    const routing = /^(\d+) queued, (?:(\d+) waiting, )?(\d+) rejected$/.exec(message);
+    if (routing) {
+      const [queued, waiting, rejected] = counts.split("|");
+      const separator = language === "vi" || language === "ko" ? ", " : "，";
+      return `${queued} ${routing[1]}${routing[2] === undefined ? "" : `${separator}${waiting} ${routing[2]}`}${separator}${rejected} ${routing[3]}`;
+    }
+    return message;
+  }
   if (message === "Close all sent") return "已发送全部平仓指令";
   const ticket = /^(Close|Modify|Cancel) ticket (.+)$/.exec(message);
   if (ticket) return `${({ Close: "平仓", Modify: "修改", Cancel: "取消" } as Record<string, string>)[ticket[1]]}单号 ${ticket[2]}`;
@@ -70,7 +93,8 @@ const zhTradeValues: Record<string, string> = {
 };
 
 export function tradeWorkspaceValue(language: AppLanguage, value: string): string {
-  return language === "zh" ? zhTradeValues[value.toLowerCase()] ?? value : value;
+  const values: Record<string, string> | undefined = language === "zh" ? zhTradeValues : tradeWorkspaceTranslations[language as keyof typeof tradeWorkspaceTranslations]?.values;
+  return values?.[value.toLowerCase()] ?? value;
 }
 
 const orderTicketEn = {
@@ -141,7 +165,7 @@ const orderTicketZh: typeof orderTicketEn = {
   simAccount: "模拟账户", replayAccount: "回放账户", mt5Unavailable: "未连接",
 };
 export function getOrderTicketCopy(language: AppLanguage) {
-  return language === "zh" ? orderTicketZh : orderTicketEn;
+  return language === "zh" ? orderTicketZh : tradeWorkspaceTranslations[language as keyof typeof tradeWorkspaceTranslations]?.ticket ?? orderTicketEn;
 }
 
 const mt5ConfirmEn = {
@@ -161,5 +185,5 @@ const mt5ConfirmZh: typeof mt5ConfirmEn = {
   type: "订单类型", volume: "手数", entry: "委托价格",
 };
 export function getMt5TicketConfirmCopy(language: AppLanguage) {
-  return { ...getOrderTicketCopy(language), ...(language === "zh" ? mt5ConfirmZh : mt5ConfirmEn) };
+  return { ...getOrderTicketCopy(language), ...(language === "zh" ? mt5ConfirmZh : tradeWorkspaceTranslations[language as keyof typeof tradeWorkspaceTranslations]?.confirm ?? mt5ConfirmEn) };
 }

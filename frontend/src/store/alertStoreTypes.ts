@@ -27,6 +27,7 @@ export interface AlertState {
   triggeredAlerts: Alert[];
   expiredAlerts: Alert[];
   history: AlertHistoryEntry[];
+  clearedLogKeys: string[];
   settings: AlertSettings;
   selectedAlertId: string | null;
   editingAlertId: string | null;

@@ -412,7 +412,7 @@ const en = {
   "copier.guide.prerequisites.title": "Before you begin",
   "copier.guide.prerequisites.description": "Complete these checks for the source and every follower account.",
   "copier.guide.prerequisite.terminals.title": "One terminal per account",
-  "copier.guide.prerequisite.terminals.description": "Run MT5 and attach the current MarketLensExecutionEA to each account.",
+  "copier.guide.prerequisite.terminals.description": "Run MT5 and attach the current MarketXExecutionEA to each account.",
   "copier.guide.prerequisite.accounts.title": "Accounts are ready",
   "copier.guide.prerequisite.accounts.description": "Enable Algo Trading and confirm the source and followers can trade.",
   "copier.guide.prerequisite.symbols.title": "Symbols are mapped",
@@ -658,7 +658,7 @@ const en = {
   "copier.availability.waiting": "Offline · waits 5 min",
   "copier.availability.waitingDescription": "Start this account's MT5 terminal and EA within 5 minutes. The server revalidates the order before delivery.",
   "copier.availability.update": "EA update required",
-  "copier.availability.updateDescription": "Install the latest MarketLensExecutionEA before copying to this account.",
+  "copier.availability.updateDescription": "Install the latest MarketXExecutionEA before copying to this account.",
   "copier.availability.tradingDisabled": "Trading disabled",
   "copier.availability.tradingDisabledDescription": "Enable Algo Trading and broker trading permission first.",
   "copier.availability.disabled": "Disabled",
@@ -689,7 +689,7 @@ const en = {
   "execution.add.button": "Add",
   "execution.add.title": "Add an MT5 account",
   "execution.add.managedDescription": "Connect through the backend from this browser, or run the MT5 EA on your own machine.",
-  "execution.add.eaDescription": "Open one MT5 terminal per account, attach MarketLensExecutionEA, allow the execution URL in WebRequest, then enter a one-time pairing token.",
+  "execution.add.eaDescription": "Open one MT5 terminal per account, attach MarketXExecutionEA, allow the execution URL in WebRequest, then enter a one-time pairing token.",
   "execution.add.backend.title": "Connect through the backend",
   "execution.add.backend.description": "No local MT5 or EA installation. The backend provisions a dedicated terminal and stores credentials in the protected Windows credential store.",
   "execution.add.backend.unavailable": "Managed MT5 is visible but unavailable until the production backend and worker are ready.",
@@ -1149,5 +1149,5 @@ export default en;
 export const localeMeta = {
   label: "English",
   locale: "en-US",
-  browserPrefixes: [],
+  browserPrefixes: ["en"],
 } as const satisfies LocaleMeta;

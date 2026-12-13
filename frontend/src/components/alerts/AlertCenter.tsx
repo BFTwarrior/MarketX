@@ -1,25 +1,13 @@
 "use client";
-/**
- * Alert Center — TradingView-style docked alerts panel.
- *
- * The shape follows the TradingView (2026-10-25 capture) alerts panel: a 302px
- * panel docked to the left of the right tool rail, a segmented Alerts / Log tab
- * strip, a toolbar with create / search / sort / more, an empty state, and rows
- * with an enable switch. Creating or editing an alert opens the centered
- * TradingView-style composer (`CreateAlertDialog` / `AlertEditDialog`).
- *
- * Pure UI over `alertStore`; the engine (mounted in GlobalRuntime) evaluates.
- */
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Bell,
   Hash,
   Monitor,
-  RotateCcw,
   Send,
   Smartphone,
-  Trash2,
   Volume2,
   X,
 } from "lucide-react";
@@ -30,7 +18,7 @@ import {
   setAlertCenterAtom,
   themeAtom,
 } from "@/store/uiStore";
-import { setSymbolAtom } from "@/store/chartStore";
+import { setSymbolAtom, symbolAtom } from "@/store/chartStore";
 import { getMarketDataState } from "@/store/marketDataStore";
 import { useReplayClientProjection } from "@/store/replayClientStore";
 import {
@@ -45,7 +33,6 @@ import { chartAlertTargetAtom } from "@/store/chartContextUiStore";
 import { getMarketSymbol } from "@/services/market-data/symbols";
 import {
   getBrowserPermission,
-  NOTIFICATION_PERMISSION_BLOCKED_MESSAGE,
   requestBrowserPermission,
   type BrowserPermission,
 } from "@/services/notifications/browser";
@@ -58,23 +45,33 @@ import { fmtPrice } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import { targetAt } from "@/services/dynamicAlertTargets";
 import { usePlatformDialog } from "@/components/ui/PlatformDialog";
-import { Dropdown } from "@/components/ui/Dropdown";
 import { useI18n } from "@/hooks/useI18n";
 import { translateLegacyCopy } from "@/i18n/documentLocalization";
+import {
+  getAlertPanelCopy,
+  type AlertPanelCopyKey,
+} from "./alertPanelCopy";
+import {
+  DEFAULT_ALERT_PANEL_SORT,
+  filterAlertPanelRows,
+  isPriceAlert,
+  isPriceAlertHistoryEntry,
+  latestAlertTriggerTimes,
+  selectAlertLogEntries,
+  serializeAlertLogCsv,
+  sortAlertPanelRows,
+  type AlertPanelLogRow,
+  type AlertPanelSort,
+  type AlertPanelStatusFilter,
+} from "./alertPanelModel";
+import {
+  AlertPanelContent,
+} from "./AlertPanelContent";
+import type {
+  AlertDisplayOptions,
+  LogDisplayOptions,
+} from "./AlertPanelRows";
 
-type PanelTab = "alerts" | "log";
-
-/**
- * The desktop layout owns the docked alert column (`[data-alert-panel-host]`
- * inside `TerminalLayout`). When that slot exists we portal the panel into it so
- * the chart is squeezed — exactly how TradingView Desktop docks its alerts
- * panel. The column defaults to TradingView's measured 302px and is resizable
- * within the sidebar bounds; without the slot (the trade workspace has no
- * `TerminalLayout`) we fall back to the full-screen drawer.
- *
- * `resolved` tells the caller whether the lookup has finished, so a desktop
- * open never paints one frame of the drawer before docking.
- */
 function useAlertPanelHost(open: boolean): {
   resolved: boolean;
   host: HTMLElement | null;
@@ -97,8 +94,6 @@ function useAlertPanelHost(open: boolean): {
         setState({ resolved: true, host: element });
         return;
       }
-      // The layout commits in the same React pass; give it a few frames before
-      // concluding that this shell has no dock slot at all.
       if (attempts++ > 8) {
         setState({ resolved: true, host: null });
         return;
@@ -116,22 +111,31 @@ function pricePrecision(symbol: string): number {
   return getMarketSymbol(symbol)?.pricePrecision ?? 2;
 }
 
-/** "crosses 80,472.4" — the same shape TradingView prints under an alert row. */
-function alertConditionText(alert: Alert, copy: (text: string) => string): string {
+function alertConditionText(
+  alert: Alert,
+  copy: (text: string) => string,
+  panelCopy: (key: AlertPanelCopyKey) => string,
+): string {
   const target = alert.technicalTarget;
   const precision = pricePrecision(alert.symbol);
   if (!target || target.kind === "fixed-price") {
-    return `${copy(CONDITION_LABEL[alert.condition])} ${fmtPrice(alert.price, precision)}`;
+    return copy(CONDITION_LABEL[alert.condition]) + " " + fmtPrice(alert.price, precision);
   }
   const timestamp = getMarketDataState().quotes[alert.symbol]?.timestamp ?? Date.now();
   const projected = targetAt(target, timestamp);
   if (!projected.active) {
-    return target.kind === "dynamic-line" ? "Dynamic line · inactive" : "Channel · inactive";
+    const targetLabel = panelCopy(target.kind === "dynamic-line" ? "dynamicLine" : "channel");
+    return targetLabel + " · " + panelCopy("targetInactive");
   }
   if (target.kind === "dynamic-line") {
-    return `Dynamic line · ${fmtPrice(projected.lower, precision)}`;
+    return panelCopy("dynamicLine") + " · " + fmtPrice(projected.lower, precision);
   }
-  return `Channel · ${fmtPrice(projected.lower, precision)}–${fmtPrice(projected.upper, precision)}`;
+  return (
+    panelCopy("channel") + " · " +
+    fmtPrice(projected.lower, precision) +
+    "–" +
+    fmtPrice(projected.upper, precision)
+  );
 }
 
 function expiryText(alert: Alert, copy: (text: string) => string): string {
@@ -139,62 +143,87 @@ function expiryText(alert: Alert, copy: (text: string) => string): string {
     return copy("No expiry");
   }
   const date = new Date(alert.expiresAt * 1000);
-  return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(
-    date.getDate(),
-  ).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(
-    date.getMinutes(),
-  ).padStart(2, "0")}`;
+  return (
+    date.getFullYear() +
+    "/" +
+    String(date.getMonth() + 1).padStart(2, "0") +
+    "/" +
+    String(date.getDate()).padStart(2, "0") +
+    " " +
+    String(date.getHours()).padStart(2, "0") +
+    ":" +
+    String(date.getMinutes()).padStart(2, "0")
+  );
 }
 
-function logTime(ms: number | undefined): string {
-  const normalized = toEpochMs(ms);
-  if (normalized === undefined) return "";
-  const date = new Date(normalized);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}`;
-}
-
-/** Alert timestamps arrive in milliseconds or epoch seconds depending on the writer. */
 function toEpochMs(value: number | undefined): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return undefined;
   return value >= 100_000_000_000 ? value : value * 1000;
 }
 
-function Switch({
-  on,
-  onChange,
+function logTime(value: number): string {
+  const normalized = toEpochMs(value);
+  if (normalized === undefined) return "";
+  const date = new Date(normalized);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return (
+    date.getFullYear() +
+    "/" +
+    pad(date.getMonth() + 1) +
+    "/" +
+    pad(date.getDate()) +
+    " " +
+    pad(date.getHours()) +
+    ":" +
+    pad(date.getMinutes())
+  );
+}
+
+function SettingRow({
   label,
+  icon,
+  on,
+  onToggle,
+  disabled = false,
 }: {
-  on: boolean;
-  onChange: () => void;
   label: string;
+  icon: React.ReactNode;
+  on: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      data-testid="alert-enabled-switch"
-      onClick={(event) => {
-        event.stopPropagation();
-        onChange();
-      }}
+      disabled={disabled}
+      onClick={onToggle}
+      aria-pressed={on}
       className={cn(
-        "flex h-[18px] w-8 shrink-0 items-center rounded-full border px-[2px] transition-colors",
-        on
-          ? "border-[#2962ff] bg-[#2962ff]"
-          : "border-terminal-border-strong bg-terminal-panel-3",
+        "flex h-[32px] w-full items-center gap-2 rounded-md px-2 text-left text-[14px]",
+        disabled
+          ? "cursor-default text-ink-faint opacity-60"
+          : "text-ink hover:bg-terminal-hover",
       )}
     >
+      <span className={cn("shrink-0", on ? "text-[#2962ff]" : "text-ink-faint")}>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
       <span
         className={cn(
-          "h-3 w-3 rounded-full bg-white shadow-sm transition-transform",
-          on ? "translate-x-[13px]" : "translate-x-0",
+          "flex h-[18px] w-8 items-center rounded-full border px-[2px]",
+          on
+            ? "border-[#2962ff] bg-[#2962ff]"
+            : "border-terminal-border-strong bg-terminal-panel-2",
         )}
-      />
+      >
+        <span
+          className={cn(
+            "h-3 w-3 rounded-full bg-white shadow-sm transition-transform",
+            on ? "translate-x-[13px]" : "translate-x-0",
+          )}
+        />
+      </span>
     </button>
   );
 }
@@ -207,24 +236,26 @@ export function AlertCenter() {
   const chartAlertTarget = useAtomValue(chartAlertTargetAtom);
   const setChartAlertTarget = useSetAtom(chartAlertTargetAtom);
   const setCreateOpen = useSetAtom(createAlertDialogOpenAtom);
+  const setSettingsOpen = useSetAtom(integrationSettingsOpenAtom);
   const { resolved: hostResolved, host: panelHost } = useAlertPanelHost(open);
   const replayActive = Boolean(useReplayClientProjection().snapshot);
-
+  const currentSymbol = useAtomValue(symbolAtom);
   const setChartSymbol = useSetAtom(setSymbolAtom);
-  const alerts = useAlertStore((s) => s.alerts);
-  const triggered = useAlertStore((s) => s.triggeredAlerts);
-  const expired = useAlertStore((s) => s.expiredAlerts);
-  const history = useAlertStore((s) => s.history);
-  const settings = useAlertStore((s) => s.settings);
-  const updateAlert = useAlertStore((s) => s.updateAlert);
-  const deleteAlert = useAlertStore((s) => s.deleteAlert);
-  const clearAlerts = useAlertStore((s) => s.clear);
-  const resetAlert = useAlertStore((s) => s.resetAlert);
-  const clearHistory = useAlertStore((s) => s.clearHistory);
-  const clearTriggered = useAlertStore((s) => s.clearTriggered);
-  const clearExpired = useAlertStore((s) => s.clearExpired);
-  const setSettings = useAlertStore((s) => s.setSettings);
-  const editAlert = useAlertStore((s) => s.editAlert);
+
+  const alerts = useAlertStore((state) => state.alerts);
+  const triggered = useAlertStore((state) => state.triggeredAlerts);
+  const expired = useAlertStore((state) => state.expiredAlerts);
+  const history = useAlertStore((state) => state.history);
+  const clearedLogKeys = useAlertStore((state) => state.clearedLogKeys);
+  const settings = useAlertStore((state) => state.settings);
+  const updateAlert = useAlertStore((state) => state.updateAlert);
+  const deleteAlert = useAlertStore((state) => state.deleteAlert);
+  const clearAlerts = useAlertStore((state) => state.clear);
+  const resetAlert = useAlertStore((state) => state.resetAlert);
+  const clearHistory = useAlertStore((state) => state.clearHistory);
+  const setSettings = useAlertStore((state) => state.setSettings);
+  const editAlert = useAlertStore((state) => state.editAlert);
+
   const push = usePushNotifications();
   const { refresh: refreshPush } = push;
   const { requestConfirm, dialog } = usePlatformDialog();
@@ -233,15 +264,42 @@ export function AlertCenter() {
     (text: string) => translateLegacyCopy(language, text),
     [language],
   );
+  const panelCopy = useCallback(
+    (key: AlertPanelCopyKey, variables?: Record<string, string | number>) =>
+      getAlertPanelCopy(language, key, variables),
+    [language],
+  );
 
-  const [tab, setTab] = useState<PanelTab>("alerts");
+  const [tab, setTab] = useState<"alerts" | "log">("alerts");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [newestFirst, setNewestFirst] = useState(true);
-  const setSettingsOpen = useSetAtom(integrationSettingsOpenAtom);
+  const [sort, setSort] = useState<AlertPanelSort>(DEFAULT_ALERT_PANEL_SORT);
+  const [statusFilter, setStatusFilter] = useState<AlertPanelStatusFilter>("all");
+  const [currentSymbolOnly, setCurrentSymbolOnly] = useState(false);
+  const [kindFilter, setKindFilter] = useState<"all" | "price">("all");
+  const [logCurrentSymbolOnly, setLogCurrentSymbolOnly] = useState(false);
+  const [logKindFilter, setLogKindFilter] = useState<"all" | "price">("all");
+  const [display, setDisplayState] = useState<AlertDisplayOptions>({
+    customName: true,
+    message: false,
+    sourceIcon: true,
+    symbolLogo: true,
+    lastTriggered: false,
+  });
+  const [logDisplay, setLogDisplayState] = useState<LogDisplayOptions>({
+    customName: true,
+    message: false,
+    symbolLogo: true,
+    webhookStatus: true,
+  });
   const [perm, setPerm] = useState<BrowserPermission>("unsupported");
   const [externalCaps, setExternalCaps] =
     useState<ExternalNotificationCapabilities | null>(null);
+
+  const setDisplay = (key: keyof AlertDisplayOptions) =>
+    setDisplayState((value) => ({ ...value, [key]: !value[key] }));
+  const setLogDisplay = (key: keyof LogDisplayOptions) =>
+    setLogDisplayState((value) => ({ ...value, [key]: !value[key] }));
 
   useEffect(() => {
     if (open) setPerm(getBrowserPermission());
@@ -270,7 +328,6 @@ export function AlertCenter() {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      // The composer owns Escape while it is open; the panel must stay put.
       if (document.querySelector('[data-testid="create-alert-dialog"]')) return;
       setOpen(false);
     };
@@ -307,573 +364,296 @@ export function AlertCenter() {
     }
   };
 
-  const pushLabel =
-    push.status === "registering"
-      ? copy("Push…")
-      : push.status === "unsupported"
-        ? copy("Push unavailable")
-        : push.status === "unconfigured"
-          ? copy("Push not configured")
-          : push.status === "denied"
-            ? copy("Push blocked")
-            : copy("Push");
+  const activeCount = alerts.filter((alert) => alert.enabled).length;
+  const inactiveCount = alerts.length - activeCount;
 
   const filteredAlerts = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const list = needle
-      ? alerts.filter((alert) =>
-          [
-            alert.symbol,
-            alertConditionText(alert, copy),
-            alert.message,
-            CONDITION_LABEL[alert.condition],
-          ]
-            .join(" ")
-            .toLowerCase()
-            .includes(needle),
-        )
-      : alerts;
-    return [...list].sort((a, b) =>
-      newestFirst ? b.createdAt - a.createdAt : a.createdAt - b.createdAt,
-    );
-    // `copy` is memoised on `language`, so it only changes when the user
-    // switches language. Leaving it out meant the memo kept matching against
-    // the previous language's condition text: after switching, a search for the
-    // new language's wording found nothing until the query itself changed.
-  }, [alerts, query, newestFirst, copy]);
+    const candidates = filterAlertPanelRows(alerts, {
+      status: statusFilter,
+      kind: kindFilter,
+      currentSymbol: currentSymbolOnly ? currentSymbol : null,
+      query,
+      describe: (alert) => alertConditionText(alert, copy, panelCopy),
+    });
+    return sortAlertPanelRows(candidates, sort, history);
+  }, [alerts, copy, currentSymbol, currentSymbolOnly, history, kindFilter, panelCopy, query, sort, statusFilter]);
 
   const logRows = useMemo(() => {
-    type Row = { key: string; kind: "triggered" | "expired" | "history"; time: number; title: string; detail: string; alertId?: string };
-    const rows: Row[] = [];
-    for (const alert of triggered) {
+    const relatedAlerts = new Map<string, Alert>();
+    for (const alert of [...alerts, ...triggered, ...expired]) {
+      relatedAlerts.set(alert.id, alert);
+    }
+
+    const rows: AlertPanelLogRow[] = [];
+    const visible = selectAlertLogEntries(triggered, expired, history, clearedLogKeys);
+    for (const alert of visible.triggered) {
       rows.push({
-        key: `t-${alert.id}`,
+        key: "triggered-" + alert.id,
         kind: "triggered",
         time: toEpochMs(alert.triggeredAt ?? alert.updatedAt) ?? 0,
-        title: alert.symbol,
-        detail: `${alertConditionText(alert, copy)}${
-          alert.triggerPrice != null
-            ? ` @ ${fmtPrice(alert.triggerPrice, pricePrecision(alert.symbol))}`
-            : ""
-        }`,
+        symbol: alert.symbol,
+        detail:
+          alertConditionText(alert, copy, panelCopy) +
+          (alert.triggerPrice != null
+            ? " @ " + fmtPrice(alert.triggerPrice, pricePrecision(alert.symbol))
+            : ""),
         alertId: alert.id,
+        name: alert.note || undefined,
+        message: alert.message || undefined,
+        webhookEnabled: alert.webhook,
+        isPrice: isPriceAlert(alert),
       });
     }
-    for (const alert of expired) {
+    for (const alert of visible.expired) {
       rows.push({
-        key: `e-${alert.id}`,
+        key: "expired-" + alert.id,
         kind: "expired",
         time: toEpochMs(alert.expiredAt ?? alert.updatedAt) ?? 0,
-        title: alert.symbol,
-        detail: alertConditionText(alert, copy),
+        symbol: alert.symbol,
+        detail: alertConditionText(alert, copy, panelCopy),
         alertId: alert.id,
+        name: alert.note || undefined,
+        message: alert.message || undefined,
+        webhookEnabled: alert.webhook,
+        isPrice: isPriceAlert(alert),
       });
     }
-    for (const entry of history) {
+    for (const entry of visible.history) {
+      const alert = relatedAlerts.get(entry.alertId);
       rows.push({
-        key: `h-${entry.id}`,
+        key: "history-" + entry.id,
         kind: "history",
         time: toEpochMs(entry.triggerTime) ?? 0,
-        title: entry.symbol,
-        detail: `${CONDITION_SYMBOL[entry.condition]} ${fmtPrice(
-          entry.targetPrice,
-          pricePrecision(entry.symbol),
-        )} @ ${fmtPrice(entry.triggerPrice, pricePrecision(entry.symbol))}`,
+        symbol: entry.symbol,
+        detail:
+          CONDITION_SYMBOL[entry.condition] +
+          " " +
+          fmtPrice(entry.targetPrice, pricePrecision(entry.symbol)) +
+          " @ " +
+          fmtPrice(entry.triggerPrice, pricePrecision(entry.symbol)),
+        alertId: entry.alertId,
+        name: alert?.note || undefined,
+        message: alert?.message || undefined,
+        webhookEnabled: alert?.webhook,
+        isPrice: isPriceAlertHistoryEntry(entry, [...alerts, ...expired, ...triggered], triggered),
       });
     }
     return rows.sort((a, b) => b.time - a.time);
-  }, [copy, triggered, expired, history]);
+  }, [alerts, clearedLogKeys, copy, expired, history, panelCopy, triggered]);
 
-  const logCount = triggered.length + expired.length + history.length;
+  const latestTriggerTimeByAlert = useMemo(() => {
+    return latestAlertTriggerTimes(
+      [...alerts, ...triggered.map((alert) => ({
+        ...alert,
+        triggeredAt: alert.triggeredAt ?? alert.updatedAt,
+      }))],
+      history,
+    );
+  }, [alerts, history, triggered]);
 
-  const clearAllActiveAlerts = () => {
+  const clearLog = () => {
+    clearHistory();
+  };
+
+  const restartInactive = () => {
+    for (const alert of alerts) {
+      if (!alert.enabled) updateAlert(alert.id, { enabled: true });
+    }
+  };
+
+  const pauseAll = () => {
+    for (const alert of alerts) {
+      if (alert.enabled) updateAlert(alert.id, { enabled: false });
+    }
+  };
+
+  const deleteAllAlerts = () => {
     const count = alerts.length;
-    if (!count) return;
+    if (count === 0) return;
     void requestConfirm({
-      title: copy("Delete all alerts?"),
-      description: copy(`This removes ${count} active alerts.`),
-      confirmLabel: copy("Delete all"),
+      title: panelCopy("deleteAllConfirmTitle"),
+      description: panelCopy("deleteAllConfirmDescription", { count }),
+      confirmLabel: panelCopy("confirmDelete"),
       tone: "danger",
     }).then((accepted) => {
       if (accepted) clearAlerts();
     });
   };
 
-  const clearLog = () => {
-    clearTriggered();
-    clearExpired();
-    clearHistory();
+  const deleteInactive = () => {
+    const inactive = alerts.filter((alert) => !alert.enabled);
+    if (inactive.length === 0) return;
+    void requestConfirm({
+      title: panelCopy("deleteInactiveConfirmTitle"),
+      description: panelCopy("deleteInactiveConfirmDescription", {
+        count: inactive.length,
+      }),
+      confirmLabel: panelCopy("confirmDelete"),
+      tone: "danger",
+    }).then((accepted) => {
+      if (accepted) {
+        for (const alert of inactive) deleteAlert(alert.id);
+      }
+    });
   };
 
-  // The docked panel only exists while `open`, but the centered composer is
-  // reachable on its own from the top toolbar button, so it must stay mounted
-  // even when the panel is closed.
+  const downloadLog = (rows: readonly AlertPanelLogRow[]) => {
+    const csv = serializeAlertLogCsv(rows, {
+      time: panelCopy("csvTime"),
+      symbol: panelCopy("csvSymbol"),
+      event: panelCopy("csvEvent"),
+      details: panelCopy("csvDetails"),
+      name: panelCopy("customName"),
+      message: panelCopy("message"),
+      webhook: panelCopy("webhookStatus"),
+      history: panelCopy("history"),
+      triggered: panelCopy("triggered"),
+      expired: panelCopy("expired"),
+      enabled: panelCopy("enabled"),
+      disabled: panelCopy("disabled"),
+      unavailable: panelCopy("unavailableSetting"),
+    });
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "alerts-log.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const notificationMenu = (
-    <div
-      data-testid="alert-notification-settings"
-      className="w-[248px] p-2"
-    >
-      <div className="px-2 pb-1.5 pt-1 text-2xs font-semibold uppercase tracking-wide text-ink-faint">
-        {copy("Notifications")}
-      </div>
+    <div data-testid="alert-notification-settings" className="p-2">
       <SettingRow
-        label={copy("App popup")}
+        label={panelCopy("appPopup")}
         icon={<Bell size={14} />}
         on={settings.toast}
         onToggle={() => setSettings({ toast: !settings.toast })}
       />
       <SettingRow
-        label={copy("Sound")}
+        label={panelCopy("sound")}
         icon={<Volume2 size={14} />}
         on={settings.sound}
         onToggle={() => setSettings({ sound: !settings.sound })}
       />
       <SettingRow
-        label={
-          perm === "unsupported"
-            ? copy("Browser unavailable")
-            : perm === "denied"
-              ? copy("Browser blocked")
-              : copy("Browser")
-        }
+        label={panelCopy("browser")}
         icon={<Monitor size={14} />}
         on={settings.browser && perm === "granted"}
         disabled={perm === "unsupported" || perm === "denied"}
         onToggle={() => void enableBrowser()}
       />
       <SettingRow
-        label={pushLabel}
+        label={panelCopy("push")}
         icon={<Smartphone size={14} />}
         on={settings.push && push.status === "enabled"}
         disabled={
           push.status === "registering" ||
           push.status === "unsupported" ||
+          push.status === "unconfigured" ||
           push.status === "denied"
         }
         onToggle={() => void togglePush()}
       />
       <SettingRow
-        label={
-          externalCaps?.telegram.configured
-            ? "Telegram"
-            : copy("Telegram · not connected")
-        }
+        label={panelCopy("telegram")}
         icon={<Send size={14} />}
         on={settings.telegram && Boolean(externalCaps?.telegram.enabled)}
         disabled={!externalCaps?.telegram.enabled}
         onToggle={() => setSettings({ telegram: !settings.telegram })}
       />
       <SettingRow
-        label={
-          externalCaps?.discord.configured ? "Discord" : copy("Discord · not connected")
-        }
+        label={panelCopy("discord")}
         icon={<Hash size={14} />}
         on={settings.discord && Boolean(externalCaps?.discord.enabled)}
         disabled={!externalCaps?.discord.enabled}
         onToggle={() => setSettings({ discord: !settings.discord })}
       />
-      {(push.error || perm === "denied") && (
-        <div className="mt-1 border-t border-terminal-border px-2 pt-2 text-xs leading-4 text-bear">
-          <span className="line-clamp-2">
-            {push.error ?? NOTIFICATION_PERMISSION_BLOCKED_MESSAGE}
-          </span>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="mt-1 underline decoration-bear/40 underline-offset-2 hover:text-ink"
-          >
-            {copy("Open settings")}
-          </button>
-        </div>
-      )}
     </div>
   );
 
   const panelBody = (
-      <aside
-        data-chart-ui
-        data-testid="alert-center"
-        className={cn(
-          "flex flex-col border-l border-terminal-border bg-terminal-panel",
-          panelHost
-            // Docked: fills the layout column and squeezes the chart, like the
-            // TradingView widgetbar page. Measured shape: no shadow, only the
-            // top-left 4px radius, and the rail supplies the 1px right divider.
-            ? "h-full w-full overflow-hidden rounded-tl-[4px]"
-            : "platform-drawer fixed right-0 top-0 z-901 h-full w-full shadow-floating sm:bottom-0 sm:right-12 sm:top-[38px] sm:h-auto sm:w-[302px] sm:shadow-none",
-        )}
-        role="dialog"
-        aria-modal={panelHost ? undefined : true}
-        aria-label="Alert Center"
-        style={
-          {
-            "--alert-cta": theme === "light" ? "#1a1a1a" : "#2962ff",
-          } as React.CSSProperties
-        }
+    <aside
+      data-chart-ui
+      data-testid="alert-center"
+      className={cn(
+        "flex flex-col bg-terminal-panel",
+        panelHost
+          ? "h-full w-full overflow-hidden rounded-tl-[4px]"
+          : "platform-drawer fixed border-l border-terminal-border right-0 top-0 z-901 h-full w-full shadow-floating sm:bottom-0 sm:right-12 sm:top-[38px] sm:h-auto sm:w-[300px] sm:shadow-none",
+      )}
+      role="dialog"
+      aria-modal={panelHost ? undefined : true}
+      aria-label={panelCopy("alerts")}
+      style={
+        {
+          "--alert-cta": theme === "light" ? "#222222" : "#2962ff",
+        } as React.CSSProperties
+      }
+    >
+      <AlertPanelContent
+        copy={panelCopy}
+        tab={tab}
+        setTab={setTab}
+        alerts={alerts}
+        filteredAlerts={filteredAlerts}
+        logRows={logRows}
+        alertCount={alerts.length}
+        activeCount={activeCount}
+        inactiveCount={inactiveCount}
+        currentSymbol={currentSymbol}
+        statusFilter={statusFilter}
+        setStatusFilter={setStatusFilter}
+        currentSymbolOnly={currentSymbolOnly}
+        setCurrentSymbolOnly={setCurrentSymbolOnly}
+        kindFilter={kindFilter}
+        setKindFilter={setKindFilter}
+        logCurrentSymbolOnly={logCurrentSymbolOnly}
+        setLogCurrentSymbolOnly={setLogCurrentSymbolOnly}
+        logKindFilter={logKindFilter}
+        setLogKindFilter={setLogKindFilter}
+        display={display}
+        setDisplay={setDisplay}
+        logDisplay={logDisplay}
+        setLogDisplay={setLogDisplay}
+        sort={sort}
+        setSort={setSort}
+        searchOpen={searchOpen}
+        setSearchOpen={setSearchOpen}
+        query={query}
+        setQuery={setQuery}
+        replayActive={replayActive}
+        notificationSettings={notificationMenu}
+        onCreate={() => setCreateOpen(true)}
+        onClearLog={clearLog}
+        onRestartInactive={restartInactive}
+        onPauseAll={pauseAll}
+        onDeleteInactive={deleteInactive}
+        onDeleteAllAlerts={deleteAllAlerts}
+        onAlertSettings={() => setSettingsOpen(true)}
+        onDownloadLog={downloadLog}
+        onEdit={(alert) => editAlert(alert.id)}
+        onSelectSymbol={(alert) => {
+          setChartSymbol(alert.symbol);
+          setOpen(false);
+        }}
+        onDelete={(alert) => deleteAlert(alert.id)}
+        onToggleAlert={(alert) => updateAlert(alert.id, { enabled: !alert.enabled })}
+        onRearm={resetAlert}
+        conditionText={(alert) => alertConditionText(alert, copy, panelCopy)}
+        expiryText={(alert) => expiryText(alert, copy)}
+        timeText={logTime}
+        lastTriggeredTime={(id) => latestTriggerTimeByAlert.get(id)}
+      />
+      <button
+        type="button"
+        onClick={() => setOpen(false)}
+        aria-label={panelCopy("close")}
+        className="sr-only"
       >
-        {/* Segmented tabs: Alerts / Log (TradingView tab strip) */}
-        {/* Segmented tabs (TradingView tab strip). Measured on TradingView
-          * Desktop 3.4.1: 300px page, 16px side padding, 268x34 track, two
-          * 130x28 segments with a 5px radius. */}
-        <div className="shrink-0 px-4 pt-3 pb-0.5">
-          <div className="flex h-[34px] rounded-lg border border-terminal-border bg-terminal-panel-2 p-[3px]">
-            {(
-              [
-                ["alerts", "Alerts", alerts.length],
-                ["log", "Log", logCount],
-              ] as const
-            ).map(([value, label, count]) => (
-              <button
-                key={value}
-                type="button"
-                data-testid={`alert-tab-${value}`}
-                onClick={() => setTab(value)}
-                className={cn(
-                  "flex h-[28px] flex-1 items-center justify-center gap-1.5 rounded-[5px] text-sm transition-colors",
-                  tab === value
-                    ? "bg-terminal-panel font-semibold text-ink shadow-sm"
-                    : "text-ink-muted hover:text-ink",
-                )}
-              >
-                {copy(label)}
-                {value === "alerts" && count > 0 && (
-                  <span className="rounded-full bg-terminal-panel-3 px-1.5 text-xs font-semibold text-ink-muted">
-                    {count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Toolbar: create, search, sort, more — TradingView's subheader is a
-          39px row with 38x38 hit targets. */}
-        <div className="flex h-[39px] shrink-0 items-center gap-0.5 border-b border-terminal-border px-2">
-          <button
-            type="button"
-            data-testid="alert-new-header"
-            onClick={() => setCreateOpen(true)}
-            disabled={replayActive}
-            title={
-              replayActive
-                ? copy("Alert creation is disabled during Replay")
-                : copy("Create alert")
-            }
-            aria-label={copy("Create alert")}
-            className="flex h-[38px] w-[38px] items-center justify-center rounded-md text-ink hover:bg-terminal-hover disabled:cursor-default disabled:opacity-40"
-          >
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <path fill="currentColor" d="M13.9 14.1V22h1.2v-7.9H23v-1.2h-7.9V5h-1.2v7.9H6v1.2h7.9Z" />
-            </svg>
-          </button>
-          <div className="flex-1" />
-          <button
-            type="button"
-            onClick={() => {
-              setSearchOpen((value) => !value);
-              if (searchOpen) setQuery("");
-            }}
-            aria-label={copy("Search")}
-            aria-pressed={searchOpen}
-            title={copy("Search")}
-            className={cn(
-              "flex h-[38px] w-[38px] items-center justify-center rounded-md hover:bg-terminal-hover",
-              searchOpen ? "text-[#2962ff]" : "text-ink-muted hover:text-ink",
-            )}
-          >
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <path stroke="currentColor" d="M17.4 17.5a7 7 0 1 0-4.9 2c1.9 0 3.64-.76 4.9-2zm0 0l5.1 5" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => setNewestFirst((value) => !value)}
-            aria-label={copy("Sort")}
-            title={copy("Sort")}
-            className="flex h-[38px] w-[38px] items-center justify-center rounded-md text-ink-muted hover:bg-terminal-hover hover:text-ink"
-          >
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <path
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M19.5 18.5h-3M21.5 13.5h-5M23.5 8.5h-7M8.5 7v13.5M4.5 16.5l4 4 4-4"
-              />
-            </svg>
-          </button>
-          <Dropdown
-            align="right"
-            width={248}
-            panelStyle={{ zIndex: 1000 }}
-            panelClassName="rounded-[8px] border border-terminal-border-strong bg-terminal-raised py-0 shadow-popover"
-            trigger={(isOpen) => (
-              <button
-                type="button"
-                aria-label={copy("More")}
-                aria-expanded={isOpen}
-                title={copy("More")}
-                className="flex h-[38px] w-[38px] items-center justify-center rounded-md text-ink-muted hover:bg-terminal-hover hover:text-ink"
-              >
-                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                  <path
-                    fill="currentColor"
-                    fillRule="evenodd"
-                    clipRule="evenodd"
-                    d="M7.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM5 14.5a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0zm9.5-1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 14.5a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0zm9.5-1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19 14.5a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0z"
-                  />
-                </svg>
-              </button>
-            )}
-          >
-            {(close) => (
-              <div className="py-1">
-                <div className="px-3 py-1">{notificationMenu}</div>
-                <div className="my-1 border-t border-terminal-border" />
-                {alerts.length > 0 && (
-                  <MenuButton
-                    onClick={() => {
-                      close();
-                      clearAllActiveAlerts();
-                    }}
-                  >
-                    {copy("Delete all alerts")}
-                  </MenuButton>
-                )}
-                {logCount > 0 && (
-                  <MenuButton
-                    onClick={() => {
-                      close();
-                      clearLog();
-                    }}
-                  >
-                    {copy("Clear log")}
-                  </MenuButton>
-                )}
-                <MenuButton
-                  onClick={() => {
-                    close();
-                    setSettingsOpen(true);
-                  }}
-                >
-                  {copy("Open settings")}
-                </MenuButton>
-              </div>
-            )}
-          </Dropdown>
-        </div>
-
-        {searchOpen && (
-          <div className="shrink-0 border-b border-terminal-border p-2">
-            <input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={copy("Search alerts")}
-              className="h-8 w-full rounded-md border border-terminal-border bg-terminal-panel-2 px-2 text-sm text-ink outline-hidden placeholder:text-ink-faint focus:border-[#2962ff]"
-            />
-          </div>
-        )}
-
-        {/* Body */}
-        <div className="min-h-0 flex-1 overflow-auto">
-          {tab === "alerts" ? (
-            alerts.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-4 px-7 text-center">
-                <svg
-                  width="108"
-                  height="108"
-                  viewBox="9 7 48 48"
-                  fill="none"
-                  className="shrink-0 text-ink"
-                  aria-hidden="true"
-                >
-                  <path
-                    fill="currentColor"
-                    d="M50.2 19.6 42.1 11.7l-1.4 1.4 8.1 7.9 1.4-1.4ZM13.8 19.6l8.1-7.9 1.4 1.4-8.1 7.9-1.4-1.4ZM31 22v10h-7v2h9V22h-2Z"
-                  />
-                  <path
-                    fill="currentColor"
-                    fillRule="evenodd"
-                    clipRule="evenodd"
-                    d="M32 49c8.837 0 16-7.163 16-16 0-1.1-.111-2.174-.323-3.21A14.006 14.006 0 0 1 46 33c0 7.732-6.268 14-14 14s-14-6.268-14-14 6.268-14 14-14c1.61 0 3.157.272 4.597.772l.668-1.91A16 16 0 1 0 32 49Z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M46 39v5h-5v2h5v5h2v-5h5v-2h-5v-5h-2Z"
-                  />
-                </svg>
-                <p className="text-sm leading-5 text-ink-muted">
-                  {copy("When your conditions are met, we'll notify you immediately. Create an alert to get started.")}
-                </p>
-                <button
-                  type="button"
-                  data-testid="alert-new"
-                  onClick={() => setCreateOpen(true)}
-                  disabled={replayActive}
-                  className="flex h-[34px] items-center justify-center rounded-lg bg-(--alert-cta) px-4 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-default disabled:opacity-40"
-                >
-                  {copy("Create alert")}
-                </button>
-              </div>
-            ) : filteredAlerts.length === 0 ? (
-              <div className="px-4 py-6 text-center text-sm text-ink-muted">
-                {copy("No alerts found.")}
-              </div>
-            ) : (
-              <div>
-                {filteredAlerts.map((alert) => (
-                  <div
-                    key={alert.id}
-                    role="button"
-                    tabIndex={0}
-                    data-testid="alert-row"
-                    data-alert-id={alert.id}
-                    onClick={() => editAlert(alert.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        editAlert(alert.id);
-                      }
-                    }}
-                    className="group flex cursor-pointer items-start gap-3 border-b border-terminal-border/70 px-4 py-3 outline-hidden hover:bg-terminal-hover focus-visible:bg-terminal-hover"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setChartSymbol(alert.symbol);
-                            setOpen(false);
-                          }}
-                          className="truncate tabular-nums text-sm font-semibold text-ink hover:underline"
-                          title={alert.symbol}
-                        >
-                          {alert.symbol}
-                        </button>
-                        {alert.recurring && (
-                          <span className="rounded bg-terminal-panel-3 px-1 text-xs text-ink-faint">
-                            {copy("Repeating")}
-                          </span>
-                        )}
-                        {alert.status === "triggered" && (
-                          <span className="rounded bg-choch/15 px-1 text-xs text-choch">
-                            {copy("Triggered")}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 truncate text-sm text-ink-muted">
-                        {alertConditionText(alert, copy)}
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5 text-xs text-ink-faint">
-                        <span>
-                          {alert.recurring ? copy("Repeating") : copy("Only once")}
-                        </span>
-                        <span aria-hidden>·</span>
-                        <span className="truncate">{expiryText(alert, copy)}</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          deleteAlert(alert.id);
-                        }}
-                        aria-label={copy("Delete alert")}
-                        className="flex h-7 w-7 items-center justify-center rounded-md text-ink-faint opacity-0 transition-opacity hover:bg-terminal-panel-3 hover:text-bear focus-visible:opacity-100 group-hover:opacity-100"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                      <Switch
-                        on={alert.enabled}
-                        label={
-                          alert.enabled ? copy("Disable alert") : copy("Enable alert")
-                        }
-                        onChange={() =>
-                          updateAlert(alert.id, { enabled: !alert.enabled })
-                        }
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )
-          ) : logRows.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 px-7 text-center">
-              <Bell size={40} strokeWidth={1.4} className="text-ink-faint" />
-              <p className="text-sm leading-5 text-ink-muted">
-                {copy("Triggered alerts and alert history will appear here.")}
-              </p>
-            </div>
-          ) : (
-            <div>
-              {logRows.map((row) => (
-                <div
-                  key={row.key}
-                  data-testid="alert-log-row"
-                  className="flex items-start gap-3 border-b border-terminal-border/70 px-4 py-2.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate tabular-nums text-xs font-semibold text-ink">
-                        {row.title}
-                      </span>
-                      <span
-                        className={cn(
-                          "rounded px-1 text-xs",
-                          row.kind === "triggered"
-                            ? "bg-choch/15 text-choch"
-                            : row.kind === "expired"
-                              ? "bg-bear/10 text-bear"
-                              : "bg-terminal-panel-3 text-ink-faint",
-                        )}
-                      >
-                        {copy(
-                          row.kind === "triggered"
-                            ? "Triggered"
-                            : row.kind === "expired"
-                              ? "Expired"
-                              : "History",
-                        )}
-                      </span>
-                    </div>
-                    <div className="mt-1 truncate text-xs text-ink-muted">
-                      {row.detail}
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <span className="whitespace-nowrap text-xs text-ink-faint">
-                      {logTime(row.time)}
-                    </span>
-                    {row.kind === "triggered" && row.alertId && (
-                      <button
-                        type="button"
-                        onClick={() => resetAlert(row.alertId!)}
-                        aria-label={copy("Re-arm alert")}
-                        className="rounded p-0.5 text-ink-faint hover:bg-terminal-hover hover:text-[#2962ff]"
-                      >
-                        <RotateCcw size={12} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Visually-hidden close affordance (the rail bell toggles the panel). */}
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          aria-label="Close"
-          className="sr-only"
-        >
-          <X size={16} />
-        </button>
-      </aside>
+        <X size={16} />
+      </button>
+    </aside>
   );
 
   return (
@@ -891,77 +671,12 @@ export function AlertCenter() {
         open={createOpen}
         initialSymbol={chartAlertTarget?.symbol}
         initialPrice={chartAlertTarget?.price}
-        onClose={() => { setCreateOpen(false); setChartAlertTarget(null); }}
+        onClose={() => {
+          setCreateOpen(false);
+          setChartAlertTarget(null);
+        }}
       />
       {dialog}
     </>
-  );
-}
-
-function SettingRow({
-  label,
-  icon,
-  on,
-  onToggle,
-  disabled = false,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  on: boolean;
-  onToggle: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onToggle}
-      aria-pressed={on}
-      className={cn(
-        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm",
-        disabled
-          ? "cursor-default text-ink-faint opacity-60"
-          : "text-ink hover:bg-terminal-hover",
-      )}
-    >
-      <span className={cn("shrink-0", on ? "text-[#2962ff]" : "text-ink-faint")}>
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span
-        className={cn(
-          "flex h-[18px] w-8 items-center rounded-full border px-[2px]",
-          on
-            ? "border-[#2962ff] bg-[#2962ff]"
-            : "border-terminal-border-strong bg-terminal-panel-2",
-        )}
-      >
-        <span
-          className={cn(
-            "h-3 w-3 rounded-full bg-white shadow-sm transition-transform",
-            on ? "translate-x-[13px]" : "translate-x-0",
-          )}
-        />
-      </span>
-    </button>
-  );
-}
-
-function MenuButton({
-  onClick,
-  children,
-}: {
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={onClick}
-      className="flex w-full items-center gap-2 px-4 py-1.5 text-left text-sm text-ink hover:bg-terminal-hover"
-    >
-      {children}
-    </button>
   );
 }

@@ -3,15 +3,18 @@ import test from "node:test";
 import type { UTCTimestamp } from "lightweight-charts";
 import { makeTimeFormatter, makeTickMarkFormatter } from "../../src/components/chart/chartTheme";
 
-test("makeTimeFormatter formats intraday floating crosshair tooltip correctly for all 5 languages", () => {
+test("makeTimeFormatter formats intraday floating crosshair tooltip correctly for all six languages", () => {
   const ts = 1791711600; // 2026-10-11T09:40:00Z -> in Asia/Shanghai (UTC+8) it is 17:40
   const tz = "Asia/Shanghai";
 
   const zhFormatter = makeTimeFormatter("15m", tz, "zh");
-  assert.equal(zhFormatter(ts), "10月11日  17:40");
+  assert.equal(zhFormatter(ts), "周日 2026-10-11  17:40");
+  assert.equal(zhFormatter(Date.parse("2026-12-11T16:00:00Z") / 1000), "周六 2026-12-12  00:00");
 
   const zhTwFormatter = makeTimeFormatter("15m", tz, "zh-TW");
   assert.equal(zhTwFormatter(ts), "10月11日  17:40");
+
+  assert.equal(makeTimeFormatter("15m", tz, "ko")(ts), "10월 11일  17:40");
 
   const jaFormatter = makeTimeFormatter("15m", tz, "ja");
   assert.equal(jaFormatter(ts), "10月11日  17:40");
@@ -23,7 +26,7 @@ test("makeTimeFormatter formats intraday floating crosshair tooltip correctly fo
   assert.equal(enFormatter(ts), "11 Oct  17:40");
 });
 
-test("makeTimeFormatter formats daily crosshair tooltip correctly for all 5 languages", () => {
+test("makeTimeFormatter formats daily crosshair tooltip correctly for all six languages", () => {
   const ts = 1791711600;
   const tz = "Asia/Shanghai";
 
@@ -32,6 +35,8 @@ test("makeTimeFormatter formats daily crosshair tooltip correctly for all 5 lang
 
   const zhTwFormatter = makeTimeFormatter("1D", tz, "zh-TW");
   assert.equal(zhTwFormatter(ts), "2026年10月11日");
+
+  assert.equal(makeTimeFormatter("1D", tz, "ko")(ts), "2026년 10월 11일");
 
   const jaFormatter = makeTimeFormatter("1D", tz, "ja");
   assert.equal(jaFormatter(ts), "2026年10月11日");
@@ -43,7 +48,7 @@ test("makeTimeFormatter formats daily crosshair tooltip correctly for all 5 lang
   assert.equal(enFormatter(ts), "11 Oct '26");
 });
 
-test("makeTickMarkFormatter formats time scale tick marks correctly for all 5 languages", () => {
+test("makeTickMarkFormatter formats time scale tick marks correctly for all six languages", () => {
   const ts = 1791711600 as UTCTimestamp;
   const tz = "Asia/Shanghai";
 
@@ -67,6 +72,8 @@ test("makeTickMarkFormatter formats time scale tick marks correctly for all 5 la
   assert.equal(zhTwTick(ts, 1, "zh-TW"), "10月");
   assert.equal(zhTwTick(ts, 2, "zh-TW"), "11");
   assert.equal(zhTwTick(ts, 3, "zh-TW"), "17:40");
+
+  assert.equal(makeTickMarkFormatter(tz, "ko")(ts, 1, "ko-KR"), "10월");
 
   // ja (Japanese)
   const jaTick = makeTickMarkFormatter(tz, "ja");

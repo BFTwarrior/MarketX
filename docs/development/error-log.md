@@ -401,8 +401,8 @@ in English.
 - Area: frontend test inventory.
 - Symptom: An earlier entry described 468 files in frontend/tests as 468 test files.
 - Cause: The count included support code, documentation, fixtures, and other non-test files.
-- Correction: The 468 value is the total directory file count: 329 .test files, 39 .spec files, and 100 support/documentation/fixture files. The Vite config does not include frontend/tests. Separately, the agent-control package has three Node test files and eight declared test cases.
-- Verification: The package's own Node test run passed 8 of 8 cases. This is not the full imported X test suite.
+- Correction: The 468 value is the total directory file count: 329 .test files, 39 .spec files, and 100 support/documentation/fixture files. The Vite config does not include frontend/tests.
+- Verification: Recounted the files by type.
 - Status: Corrected.
 
 ## 2026-12-09 - Binance preview candles were filtered before rendering
@@ -432,3 +432,42 @@ in English.
 - Correction: Kept inherited files unchanged to preserve the owner-reviewed source. Removed trailing Markdown hard-break spaces from the two new project date lines.
 - Verification: The remaining findings are formatting-only warnings in imported files; no behavior or source logic was changed to silence them.
 - Status: Open for a later source-formatting decision.
+
+
+## 2026-12-11 - Scoped npm tarballs encountered TLS resets
+
+- Area: Ubuntu npm dependency installation.
+- Symptom: Fetches for tarball URLs containing @ encountered TLS resets.
+- Cause: The exact network cause was not established.
+- Correction: Used official URLs with %40 encoding and verified cached tarballs against the lockfile SHA-512 integrity values. The lockfile URLs were not changed.
+- Verification: Ubuntu Node.js 24.15 and npm dependencies became available for the recorded builds and tests.
+- Status: Installation completed; the underlying network cause remains unconfirmed.
+
+## 2026-12-11 - Chart workspace line-cap finding resolved
+
+- Area: repository guardrails.
+- Symptom: The earlier scan reported the chart workspace over the 800-line limit.
+- Cause: The inherited workspace exceeded the configured source-size cap.
+- Correction: The workspace was reduced to 761 lines.
+- Verification: The later guardrail scan reported 0 errors and 1 warning; 19 guardrail tests passed.
+- Status: Resolved for the recorded scan.
+
+## 2026-12-12 - Frontend verification
+
+| Date | Area | Symptom | Cause | Correction or next action | Verification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | Inherited Node tests | 75 initial failures | Loader, compiler API, paths and retired dependencies | Correct test infrastructure and retain unavailable contracts separately | 1710 passed, 0 failed, 11 unavailable | Frontend resolved, retired integrations unavailable |
+| 2026-12-12 | Time-axis grid | Vertical lines drifted away from ETHUSDT 15m labels | The custom grid used a separate 80px minimum bar step while the time axis chose calendar ticks | Keep the native vertical grid on time marks. Retire the independent renderer and replace its spacing tests with presentation regressions. Fix the test double type found by the standalone type check | Both new tests failed before the fix and pass now. Frontend build and standalone type check passed. In local browser captures, all 66 complete labels after loading, dragging, zooming and resizing were within 1px of their grid line | Resolved |
+| 2026-12-12 | Local dates and time labels | In UTC+8, day labels appeared at 08:00 and the Chinese intraday crosshair omitted the weekday and year | The scale ranked ticks in UTC, then formatted them in local time | Rank a temporary projection in the display zone and copy back only the weights. Use the weekday and ISO date observed in the signed-in Edge reference | Regression tests for midnight, partial updates, DST in both directions and the Chinese label passed. The isolated chart showed Saturday 2026-12-12 at 00:00 | Resolved |
+| 2026-12-12 | Time-zone changes | The first menu test missed the UTC row. After correcting the click the chart jumped about 28 bars when switching zones | The settings adapter reapplied the saved right margin on every refresh | Refresh cached marks without remounting the chart. Only write the offset when the margin changes or the chart is new | The repeated-offset test failed before the fix. After zoom and pan, switching to UTC and back kept the exact logical range. All 103 complete labels in six final captures aligned within 1px | Resolved |
+| 2026-12-12 | Repeated local hour | A New York 01:45 to 01:00 fall-back received half-hour weight instead of hour weight | Projected times were no longer increasing, and the original test used the same unordered reference | Split at the repeated clock time and compare against the preceding instant projected with the new offset | An independent hour-boundary assertion reproduced weight 22 instead of 30. Whole-hour, quarter-hour and incremental fall-back checks now pass with the frontend suite and build | Resolved |
+| 2026-12-13 | Watchlist | A narrow title clipped list names, stale scroll offsets hid rows and disabled actions carried status text or custom gray values | Fixed sizing, virtual range clamping and quote subscriptions. Applied chart menu tokens and native disabling | Edge title check and watchlist regressions passed | Resolved for tested sizes |
+| 2026-12-13 | Alerts | Clock and plus overlapped, the empty log had a small bell and the panel was 1px wide of the reference | Separated the clock paths, matched measured log dimensions and restored the right divider | Empty-state tests passed. Edge confirmed the clock. The reference log capture timed out after tab recovery | Log silhouette comparison pending |
+| 2026-12-13 | Alert lifecycle | Repeat triggers could appear twice and log clearing could affect alerts | Reconciled snapshots with history and persisted the log clear independently | Lifecycle, clear and row tests passed | Resolved |
+| 2026-12-13 | Drawing transfer | Stale edits or a failed registry write could lose drawings or consume undo history | Validate the registry and revisions before writes. Keep the command on failure | Transfer and history regressions passed | Resolved in local mode |
+| 2026-12-13 | Chart axes | Tick emphasis and text margins differed between axis positions. Rounded prices could repeat | Use precision-aware steps, mirrored padding and date weights | Axis tests passed and right-side labels checked in Edge | Left-side visual review pending |
+| 2026-12-13 | Checks | Stale source assertions targeted old menu files, dependencies and browser-language handling. A legacy name and oversized dialog triggered guardrails | Checked current behavior, updated assertions, removed old branding and split form controls | Frontend tests passed, guardrail scan returned zero errors | Resolved |
+| 2026-12-13 | Drawing clipboard | A failed write exposed stale system data because each control had a separate buffer | Share one page buffer, prefer pending drawings and report rejected writes | Regression tests cover pending, rejected, external and successful copies | Resolved |
+| 2026-12-13 | Alert log export | Formula-like values could be interpreted as spreadsheet expressions | Encode risky prefixes as text before quoting CSV fields | Formula and delimiter regression checks | Resolved |
+| 2026-12-13 | Chart paste | A copied scope could retain the source pane after a reload | Rebind the scope to the destination and regenerate drawing and group identifiers | Encoded round-trip membership check | Resolved |
+| 2026-12-13 | Watchlist | Section action names and symbol removal hints were fixed in English | Resolve each row from the active language | Six-locale label and placeholder coverage | Resolved |

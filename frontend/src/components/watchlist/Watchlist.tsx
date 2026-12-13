@@ -1,20 +1,7 @@
 ﻿"use client";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Eraser,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Search,
-  Smile,
-  Trash2,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Smile } from "lucide-react";
 import { getMarketSymbol } from "@/services/market-data/symbols";
-import { useMarketSymbols } from "@/store/marketSymbolStore";
 import {
   activeWatchlistIdAtom,
   activeWatchlistAtom,
@@ -28,8 +15,6 @@ import {
   clearWatchlistAtom,
   copyWatchlistAtom,
   createWatchlistAtom,
-  moveWatchlistSectionAtom,
-  moveWatchlistSymbolAtom,
   removeWatchlistAtom,
   removeWatchlistSymbolAtom,
   removeWatchlistSectionAtom,
@@ -38,32 +23,16 @@ import {
   setActiveWatchlistAtom,
   setWatchlistSortAtom,
   getWatchlistDisplayName,
-  type SortKey,
-  type WatchlistList,
   type WatchlistSection,
 } from "@/store/watchlistStore";
 import { useAtomValue, useSetAtom } from "jotai";
 import { appLanguageAtom } from "@/store/localeStore";
-import { translate, type AppLanguage } from "@/i18n/localization";
-import { getMarketDataState, marketSessionAtom } from "@/store/marketDataStore";
-import type { MarketSubscription } from "@/types";
-import { useQuote } from "@/hooks/useQuote";
-import {
-  drawingLayoutIdAtom,
-  setActiveToolAtom,
-  setDrawingLayoutContextAtom,
-  setEditingDrawingAtom,
-  setEditingIndicatorAtom,
-  setSymbolAtom,
-  setTimeframeAtom,
-  symbolAtom,
-  timeframeAtom,
-} from "@/store/chartStore";
-import {
-  chartPanesAtom,
-  chartSymbolDropPreviewAtom,
-  dropSymbolOnChartPaneAtom,
-} from "@/store/replayLayoutStore";
+import { translate } from "@/i18n/localization";
+import { getMarketDataState, marketQuoteAtom, marketSessionAtom } from "@/store/marketDataStore";
+import { useMarketSymbols } from "@/store/marketSymbolStore";
+import type { MarketSymbol } from "@/types";
+import { setSymbolAtom, symbolAtom } from "@/store/chartStore";
+
 import { getAlertState } from "@/store/alertStore";
 import { useReplayClientProjection } from "@/store/replayClientStore";
 import { logAtom, setAlertCenterAtom } from "@/store/uiStore";
@@ -72,54 +41,50 @@ import {
   normalizeAlertSymbol,
   resolveObservedSymbol,
 } from "@/services/alertSymbols";
-import { Dropdown, MenuItem } from "@/components/ui/Dropdown";
-import { IconButton } from "@/components/ui/IconButton";
-import { fmtPrice } from "@/utils/format";
 import { cn } from "@/utils/cn";
-import { SymbolLogo } from "./SymbolLogo";
 import { usePlatformDialog } from "@/components/ui/PlatformDialog";
 import {
   WatchlistContextMenu,
   type WatchlistMenuState,
 } from "./WatchlistContextMenu";
+
+import type { DisplayRow } from "./watchlistModel";
 import {
-  sortWatchlistSymbols,
-  type SortableWatchlistSymbol,
-} from "@/store/watchlistSort";
-import { monthlyVolumeRankingsAtom } from "@/services/market-data/monthlyVolumeRanking";
-import {
-  resolveDisplayedSymbolDropTarget,
-  type SymbolDropEdge,
-} from "@/store/watchlistLayout";
-import {
-  GRID,
-  SectionDropEdge,
-  type DisplayRow,
-  type WatchlistDropTarget,
-  WatchlistDragKind,
-  WatchlistDragState,
-  fmtChg,
-  fmtChgPct,
-  priceParts,
-} from "./watchlistModel";
+  WATCHLIST_ROW_HEIGHT,
+  buildVisibleWatchlistRows,
+  createWatchlistSortQuotesAtom,
+  getWatchlistRenderWindow,
+  projectWatchlistDisplayRows,
+} from "./watchlistProjection";
 import {
   AddSymbol,
   HeaderCell,
   SectionRow,
-  SortMenu,
+  WatchlistGroupRow,
   WatchRow,
-  WatchlistSymbolDetails,
-  WatchlistTitleMenu,
-  WatchlistListMenuRow,
-  WatchlistMenuRow,
 } from "./watchlistRows";
-
-const WATCHLIST_ROW_HEIGHT = 34;
-const WATCHLIST_OVERSCAN = 12;
+import { WatchlistSymbolDetails } from "./WatchlistSymbolDetails";
+import { useWatchlistDrag } from "./useWatchlistDrag";
+import { useWatchlistQuoteSubscriptions } from "./useWatchlistQuoteSubscriptions";
+import { WatchlistTitleMenu } from "./WatchlistTitleMenu";
+import { WatchlistSettingsMenu } from "./WatchlistSettingsMenu";
+import { WATCHLIST_COPY } from "./watchlistDetailsCopy";
+import {
+  buildWatchlistViewRows,
+  getWatchlistGridTemplate,
+  getNextWatchlistHeaderSort,
+  type WatchlistColumn,
+  type WatchlistColumnKey,
+  type WatchlistDisplayOption,
+  type WatchlistDisplayOptions,
+  type WatchlistGroupBy,
+  type WatchlistViewLabels,
+} from "./watchlistView";
 
 export function Watchlist() {
   const replayActive = Boolean(useReplayClientProjection().snapshot);
   const language = useAtomValue(appLanguageAtom);
+  const copy = WATCHLIST_COPY[language];
   const activeList = useAtomValue(activeWatchlistAtom);
   const activeListId = useAtomValue(activeWatchlistIdAtom);
   const lists = useAtomValue(watchlistListsAtom);
@@ -127,7 +92,12 @@ export function Watchlist() {
   const sections = useAtomValue(watchlistSectionsAtom);
   const sortKey = useAtomValue(watchlistSortKeyAtom);
   const sortDir = useAtomValue(watchlistSortDirAtom);
-  const monthlyVolumeRankings = useAtomValue(monthlyVolumeRankingsAtom);
+  const marketSymbols = useMarketSymbols();
+  const sortQuotesAtom = useMemo(
+    () => createWatchlistSortQuotesAtom(symbols, sortKey),
+    [sortKey, symbols],
+  );
+  const sortQuotes = useAtomValue(sortQuotesAtom);
 
   const add = useSetAtom(addWatchlistSymbolAtom);
   const remove = useSetAtom(removeWatchlistSymbolAtom);
@@ -141,22 +111,9 @@ export function Watchlist() {
   const addSection = useSetAtom(addWatchlistSectionAtom);
   const renameSection = useSetAtom(renameWatchlistSectionAtom);
   const removeSection = useSetAtom(removeWatchlistSectionAtom);
-  const moveSection = useSetAtom(moveWatchlistSectionAtom);
-  const moveSymbol = useSetAtom(moveWatchlistSymbolAtom);
-  const panes = useAtomValue(chartPanesAtom);
-  const activeTimeframe = useAtomValue(timeframeAtom);
-  const drawingLayoutId = useAtomValue(drawingLayoutIdAtom);
-  const dropSymbolOnChartPane = useSetAtom(dropSymbolOnChartPaneAtom);
-  const setChartDropPreview = useSetAtom(chartSymbolDropPreviewAtom);
-
   const activeSymbol = useAtomValue(symbolAtom);
   const activeSessionStatus = useAtomValue(marketSessionAtom(activeSymbol));
   const setSymbol = useSetAtom(setSymbolAtom);
-  const setTimeframe = useSetAtom(setTimeframeAtom);
-  const setActiveTool = useSetAtom(setActiveToolAtom);
-  const setEditingDrawing = useSetAtom(setEditingDrawingAtom);
-  const setEditingIndicator = useSetAtom(setEditingIndicatorAtom);
-  const setDrawingContext = useSetAtom(setDrawingLayoutContextAtom);
   const setAlertCenter = useSetAtom(setAlertCenterAtom);
 
   const [renaming, setRenaming] = useState(false);
@@ -168,20 +125,21 @@ export function Watchlist() {
     {},
   );
   const [detailsCollapsed, setDetailsCollapsed] = useState(false);
+  const [tableView, setTableView] = useState(true);
+  const [groupBy, setGroupBy] = useState<WatchlistGroupBy>("custom");
+  const [columns, setColumns] = useState<WatchlistColumn[]>(["last", "change", "changePct"]);
+  const [symbolDisplay, setSymbolDisplay] = useState<WatchlistDisplayOptions>({
+    logo: true,
+    symbol: true,
+    name: false,
+  });
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [sectionDraft, setSectionDraft] = useState("");
   const skipSectionBlurRef = useRef(false);
-  const [dragState, setDragState] = useState<WatchlistDragState | null>(null);
-  const [dropTarget, setDropTarget] = useState<WatchlistDropTarget | null>(null);
   const watchlistBodyRef = useRef<HTMLDivElement>(null);
   const [firstVisibleRow, setFirstVisibleRow] = useState(0);
   const [watchlistBodyHeight, setWatchlistBodyHeight] = useState(0);
-  const dragGhostRef = useRef<HTMLDivElement>(null);
-  const dragFrameRef = useRef<number | null>(null);
-  const dragGhostPointRef = useRef<{ x: number; y: number } | null>(null);
-  const dragStateRef = useRef<WatchlistDragState | null>(null);
-  const dropTargetRef = useRef<WatchlistDropTarget | null>(null);
-  const suppressNextClickRef = useRef(false);
 
   useEffect(() => {
     const body = watchlistBodyRef.current;
@@ -232,114 +190,88 @@ export function Watchlist() {
     });
   }, [renaming]);
 
-  const ordered = useMemo<SortableWatchlistSymbol[]>(() => {
-    const list = symbols.map((ticker, index) => ({ ticker, index }));
-    const quoteSnapshot =
-      sortKey === "manual" || sortKey === "symbol"
-        ? {}
-        : getMarketDataState().quotes;
-    return sortWatchlistSymbols(list, sortKey, sortDir, quoteSnapshot, monthlyVolumeRankings);
-  }, [symbols, sortKey, sortDir, monthlyVolumeRankings]);
-
-  const displayRows = useMemo<DisplayRow[]>(() => {
-    if (!sections.length) {
-      return ordered.map(({ ticker, index }) => ({
-        kind: "symbol",
-        ticker,
-        index,
-      }));
-    }
-
-    const quoteSnapshot =
-      sortKey === "manual" || sortKey === "symbol"
-        ? {}
-        : getMarketDataState().quotes;
-    const rows: DisplayRow[] = [];
-    const sortedSections = [...sections].sort((a, b) => a.index - b.index);
-    const pushSymbols = (from: number, to: number) => {
-      const entries: SortableWatchlistSymbol[] = [];
-      const end = Math.min(to, symbols.length);
-      for (let index = from; index < end; index += 1) {
-        entries.push({ ticker: symbols[index], index });
-      }
-      for (const entry of sortWatchlistSymbols(entries, sortKey, sortDir, quoteSnapshot, monthlyVolumeRankings)) {
-        rows.push({ kind: "symbol", ticker: entry.ticker, index: entry.index });
-      }
-    };
-
-    let cursor = 0;
-    for (const section of sortedSections) {
-      pushSymbols(cursor, section.index);
-      rows.push({ kind: "section", section });
-      cursor = Math.max(cursor, section.index);
-    }
-    pushSymbols(cursor, symbols.length);
-    return rows;
-  }, [ordered, sections, sortDir, sortKey, symbols, monthlyVolumeRankings]);
-
-  const displayedSymbolOrder = useMemo(
+  const displayRows = useMemo<DisplayRow[]>(
     () =>
-      displayRows.flatMap((row) => (row.kind === "symbol" ? [row.ticker] : [])),
+      projectWatchlistDisplayRows({
+        symbols,
+        sections,
+        groupBy,
+        sortKey,
+        sortDir,
+        quotes: sortQuotes,
+      }),
+    [groupBy, sections, sortDir, sortKey, sortQuotes, symbols],
+  );
+
+  const symbolMetadata = useMemo(() => {
+    const metadata: Record<string, Pick<MarketSymbol, "quote" | "assetClass" | "exchange">> = {};
+    for (const ticker of symbols) {
+      const symbol = getMarketSymbol(ticker);
+      if (symbol) metadata[ticker] = symbol;
+    }
+    return metadata;
+  }, [marketSymbols, symbols]);
+
+  const viewLabels = useMemo<WatchlistViewLabels>(
+    () => ({
+      unknown: copy.unknown,
+      assetClasses: {
+        crypto: copy.assetCrypto,
+        forex: copy.assetForex,
+        metal: copy.assetMetal,
+        index: copy.assetIndex,
+        stock: copy.assetStock,
+        commodity: copy.assetCommodity,
+      },
+    }),
+    [copy],
+  );
+
+  const viewRows = useMemo(
+    () => buildWatchlistViewRows(displayRows, groupBy, symbolMetadata, viewLabels),
+    [displayRows, groupBy, symbolMetadata, viewLabels],
+  );
+  const visibleRows = useMemo(
+    () => buildVisibleWatchlistRows(viewRows, collapsedSections, collapsedGroups),
+    [collapsedGroups, collapsedSections, viewRows],
+  );
+  const dragVisibleRows = useMemo(
+    () => buildVisibleWatchlistRows(displayRows, collapsedSections),
+    [collapsedSections, displayRows],
+  );
+  const displayedSymbolOrder = useMemo(
+    () => displayRows.flatMap((row) => (row.kind === "symbol" ? [row.ticker] : [])),
     [displayRows],
   );
 
-  const visibleRows = useMemo(() => {
-    const rows: DisplayRow[] = [];
-    let hiddenBySection = false;
-    for (const row of displayRows) {
-      if (row.kind === "section") {
-        hiddenBySection = Boolean(collapsedSections[row.section.id]);
-        rows.push(row);
-      } else if (!hiddenBySection) {
-        rows.push(row);
-      }
-    }
-    return rows;
-  }, [collapsedSections, displayRows]);
-
-  const visibleStartIndex = Math.max(
-    0,
-    Math.min(visibleRows.length, firstVisibleRow - WATCHLIST_OVERSCAN),
+  const tableColumns = useMemo(
+    () => columns.filter((column): column is WatchlistColumnKey => column !== "extendedHours"),
+    [columns],
   );
-  const visibleEndIndex = Math.min(
-    visibleRows.length,
-    firstVisibleRow +
-      Math.ceil(watchlistBodyHeight / WATCHLIST_ROW_HEIGHT) +
-      WATCHLIST_OVERSCAN,
+  const visibleColumns = tableView ? tableColumns : [];
+  const gridTemplate = getWatchlistGridTemplate(visibleColumns, tableView);
+  const headerColumns = {
+    last: { label: translate(language, "watchlist.col.last"), sortKey: "price" },
+    change: { label: translate(language, "watchlist.col.chg"), sortKey: "changeAbs" },
+    changePct: { label: translate(language, "watchlist.col.chgPct"), sortKey: "change" },
+    volume: { label: copy.columnVolume, sortKey: "volume" },
+  } as const;
+  const renderWindow = useMemo(
+    () =>
+      getWatchlistRenderWindow(
+        visibleRows,
+        firstVisibleRow,
+        watchlistBodyHeight,
+      ),
+    [firstVisibleRow, visibleRows, watchlistBodyHeight],
   );
-  const rowsToRender = useMemo(
-    () => visibleRows.slice(visibleStartIndex, visibleEndIndex),
-    [visibleEndIndex, visibleRows, visibleStartIndex],
-  );
+  const rowsToRender = renderWindow.rows;
 
   const renderedTickers = useMemo(
     () => rowsToRender.flatMap((row) => row.kind === "symbol" ? [row.ticker] : []),
     [rowsToRender],
   );
-  const subscribedWatchlistTickersRef = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    const store = getMarketDataState();
-    const current = subscribedWatchlistTickersRef.current;
-    const desired = new Set(renderedTickers);
-    const toSubscribe: MarketSubscription[] = [];
-    const toUnsubscribe: Array<{ symbol: string }> = [];
-    for (const ticker of desired) {
-      if (!current.has(ticker)) toSubscribe.push({ symbol: ticker, channels: ["ticker"] });
-    }
-    for (const ticker of current) {
-      if (!desired.has(ticker)) toUnsubscribe.push({ symbol: ticker });
-    }
-    if (toUnsubscribe.length > 0) store.unsubscribeMany(toUnsubscribe);
-    if (toSubscribe.length > 0) store.subscribeMany(toSubscribe);
-    subscribedWatchlistTickersRef.current = desired;
-  }, [renderedTickers]);
-
-  useEffect(() => () => {
-    const subscribed = subscribedWatchlistTickersRef.current;
-    getMarketDataState().unsubscribeMany([...subscribed].map((symbol) => ({ symbol })));
-    subscribed.clear();
-  }, []);
+  useWatchlistQuoteSubscriptions(symbols, renderedTickers, sortKey);
 
   const commitRename = useCallback(() => {
     renameWatchlist(renameDraft);
@@ -359,22 +291,44 @@ export function Watchlist() {
 
   const openCreateWatchlistDialog = useCallback(() => {
     void requestPrompt({
-      title: "Create new list",
-      label: "List name",
-      defaultValue: "Untitled list",
+      title: copy.createListTitle,
+      label: copy.listName,
+      defaultValue: copy.untitledList,
     }).then((value) => {
       if (value == null) return;
-      createWatchlist(value.trim() || "Untitled list");
+      createWatchlist(value.trim() || copy.untitledList);
     });
-  }, [createWatchlist, requestPrompt]);
+  }, [copy, createWatchlist, requestPrompt]);
+
+  const {
+    consumeSuppressedClick,
+    dragGhostRef,
+    dragState,
+    dropTarget,
+    startSectionDrag,
+    startSymbolDrag,
+  } = useWatchlistDrag({
+    bodyRef: watchlistBodyRef,
+    displayedSymbolOrder,
+    visibleRows: dragVisibleRows,
+  });
 
   const log = useSetAtom(logAtom);
+  const canDragSymbols = groupBy === "custom" || (groupBy === "none" && sections.length === 0);
+  const toggleColumn = useCallback((column: WatchlistColumn) => {
+    if (column === "extendedHours") return;
+    setColumns((current) => current.includes(column)
+      ? current.filter((item) => item !== column)
+      : [...current, column]);
+  }, []);
+  const toggleDisplay = useCallback((option: WatchlistDisplayOption) => {
+    setSymbolDisplay((current) => option === "logo"
+      ? { ...current, logo: !current.logo }
+      : { ...current, symbol: option === "symbol", name: option === "name" });
+  }, []);
   const onRowClick = useCallback(
     (ticker: string) => {
-      if (suppressNextClickRef.current) {
-        suppressNextClickRef.current = false;
-        return;
-      }
+      if (consumeSuppressedClick()) return;
       const meta = getMarketSymbol(ticker);
       if (!meta) {
         log("warn", `${ticker} is not available in the MT5 catalog`);
@@ -382,7 +336,7 @@ export function Watchlist() {
       }
       setSymbol(meta.id);
     },
-    [log, setSymbol],
+    [consumeSuppressedClick, log, setSymbol],
   );
   const onRemove = useCallback((ticker: string) => remove(ticker), [remove]);
 
@@ -403,405 +357,8 @@ export function Watchlist() {
     setSectionDraft("");
   }, []);
 
-  useEffect(() => {
-    dragStateRef.current = dragState;
-  }, [dragState]);
-
-  useEffect(() => {
-    dropTargetRef.current = dropTarget;
-  }, [dropTarget]);
-
-  const resolvePointerDropTarget = useCallback(
-    (
-      clientX: number,
-      clientY: number,
-      dragKind: WatchlistDragKind,
-    ): WatchlistDropTarget | null => {
-      const elements = document
-        .elementsFromPoint(clientX, clientY)
-        .filter((element): element is HTMLElement => element instanceof HTMLElement);
-
-      const closest = <T extends HTMLElement>(selector: string): T | null => {
-        for (const element of elements) {
-          const match = element.closest<T>(selector);
-          if (match) return match;
-        }
-        return null;
-      };
-
-      if (dragKind === "symbol") {
-        const chart = closest<HTMLElement>("[data-chart-slot]");
-        const slot = Number(chart?.dataset.chartSlot);
-        if (chart && Number.isInteger(slot)) {
-          return { kind: "chart", key: `chart-${slot}`, slot };
-        }
-      }
-
-      const unsectioned = closest<HTMLElement>("[data-watchlist-drop='unsectioned']");
-      if (unsectioned) {
-        return { kind: "unsectioned", key: "unsectioned-start" };
-      }
-
-      const section = closest<HTMLElement>("[data-watchlist-section-id]");
-      if (section?.dataset.watchlistSectionId) {
-        const sectionId = section.dataset.watchlistSectionId;
-        const activeDrag = dragStateRef.current;
-        if (
-          dragKind === "section" &&
-          activeDrag?.kind === "section" &&
-          activeDrag.sectionId === sectionId
-        ) {
-          return null;
-        }
-        const sectionRect = section.getBoundingClientRect();
-        const edge =
-          dragKind === "section"
-            ? clientY > sectionRect.top + sectionRect.height / 2
-              ? "after"
-              : "before"
-            : undefined;
-        return {
-          kind: "section",
-          key: `section-${sectionId}${edge ? `-${edge}` : ""}`,
-          sectionId,
-          edge,
-        };
-      }
-
-      const symbol = closest<HTMLElement>("[data-watchlist-symbol-index]");
-      if (symbol?.dataset.watchlistSymbolIndex) {
-        const ticker = symbol.dataset.watchlistSymbol;
-        if (!ticker) return null;
-        const rect = symbol.getBoundingClientRect();
-        const after = clientY > rect.top + rect.height / 2;
-        const resolved = resolveDisplayedSymbolDropTarget(
-          ticker,
-          after,
-          displayedSymbolOrder,
-        );
-        if (!resolved) return null;
-        return {
-          kind: "symbol",
-          key: `symbol-${ticker}-${after ? "after" : "before"}`,
-          ...resolved,
-        };
-      }
-
-      const body = watchlistBodyRef.current;
-      if (!body) return null;
-
-      const bodyRect = body.getBoundingClientRect();
-      const insideBody =
-        clientX >= bodyRect.left &&
-        clientX <= bodyRect.right &&
-        clientY >= bodyRect.top &&
-        clientY <= bodyRect.bottom;
-      if (!insideBody) return null;
-
-      if (visibleRows.length === 0) return null;
-      const contentY = Math.max(0, clientY - bodyRect.top + body.scrollTop - 4);
-      const rowIndex = Math.min(
-        visibleRows.length - 1,
-        Math.floor(contentY / WATCHLIST_ROW_HEIGHT),
-      );
-      const virtualRow = visibleRows[rowIndex];
-      if (!virtualRow) return null;
-
-      if (virtualRow.kind === "section") {
-        if (dragKind === "section") {
-          const rowTop =
-            bodyRect.top + 4 + rowIndex * WATCHLIST_ROW_HEIGHT - body.scrollTop;
-          const edge =
-            clientY > rowTop + WATCHLIST_ROW_HEIGHT / 2 ? "after" : "before";
-          return {
-            kind: "section",
-            key: "section-" + virtualRow.section.id + "-" + edge,
-            sectionId: virtualRow.section.id,
-            edge,
-          };
-        }
-        return {
-          kind: "section",
-          key: "section-" + virtualRow.section.id,
-          sectionId: virtualRow.section.id,
-        };
-      }
-
-      const rowTop =
-        bodyRect.top + 4 + rowIndex * WATCHLIST_ROW_HEIGHT - body.scrollTop;
-      const after = clientY > rowTop + WATCHLIST_ROW_HEIGHT / 2;
-      const resolved = resolveDisplayedSymbolDropTarget(
-        virtualRow.ticker,
-        after,
-        displayedSymbolOrder,
-      );
-      if (!resolved) return null;
-      return {
-        kind: "symbol",
-        key: "symbol-" + virtualRow.ticker + "-" + (after ? "after" : "before"),
-        ...resolved,
-      };
-      return null;
-    },
-    [displayedSymbolOrder, symbols.length, visibleRows],
-  );
-
-  const applyPointerDrop = useCallback(
-    (state: WatchlistDragState, target: WatchlistDropTarget | null) => {
-      if (!target) return;
-      if (target.kind === "chart") {
-        if (state.kind !== "symbol") return;
-        const pane = panes.find((candidate) => candidate.slot === target.slot);
-        if (!pane) return;
-        const timeframe = pane.initialized
-          ? pane.timeframe
-          : activeTimeframe;
-        setActiveTool("crosshair");
-        setEditingDrawing(null);
-        setEditingIndicator(null);
-        setDrawingContext({ layoutId: drawingLayoutId, chartId: pane.id });
-        dropSymbolOnChartPane({
-          slot: target.slot,
-          selection: { symbol: state.ticker, timeframe },
-        });
-        setSymbol(state.ticker);
-        setTimeframe(timeframe);
-        return;
-      }
-      if (state.kind === "section") {
-        if (target.kind === "unsectioned") {
-          moveSection({
-            sectionId: state.sectionId,
-            target: { kind: "start" },
-            displayedOrder: displayedSymbolOrder,
-          });
-          return;
-        }
-        if (target.kind === "section") {
-          moveSection({
-            sectionId: state.sectionId,
-            target: {
-              kind: "section",
-              sectionId: target.sectionId,
-              edge: target.edge ?? "after",
-            },
-            displayedOrder: displayedSymbolOrder,
-          });
-          return;
-        }
-        moveSection({
-          sectionId: state.sectionId,
-          target: { kind: "symbol-boundary", index: target.index },
-          displayedOrder: displayedSymbolOrder,
-        });
-        return;
-      }
-
-      if (target.kind === "unsectioned") {
-        moveSymbol({
-          ticker: state.ticker,
-          index: 0,
-          mode: "before-section",
-          displayedOrder: displayedSymbolOrder,
-          unsectionedStart: true,
-        });
-        return;
-      }
-      if (target.kind === "section") {
-        moveSymbol({
-          ticker: state.ticker,
-          index: 0,
-          mode: "inside-section",
-          displayedOrder: displayedSymbolOrder,
-          targetSectionId: target.sectionId,
-        });
-        return;
-      }
-      if (!target.ticker) return;
-      moveSymbol({
-        ticker: state.ticker,
-        targetTicker: target.ticker,
-        edge: target.edge,
-        displayedOrder: displayedSymbolOrder,
-      });
-    },
-    [
-      activeTimeframe,
-      displayedSymbolOrder,
-      drawingLayoutId,
-      dropSymbolOnChartPane,
-      moveSection,
-      moveSymbol,
-      panes,
-      setActiveTool,
-      setDrawingContext,
-      setEditingDrawing,
-      setEditingIndicator,
-      setSymbol,
-      setTimeframe,
-    ],
-  );
-
-  const updateDropTarget = useCallback((target: WatchlistDropTarget | null) => {
-    if (dropTargetRef.current?.key === target?.key) return;
-    dropTargetRef.current = target;
-    setDropTarget(target);
-    const drag = dragStateRef.current;
-    setChartDropPreview(
-      target?.kind === "chart" && drag?.kind === "symbol"
-        ? { slot: target.slot, symbol: drag.ticker }
-        : null,
-    );
-  }, [setChartDropPreview]);
-
-  const moveDragGhost = useCallback((x: number, y: number) => {
-    dragGhostPointRef.current = { x, y };
-    if (dragFrameRef.current !== null) return;
-
-    dragFrameRef.current = window.requestAnimationFrame(() => {
-      dragFrameRef.current = null;
-      const point = dragGhostPointRef.current;
-      const ghost = dragGhostRef.current;
-      if (!point || !ghost) return;
-      ghost.style.transform = `translate3d(${point.x + 12}px, ${point.y + 12}px, 0)`;
-    });
-  }, []);
-
-  const cancelDragGhostFrame = useCallback(() => {
-    if (dragFrameRef.current === null) return;
-    window.cancelAnimationFrame(dragFrameRef.current);
-    dragFrameRef.current = null;
-  }, []);
-
-  useEffect(
-    () => () => {
-      cancelDragGhostFrame();
-      setChartDropPreview(null);
-    },
-    [cancelDragGhostFrame, setChartDropPreview],
-  );
-
-  useEffect(() => {
-    if (!dragState) return;
-
-    const onPointerMove = (event: PointerEvent) => {
-      const prev = dragStateRef.current;
-      if (!prev) return;
-
-      const dx = event.clientX - prev.startX;
-      const dy = event.clientY - prev.startY;
-      const active = prev.active || Math.hypot(dx, dy) > 5;
-      const next = { ...prev, x: event.clientX, y: event.clientY, active };
-
-      dragStateRef.current = next;
-      if (active !== prev.active) {
-        setDragState(next);
-      }
-
-      if (active) {
-        event.preventDefault();
-        moveDragGhost(event.clientX, event.clientY);
-        updateDropTarget(
-          resolvePointerDropTarget(event.clientX, event.clientY, next.kind),
-        );
-      }
-    };
-
-    const onPointerUp = (event: PointerEvent) => {
-      const state = dragStateRef.current;
-      if (state?.active) {
-        suppressNextClickRef.current = true;
-        const finalTarget =
-          resolvePointerDropTarget(event.clientX, event.clientY, state.kind) ??
-          dropTargetRef.current;
-        applyPointerDrop(state, finalTarget);
-        window.setTimeout(() => {
-          suppressNextClickRef.current = false;
-        }, 0);
-      }
-      dragStateRef.current = null;
-      cancelDragGhostFrame();
-      dragGhostPointRef.current = null;
-      setDragState(null);
-      updateDropTarget(null);
-    };
-
-    window.addEventListener("pointermove", onPointerMove, { passive: false });
-    window.addEventListener("pointerup", onPointerUp, { once: true });
-    window.addEventListener("pointercancel", onPointerUp, { once: true });
-    return () => {
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
-    };
-  }, [
-    applyPointerDrop,
-    cancelDragGhostFrame,
-    dragState,
-    moveDragGhost,
-    resolvePointerDropTarget,
-    updateDropTarget,
-  ]);
-
-  const startSymbolDrag = useCallback(
-    (e: React.PointerEvent<HTMLElement>, ticker: string) => {
-      if (e.button !== 0) return;
-      const target = e.target;
-      if (
-        target instanceof HTMLElement &&
-        target.closest("[data-watchlist-no-drag]")
-      ) {
-        return;
-      }
-      const next = {
-        kind: "symbol" as const,
-        ticker,
-        label: ticker,
-        startX: e.clientX,
-        startY: e.clientY,
-        x: e.clientX,
-        y: e.clientY,
-        active: false,
-      };
-      dragStateRef.current = next;
-      setDragState(next);
-    },
-    [],
-  );
-
-  const startSectionDrag = useCallback(
-    (e: React.PointerEvent<HTMLElement>, section: WatchlistSection) => {
-      if (e.button !== 0) return;
-      const target = e.target;
-      if (
-        target instanceof HTMLElement &&
-        target.closest("[data-watchlist-no-drag]")
-      ) {
-        return;
-      }
-      const next = {
-        kind: "section" as const,
-        sectionId: section.id,
-        label: section.title,
-        startX: e.clientX,
-        startY: e.clientY,
-        x: e.clientX,
-        y: e.clientY,
-        active: false,
-      };
-      dragStateRef.current = next;
-      setDragState(next);
-    },
-    [],
-  );
-
-  const consumeSuppressedClick = useCallback(() => {
-    if (!suppressNextClickRef.current) return false;
-    suppressNextClickRef.current = false;
-    return true;
-  }, []);
-
   const [menu, setMenu] = useState<WatchlistMenuState | null>(null);
+  const menuQuote = useAtomValue(marketQuoteAtom(menu?.ticker ?? ""));
   const onRowContext = useCallback((e: React.MouseEvent, ticker: string) => {
     e.preventDefault();
     setMenu({ ticker, x: e.clientX, y: e.clientY });
@@ -848,6 +405,20 @@ export function Watchlist() {
 
   const renderRows = () => {
     return rowsToRender.map((row) => {
+      if (row.kind === "group") {
+        return (
+          <WatchlistGroupRow
+            key={row.groupKey}
+            groupKey={row.groupKey}
+            label={row.title}
+            collapsed={Boolean(collapsedGroups[row.groupKey])}
+            onToggle={() => setCollapsedGroups((previous) => ({
+              ...previous,
+              [row.groupKey]: !previous[row.groupKey],
+            }))}
+          />
+        );
+      }
       if (row.kind === "section") {
         const sectionDropPlacement =
           dropTarget?.kind === "section" &&
@@ -905,22 +476,28 @@ export function Watchlist() {
             dragState.kind === "symbol" &&
             dragState.ticker === row.ticker
           }
+          columns={visibleColumns}
+          gridTemplate={gridTemplate}
+          display={symbolDisplay}
           dropEdge={
+            canDragSymbols &&
             dropTarget?.kind === "symbol" &&
             dropTarget.key.startsWith(`symbol-${row.ticker}-`)
               ? dropTarget.edge
               : null
           }
           index={row.index}
-          onPointerDown={(e) => startSymbolDrag(e, row.ticker)}
+          onPointerDown={(event) => {
+            if (canDragSymbols) startSymbolDrag(event, row.ticker);
+          }}
         />
       );
     });
   };
 
   return (
-    <div className="flex h-full flex-col bg-terminal-panel">
-      <div className="flex h-10 shrink-0 items-center justify-between px-3">
+    <div className="flex h-full min-w-[300px] flex-col bg-terminal-panel">
+      <div className="flex h-12 shrink-0 items-center justify-between px-2">
         {renaming ? (
           <div className="mr-2 flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-terminal-border-strong bg-toolbar-hover px-2">
             <Smile size={15} className="shrink-0 text-ink-muted" />
@@ -952,6 +529,7 @@ export function Watchlist() {
             symbolCount={symbols.length}
             sectionCount={sections.length}
             readOnly={Boolean(activeList.builtIn)}
+            shared={activeList.shared}
             onSelectList={selectWatchlist}
             onRemoveList={removeWatchlist}
             onRename={startRename}
@@ -968,76 +546,79 @@ export function Watchlist() {
           />
         )}
 
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-0">
           <AddSymbol
             language={language}
             onAdd={add}
             existing={symbols}
             readOnly={Boolean(activeList.builtIn)}
           />
-          <IconButton
-            size="sm"
-            label="Toggle symbol details"
-            onClick={() => setDetailsCollapsed((previous) => !previous)}
+          <button
+            type="button"
+            aria-label={copy.advancedView}
+            title={copy.advancedView}
+            disabled
+            className="flex h-[38px] w-[38px] shrink-0 items-center justify-center text-ink disabled:cursor-default disabled:text-ink-faint focus-ring"
           >
-            <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
               <path
                 fill="currentColor"
                 d="M7 18.5A2.5 2.5 0 0 0 9.5 21H12v1H9.5A3.5 3.5 0 0 1 6 18.5V16h1zm15 0a3.5 3.5 0 0 1-3.5 3.5H16v-1h2.5a2.5 2.5 0 0 0 2.5-2.5V16h1zM12 7H9.5A2.5 2.5 0 0 0 7 9.5V12H6V9.5A3.5 3.5 0 0 1 9.5 6H12zm6.5-1A3.5 3.5 0 0 1 22 9.5V12h-1V9.5A2.5 2.5 0 0 0 18.5 7H16V6z"
               />
             </svg>
-          </IconButton>
-          <SortMenu language={language} sortKey={sortKey} sortDir={sortDir} onSort={setSort} />
+          </button>
+          <WatchlistSettingsMenu
+            language={language}
+            tableView={tableView}
+            groupBy={groupBy}
+            columns={columns}
+            display={symbolDisplay}
+            onTableViewChange={setTableView}
+            onGroupByChange={setGroupBy}
+            onColumnToggle={toggleColumn}
+            onDisplayToggle={toggleDisplay}
+          />
         </div>
       </div>
 
-      <div
-        className={cn(
-          GRID,
-          "h-[27px] shrink-0 border-b border-terminal-border bg-transparent px-3",
-          dragState?.active && "bg-terminal-panel/95",
-        )}
-        data-watchlist-drop="unsectioned"
-      >
-        <HeaderCell
-          label={translate(language, "watchlist.col.symbol")}
-          k="symbol"
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={setSort}
-        />
-        <HeaderCell
-          label={translate(language, "watchlist.col.last")}
-          k="price"
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={setSort}
-          right
-        />
-        <HeaderCell
-          label={translate(language, "watchlist.col.chg")}
-          k="changeAbs"
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={setSort}
-          right
-        />
-        <HeaderCell
-          label={translate(language, "watchlist.col.chgPct")}
-          k="change"
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={setSort}
-          right
-        />
-      </div>
-
+      {tableView && (
+        <div
+          className={cn(
+            "grid h-[30px] shrink-0 items-center gap-x-1 border-b border-terminal-border bg-transparent px-2",
+            dragState?.active && "bg-terminal-panel/95",
+          )}
+          style={{ gridTemplateColumns: gridTemplate }}
+          data-watchlist-drop="unsectioned"
+        >
+          <HeaderCell
+            label={translate(language, "watchlist.col.symbol")}
+            k="symbol"
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSort={(key) => setSort(getNextWatchlistHeaderSort(key, sortKey, sortDir))}
+          />
+          {visibleColumns.map((column) => {
+            const header = headerColumns[column];
+            return (
+              <HeaderCell
+                key={column}
+                label={header.label}
+                k={header.sortKey}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={(key) => setSort(getNextWatchlistHeaderSort(key, sortKey, sortDir))}
+                right
+              />
+            );
+          })}
+        </div>
+      )}
       <div
         ref={watchlistBodyRef}
         onScroll={onWatchlistScroll}
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-1"
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
       >
-        {dragState?.active && sections.length > 0 && (
+        {dragState?.active && groupBy === "custom" && sections.length > 0 && (
           <div
             className={cn(
               "relative mx-2 mb-0.5 h-3",
@@ -1061,14 +642,14 @@ export function Watchlist() {
         <div
           aria-hidden="true"
           className="pointer-events-none"
-          style={{ height: visibleStartIndex * WATCHLIST_ROW_HEIGHT }}
+          style={{ height: renderWindow.topSpacerHeight }}
         />
         {renderRows()}
         <div
           aria-hidden="true"
           className="pointer-events-none"
           style={{
-            height: Math.max(0, visibleRows.length - visibleEndIndex) * WATCHLIST_ROW_HEIGHT,
+            height: renderWindow.bottomSpacerHeight,
           }}
         />
       </div>
@@ -1097,11 +678,12 @@ export function Watchlist() {
 
       {menu && (
         <WatchlistContextMenu
+          language={language}
           state={menu}
           onClose={() => setMenu(null)}
           onRemove={onRemove}
           onCreateAlert={onCreateAlert}
-          disableAlertCreation={replayActive}
+          disableAlertCreation={replayActive || !menuQuote || !Number.isFinite(menuQuote.last) || menuQuote.last <= 0}
           disableSymbolRemoval={Boolean(activeList.builtIn)}
         />
       )}

@@ -37,7 +37,7 @@ export type AlertExpiryKind =
  * Per-alert notification channels. `popup` is TradingView's "Show pop-up notifications"
  * and maps to the legacy `toast` flag. `email`, `emailPlain` and `webhook`
  * are TradingView channels whose delivery is implemented in a later phase;
- * `browser`, `push`, `telegram` and `discord` are MarketLens extensions.
+ * `browser`, `push`, `telegram` and `discord` are additional notification channels.
  */
 export type AlertChannel =
   | "popup"
@@ -290,11 +290,20 @@ export function epochMillis(value: number | undefined): number | undefined {
   return value >= 100_000_000_000 ? value : value * 1000;
 }
 
+export function alertLogSnapshotKey(
+  kind: "triggered" | "expired",
+  alert: Pick<Alert, "id" | "triggeredAt" | "expiredAt" | "updatedAt">,
+): string {
+  const time = kind === "triggered" ? alert.triggeredAt : alert.expiredAt;
+  return JSON.stringify([kind, alert.id, epochMillis(time ?? alert.updatedAt) ?? 0]);
+}
+
 export interface PersistShape {
   alerts: Alert[];
   triggeredAlerts: Alert[];
   expiredAlerts: Alert[];
   history: AlertHistoryEntry[];
+  clearedLogKeys?: string[];
   settings: AlertSettings;
 }
 

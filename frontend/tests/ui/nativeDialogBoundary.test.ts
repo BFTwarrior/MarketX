@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import test from "node:test";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 
-const sourceRoot = resolve(__dirname, "../../../src");
+const sourceRoot = resolve(__dirname, "../../src");
 const sourceExtensions = new Set([".js", ".jsx", ".ts", ".tsx"]);
 const nativeDialogNames = new Set(["alert", "confirm", "prompt"]);
 const browserGlobals = new Set(["globalThis", "window"]);

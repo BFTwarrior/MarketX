@@ -9,6 +9,7 @@ import {
   ZH_TW_DRAWING_GROUP_NAMES,
   ZH_TW_DRAWING_TOOL_NAMES,
 } from "./additionalLocales";
+import { KO_DRAWING_GROUP_NAMES, KO_DRAWING_TOOL_NAMES } from "./locales/ko/drawingNames";
 import {
   LOCALE_DEFINITIONS,
   LOCALE_LABELS,
@@ -27,18 +28,22 @@ export type AppLanguage = LocaleCode;
 
 /** Pick the best supported language for a browser locale. */
 export function detectBrowserLanguage(language: string | undefined): AppLanguage {
-  const normalized = language?.toLowerCase() ?? "";
+  return matchBrowserLanguage(language) ?? "en";
+}
+
+export function matchBrowserLanguage(language: string | undefined): AppLanguage | null {
+  const normalized = language?.trim().toLowerCase().replaceAll("_", "-") ?? "";
   let bestCode: AppLanguage | null = null;
   let bestPrefixLength = 0;
   for (const [code, meta] of Object.entries(LOCALE_DEFINITIONS)) {
     for (const prefix of meta.browserPrefixes) {
-      if (normalized.startsWith(prefix) && prefix.length > bestPrefixLength) {
+      if (prefix.length > bestPrefixLength && (normalized === prefix || normalized.startsWith(prefix + "-"))) {
         bestCode = code as AppLanguage;
         bestPrefixLength = prefix.length;
       }
     }
   }
-  return bestCode ?? "en";
+  return bestCode;
 }
 
 /** Native-language labels supplied by each locale pack. */
@@ -252,6 +257,7 @@ export function drawingToolName(
   if (language === "zh-TW") return ZH_TW_DRAWING_TOOL_NAMES[tool] ?? englishName;
   if (language === "ja") return JA_DRAWING_TOOL_NAMES[tool] ?? englishName;
   if (language === "vi") return VI_DRAWING_TOOL_NAMES[tool];
+  if (language === "ko") return KO_DRAWING_TOOL_NAMES[tool];
   if (language === "zh") return ZH_CN_DRAWING_TOOL_NAMES[tool];
   return englishName;
 }
@@ -264,6 +270,7 @@ export function drawingGroupName(
   if (language === "zh-TW") return ZH_TW_DRAWING_GROUP_NAMES[group] ?? englishName;
   if (language === "ja") return JA_DRAWING_GROUP_NAMES[group] ?? englishName;
   if (language === "vi") return VI_DRAWING_GROUP_NAMES[group];
+  if (language === "ko") return KO_DRAWING_GROUP_NAMES[group];
   if (language === "zh") return ZH_CN_DRAWING_GROUP_NAMES[group];
   return englishName;
 }
@@ -275,7 +282,9 @@ export function drawingSectionName(
   if (!section || language === "en") return section;
   const names = language === "vi"
     ? { LINES: "ĐƯỜNG", CHANNELS: "KÊNH", PITCHFORKS: "GANN VÀ PITCHFORK", BRUSHES: "CỌ", ARROWS: "MŨI TÊN", SHAPES: "HÌNH DẠNG" }
-    : language === "zh"
+    : language === "ko"
+      ? { LINES: "선", CHANNELS: "채널", PITCHFORKS: "피치포크", FIBONACCI: "피보나치", GANN: "갠", BRUSHES: "브러시", ARROWS: "화살표", SHAPES: "도형" }
+      : language === "zh"
       ? { LINES: "线", CHANNELS: "通道", PITCHFORKS: "分叉线", FIBONACCI: "斐波那契", GANN: "江恩", BRUSHES: "画笔", ARROWS: "箭头", SHAPES: "形状" }
       : language === "zh-TW"
         ? { LINES: "線條", CHANNELS: "通道", PITCHFORKS: "分叉線", BRUSHES: "畫筆", ARROWS: "箭頭", SHAPES: "形狀" }
@@ -310,6 +319,13 @@ export function drawingSyncModeText(
       "chart-only": { label: "同期しない", description: "このチャートのみ" },
       "layout-symbol": { label: "レイアウト内で同期", description: "このレイアウトの同じ銘柄で同期" },
       global: { label: "全体で同期", description: "すべてのレイアウトの同じ銘柄で同期" },
+    }[id];
+  }
+  if (language === "ko") {
+    return {
+      "chart-only": { label: "동기화 안 함", description: "이 차트에만 적용" },
+      "layout-symbol": { label: "레이아웃 내 동기화", description: "이 레이아웃의 같은 종목에서 동기화" },
+      global: { label: "전체 동기화", description: "모든 레이아웃의 같은 종목에서 동기화" },
     }[id];
   }
   return {
@@ -443,6 +459,33 @@ export const BUILTIN_INDICATOR_LOCALIZATIONS: Partial<
     DMI: { name: "方向性指数 (DMI)", description: "+DI/-DI と ADX によるトレンド強度" },
     ADR: { name: "平均日足レンジ (ADR)", description: "ADR 50 サポート/レジスタンスライン、ゾーン、ラベル、距離、ダッシュボード" },
     FVG: { name: "フェア・バリュー・ギャップ (FVG)", description: "閾値、緩和、動的フェアバリューギャップゾーン、ダッシュボード" },
+  },
+  ko: {
+    SMA: { name: "단순 이동평균(SMA)", description: "가격 출처와 오프셋을 설정하고 선택적으로 추가 이동평균으로 평활화하는 단순 이동평균" },
+    EMA: { name: "지수 이동평균(EMA)", description: "초기 구간을 SMA로 계산해 시작값을 설정하고 평활화하는 지수 이동평균" },
+    WMA: { name: "가중 이동평균(WMA)", description: "최근 가격에 더 높은 가중치를 주는 이동평균" },
+    VWAP: { name: "거래량 가중 평균 가격(VWAP)", description: "기준 기간 VWAP와 표준편차 및 백분율 밴드" },
+    VSA: { name: "거래량 스프레드 분석(VSA)", description: "와이코프 거래량 분류와 봉별 거래량 색상 팔레트" },
+    RSI: { name: "상대강도지수(RSI)", description: "평활 이동평균과 70/50/30 기준 밴드를 제공하는 와일더 RSI 오실레이터" },
+    MACD: { name: "이동평균 수렴·확산(MACD)", description: "4색 히스토그램을 표시하는 추세 및 모멘텀 오실레이터" },
+    BOLL: { name: "볼린저 밴드(BOLL)", description: "기준 이동평균 종류, 표준편차 및 음영 채널을 설정할 수 있는 볼린저 밴드" },
+    KDJ: { name: "KDJ 지표(KDJ)", description: "RMA/SMA 평활과 J선을 제공하는 기본 KDJ 스토캐스틱 오실레이터" },
+    ATR: { name: "평균 실제 범위(ATR)", description: "평활 방식을 선택할 수 있는 와일더 평균 실제 범위 변동성 지표" },
+    STOCH: { name: "스토캐스틱 오실레이터", description: "80/20 기준 밴드를 표시하는 %K 및 %D 오실레이터" },
+    CCI: { name: "상품채널지수(CCI)", description: "과매수 및 과매도 밴드를 표시하는 상품채널지수" },
+    WILLIAMSR: { name: "윌리엄스 %R", description: "과매수 및 과매도 밴드를 표시하는 모멘텀 오실레이터" },
+    OBV: { name: "거래량 균형 지표(OBV)", description: "종가의 방향을 따라 누적되는 거래량 흐름" },
+    MFI: { name: "자금 흐름 지수(MFI)", description: "80/20 밴드를 표시하는 거래량 가중 모멘텀 오실레이터" },
+    ROC: { name: "변화율(ROC)", description: "조회 기간 동안의 가격 변동률" },
+    MOMENTUM: { name: "모멘텀", description: "조회 기간 동안의 가격 차이" },
+    DONCHIAN: { name: "돈치안 채널", description: "최고가와 최저가 및 중앙선을 표시하는 채널" },
+    KELTNER: { name: "켈트너 채널", description: "이동평균을 ATR 배수만큼 이동해 표시하는 채널" },
+    SUPERTREND: { name: "슈퍼트렌드", description: "방향에 따라 색상을 표시하는 ATR 기반 추세 추종 오버레이" },
+    PSAR: { name: "파라볼릭 SAR", description: "파라볼릭 스톱 앤 리버스 추세 오버레이" },
+    ICHIMOKU: { name: "일목균형표", description: "전환선, 기준선, 선행 스팬 및 구름 채우기" },
+    DMI: { name: "방향성 운동 지수(DMI)", description: "ADX 추세 필터를 포함한 플러스 및 마이너스 방향성 지표" },
+    ADR: { name: "평균 일중 범위(ADR)", description: "ADR 50 지지·저항 레벨, 구역, 레이블, 거리 및 대시보드" },
+    FVG: { name: "공정 가치 갭(FVG)", description: "임계값, 완화 조건, 동적 공정 가치 갭 구역 및 대시보드" },
   },
   vi: {
     SMA: { name: "Đường trung bình động đơn giản (SMA)", description: "Đường trung bình động đơn giản hỗ trợ nguồn, dịch chuyển và làm mượt" },

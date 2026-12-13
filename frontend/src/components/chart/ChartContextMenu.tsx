@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronRight } from "lucide-react";
 import { useAtomValue, useSetAtom } from "jotai";
-import { addDrawingAtom } from "@/store/chartStore";
+import { addDrawingAtom, drawingChartIdAtom, drawingLayoutIdAtom } from "@/store/chartStore";
 import { chartSettingsDialogOpenAtom } from "@/store/chartSettingsStore";
 import { chartAlertTargetAtom, indicatorBrowserOpenAtom } from "@/store/chartContextUiStore";
 import { createAlertDialogOpenAtom, showRightPanelTabAtom } from "@/store/uiStore";
@@ -15,7 +15,6 @@ import { useI18n } from "@/hooks/useI18n";
 import { getMarketSymbol } from "@/services/market-data/symbols";
 import { reportFrontendError } from "@/services/feedback/errorReporter";
 import { fmtPrice } from "@/utils/format";
-import { uid } from "@/utils/id";
 import type { Candle } from "@/types";
 import { ChartContextSeriesIcon } from "./ChartContextSeriesIcon";
 import { ChartPopupSurface } from "./ChartPopupSurface";
@@ -24,7 +23,7 @@ import { resetChartView } from "./chartRegistry";
 import { CHART_MENU_METRICS, chartTemplateSubmenuPosition } from "./chartContextMenuModel";
 import { getViewportRect } from "@/utils/viewport";
 import { useDrawingBulkActions } from "./drawing/bulk/useDrawingBulkActions";
-import { decodeDrawingList } from "./drawing/persistence/drawingCodec";
+import { drawingClipboard, preparePastedDrawings } from "./drawing/history/ClipboardManager";
 
 export interface ContextMenuState {
   visible: boolean;
@@ -55,6 +54,8 @@ function useContextMenuGroups({ state, symbol, candles, onLockTime, timeLockActi
   const { t } = useI18n();
   const bulk = useDrawingBulkActions();
   const addDrawing = useSetAtom(addDrawingAtom);
+  const chartId = useAtomValue(drawingChartIdAtom);
+  const layoutId = useAtomValue(drawingLayoutIdAtom);
   const openSettings = useSetAtom(chartSettingsDialogOpenAtom);
   const setAlertTarget = useSetAtom(chartAlertTargetAtom);
   const openAlert = useSetAtom(createAlertDialogOpenAtom);
@@ -71,13 +72,14 @@ function useContextMenuGroups({ state, symbol, candles, onLockTime, timeLockActi
   const fail = (error: unknown, title: string) => reportFrontendError(error, { title, logPrefix: "Chart context menu" });
   const clipboard: Item[] = [
     { id: "copy", label: t("chartMenu.copyPrice", { price }), action: () => {
-      void navigator.clipboard.writeText(price).catch((error) => fail(error, t("chartParity.copyFailed")));
+      void drawingClipboard.copyText(price).catch((error) => fail(error, t("chartParity.copyFailed")));
     } },
     { id: "paste", label: t("chartParity.paste"), shortcut: "Ctrl + V", action: () => {
-      void navigator.clipboard.readText().then((text) => {
-        const decoded = decodeDrawingList(JSON.parse(text));
-        if (decoded.drawings.length === 0) throw new Error("No supported drawing on the clipboard");
-        decoded.drawings.forEach((drawing) => addDrawing({ ...drawing, id: uid("dw") }));
+      void drawingClipboard.readOriginals().then((drawings) => {
+        if (drawings.length === 0) throw new Error("No supported drawing on the clipboard");
+        for (const drawing of preparePastedDrawings(drawings, { symbol, layoutId, chartId })) {
+          addDrawing(drawing);
+        }
       }).catch((error) => fail(error, t("chartParity.pasteFailed")));
     } },
   ];

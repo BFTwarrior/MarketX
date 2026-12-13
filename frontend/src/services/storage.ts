@@ -110,6 +110,15 @@ export const localStore = {
       return fallback;
     }
   },
+  getChecked<T>(key: string, fallback: T): T {
+    if (typeof window === "undefined") throw new Error("Local storage unavailable");
+    const raw = window.localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw) as T;
+  },
+  setChecked<T>(key: string, value: T): void {
+    if (typeof window === "undefined") throw new Error("Local storage unavailable");
+    window.localStorage.setItem(key, JSON.stringify(value));
+  },
   set<T>(key: string, value: T): void {
     if (typeof window === 'undefined') return;
     try {

@@ -27,7 +27,7 @@ import type {
 const STEP_MANTISSAS = [1, 2, 2.5, 4, 5] as const;
 /** Minimum pixel gap between price-axis labels, matching TradingView's floor. */
 const MIN_LABEL_GAP = 34;
-const LABEL_RIGHT_PADDING = 6;
+const LABEL_OUTER_PADDING = 8;
 
 /**
  * Relative width of the price-step hysteresis band, expressed as a fraction of
@@ -50,6 +50,7 @@ const GRID_PATTERN_MIN_PERIOD = 1;
 
 export interface NativePriceAxisTheme {
   labelColor: string;
+  side?: "left" | "right";
   fontSize: number;
   fontFamily: string;
   gridColor: string;
@@ -62,6 +63,7 @@ export interface NativePriceAxisTheme {
 export interface NativePriceAxisTick {
   price: number;
   text: string;
+  major: boolean;
 }
 
 export type NativePriceGridStyle = "solid" | "dashed" | "dotted";
@@ -149,13 +151,24 @@ export function buildPriceTicks(
   precision: number,
   previousStep: number | null = null,
 ): { ticks: NativePriceAxisTick[]; step: number } {
-  const step = resolveHystereticPriceStep(pxPerUnit, previousStep);
-  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return { ticks: [], step };
+  const digits = Math.max(0, Math.min(8, precision));
+  const unit = 10 ** digits;
+  const minimum = resolveHystereticPriceStep(pxPerUnit, previousStep);
+  // Work in whole price increments so rounding cannot duplicate a label.
+  const stride = Math.max(1, Math.ceil(minimum * unit - 1e-8));
+  const step = stride / unit;
   const ticks: NativePriceAxisTick[] = [];
-  const first = Math.ceil(min / step) * step;
-  // Guard against pathological ranges producing unbounded loops.
-  for (let value = first, guard = 0; value <= max + step * 1e-6 && guard < 500; value += step, guard += 1) {
-    ticks.push({ price: value, text: formatPriceTick(value, precision) });
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return { ticks, step };
+
+  // At a 0.20 step emphasize whole prices. Scale that hierarchy with zoom.
+  const decade = 10 ** Math.floor(Math.log10(stride));
+  const majorInterval = stride === decade ? 10 : 5;
+  const first = Math.ceil(min / step - 1e-8);
+  const last = Math.floor(max / step + 1e-8);
+  for (let offset = 0; offset < 500 && first + offset <= last; offset++) {
+    const index = first + offset;
+    const price = index * stride / unit;
+    ticks.push({ price, text: formatPriceTick(price, digits), major: index % majorInterval === 0 });
   }
   return { ticks, step };
 }
@@ -280,13 +293,16 @@ export class NativePriceAxis implements ISeriesPrimitive<Time> {
         const theme = this.readTheme();
         context.save();
         context.fillStyle = theme.labelColor;
-        context.font = `${theme.fontSize}px ${theme.fontFamily}`;
-        context.textAlign = "right";
+        const font = `${theme.fontSize}px ${theme.fontFamily}`;
+        const side = theme.side ?? "right";
+        const x = side === "left" ? LABEL_OUTER_PADDING : mediaSize.width - LABEL_OUTER_PADDING;
+        context.textAlign = side;
         context.textBaseline = "middle";
         for (const tick of ticks) {
           const y = series.priceToCoordinate(tick.price);
           if (y === null || !isPriceLabelVisible(y, mediaSize.height, theme.fontSize)) continue;
-          context.fillText(tick.text, mediaSize.width - LABEL_RIGHT_PADDING, Math.round(y) + 0.5);
+          context.font = tick.major ? `bold ${font}` : font;
+          context.fillText(tick.text, x, Math.round(y) + 0.5);
         }
         context.restore();
       });

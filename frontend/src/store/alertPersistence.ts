@@ -8,6 +8,7 @@ import { patchSettings } from "@/services/api/resources/settingsApi";
 import { STORAGE_KEY, type Alert, type PersistShape } from "./alertModel";
 import {
   alertsAtom,
+  clearedAlertLogKeysAtom,
   expiredAlertsAtom,
   historyAtom,
   settingsAtom,
@@ -35,6 +36,7 @@ export function persist() {
     triggeredAlerts: store.get(triggeredAlertsAtom),
     expiredAlerts: store.get(expiredAlertsAtom),
     history: store.get(historyAtom),
+    clearedLogKeys: store.get(clearedAlertLogKeysAtom),
     settings: store.get(settingsAtom),
   };
   localStore.set(STORAGE_KEY, shape);

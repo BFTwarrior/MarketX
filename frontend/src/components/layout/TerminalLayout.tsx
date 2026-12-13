@@ -136,7 +136,7 @@ export function TerminalLayout({
                 landmark that would be announced around it. */}
             <div
               data-alert-panel-host
-              className="shrink-0 overflow-hidden border-l border-terminal-border bg-terminal-panel"
+              className="shrink-0 overflow-hidden border-x border-terminal-border bg-terminal-panel"
               style={{ width: alertWidth }}
             />
           </>
@@ -152,7 +152,7 @@ export function TerminalLayout({
             />
             <aside
               aria-label={t("layout.marketSidebar")}
-              className="shrink-0 overflow-hidden border-l border-terminal-border bg-terminal-panel"
+              className="shrink-0 overflow-hidden border-x border-terminal-border bg-terminal-panel"
               style={{ width: rightWidth }}
             >
               {rightPanel}

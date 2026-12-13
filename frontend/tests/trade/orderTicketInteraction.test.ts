@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { act, fireEvent, render } from "@testing-library/react";
 import { atom, createStore, Provider } from "jotai";
 import { createElement, type ComponentType } from "react";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import type { OrderRequest } from "../../src/types";
 import type { ExecutionAccountSummary } from "../../src/types/execution";
 import type { ExecutionMode, Mt5AccountSnapshot, Mt5OrderRequest, Mt5SymbolInfo } from "../../src/types/mt5";

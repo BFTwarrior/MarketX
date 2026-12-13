@@ -12,8 +12,8 @@ import test from "node:test";
  * passing on a stale file.
  */
 const CANDIDATE_SOURCES = [
-  "../../../src/components/chart/runtime/useChartPriceLines.ts",
-  "../../../src/components/chart/PriceChart.tsx",
+  "../../src/components/chart/runtime/useChartPriceLines.ts",
+  "../../src/components/chart/PriceChart.tsx",
 ];
 
 const sources = CANDIDATE_SOURCES.map((relative) => ({
@@ -35,6 +35,10 @@ test("current price marker gates countdown rendering by the saved visibility set
   // The dependency list is asserted by content, not by exact formatting, so
   // re-flowing it (as the runtime split did) does not fail the test while a
   // genuinely missing dependency still does.
+  const effectTail = owner.text.split("countdown: visibleCountdown,")[1];
+  const dependencyList = effectTail.match(/\}\s*,\s*\[([^\]]*)\]\s*\)/);
+  assert.ok(dependencyList, "missing price marker effect dependencies");
+  const dependencies = dependencyList[1].split(",").map(item => item.trim());
   for (const dependency of [
     "chartSettings.scales.axisPosition",
     "chartSettings.scales.barCountdownVisible",
@@ -42,7 +46,7 @@ test("current price marker gates countdown rendering by the saved visibility set
     "countdown",
   ]) {
     assert.ok(
-      owner.text.includes(dependency),
+      dependencies.includes(dependency),
       `${owner.relative} should depend on ${dependency}`,
     );
   }

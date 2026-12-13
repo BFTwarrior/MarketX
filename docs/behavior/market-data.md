@@ -50,5 +50,5 @@ Scope: this document records target architecture rules and verified market-data 
 ## Source and version notes
 
 - Archive reference: `/root/MarketX-ci-fix` at `a18f976293398c5b8c03e2b7416f4096b4f7f169` (short ID `a18f976`).
-- Older reference: `/mnt/c/Users/Liu HuiXin/Desktop/X`, HEAD `3b484e915b1856c615804b6e16b509f000c040f3` (short ID `3b484e9`).
+- Older reference: `Desktop/X`, HEAD `3b484e915b1856c615804b6e16b509f000c040f3` (short ID `3b484e9`).
 - The core `MarketDataService.ts`, `Mt5Provider.ts`, `useMarketData.ts`, `useQuote.ts`, `marketDataStore.ts`, and symbol/timeframe tests audited here match between X and a18f976 after line-ending normalization. The Binance fallback differs: X calls its REST endpoint directly; a18f976 uses the shared `fetchBinanceKlinePage` helper. The explicit same-origin history-route tests are present in a18f976 and absent from X. The three watchlist projection, quote-selection, and availability tests are also a18f976-only.

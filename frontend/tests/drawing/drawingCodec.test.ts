@@ -37,6 +37,13 @@ test("unversioned historical drawing migrates and round-trips as current schema"
   assert.deepEqual(decodeDrawing(encodeDrawing(decoded.drawing)).drawing, decoded.drawing);
 });
 
+test("modification timestamps round-trip and historical or invalid values stay absent", () => {
+  const timestamp = Date.UTC(2026, 11, 12, 12);
+  assert.equal(decodeDrawing(encodeDrawing({ ...legacy, updatedAt: timestamp })).drawing?.updatedAt, timestamp);
+  assert.equal(decodeDrawing(legacy).drawing?.updatedAt, undefined);
+  assert.equal(decodeDrawing({ ...legacy, updatedAt: -1 }).drawing?.updatedAt, undefined);
+});
+
 test("encoder strips transient render fields", () => {
   const encoded = encodeDrawing({ ...legacy, _dragging: true });
   assert.equal("_dragging" in encoded, false);

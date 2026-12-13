@@ -59,9 +59,10 @@ export class CommandManager {
   /** Undo the last command. */
   undo(): boolean {
     this.flushPending();
-    const cmd = this.undoStack.pop();
+    const cmd = this.undoStack[this.undoStack.length - 1];
     if (!cmd) return false;
     cmd.undo();
+    this.undoStack.pop();
     this.redoStack.push(cmd);
     this.notify();
     return true;
@@ -70,9 +71,10 @@ export class CommandManager {
   /** Redo the last undone command. */
   redo(): boolean {
     this.flushPending();
-    const cmd = this.redoStack.pop();
+    const cmd = this.redoStack[this.redoStack.length - 1];
     if (!cmd) return false;
     cmd.execute();
+    this.redoStack.pop();
     this.undoStack.push(cmd);
     this.notify();
     return true;

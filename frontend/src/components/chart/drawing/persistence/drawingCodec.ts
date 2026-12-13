@@ -298,6 +298,7 @@ export function decodeDrawing(value: unknown): DrawingDecodeResult {
         : metadata.defaultProperties.lineWidth,
     points,
   } as Drawing;
+  if (!finite(value.updatedAt) || value.updatedAt <= 0) delete drawing.updatedAt;
   const lineStats = normalizedLineStats(value.lineStats);
   if (lineStats) drawing.lineStats = lineStats;
   else if (
@@ -375,7 +376,7 @@ export function decodeDrawing(value: unknown): DrawingDecodeResult {
   if (content) drawing.content = content;
   else delete drawing.content;
   if (drawing.tool === "forecast") {
-    // Position Forecast is a source/target line; older MarketLens payloads
+    // Position Forecast is a source/target line; older drawing payloads
     // stored an extra spread anchor from the former triangular projection.
     drawing.points = drawing.points.slice(0, 2);
     const normalizedDrawing = drawing as unknown as Record<string, unknown>;

@@ -24,6 +24,17 @@ const files = {
   benchmarkFixtures: "src/services/chartBenchmarkFixtures.ts",
   hotkeys: "src/hooks/useHotkeys.ts",
   candleViewport: "src/services/candleViewport.ts",
+} as const;
+
+type SourceKey = keyof typeof files;
+const source = Object.fromEntries(
+  Object.entries(files).map(([key, file]) => [
+    key,
+    readFileSync(resolve(root, file), "utf8"),
+  ]),
+) as Record<SourceKey, string>;
+
+const retiredGoFiles = {
   backendCompiler: "../backend/internal/pineruntime/compiler.go",
   backendRuntime: "../backend/internal/pineruntime/builtin_runtime.go",
   backendCatalog: "../backend/internal/pineruntime/builtin_sources.go",
@@ -38,13 +49,20 @@ const files = {
   backendJobs: "../backend/internal/pineruntime/runtime_jobs.go",
 } as const;
 
-type SourceKey = keyof typeof files;
-const source = Object.fromEntries(
-  Object.entries(files).map(([key, file]) => [
-    key,
-    readFileSync(resolve(root, file), "utf8"),
-  ]),
-) as Record<SourceKey, string>;
+type RetiredGoSourceKey = keyof typeof retiredGoFiles;
+const retiredGoSourceDirectory = resolve(root, "../backend/internal/pineruntime");
+const retiredGoSourceMissingReason =
+  !existsSync(retiredGoSourceDirectory) ||
+  !readdirSync(retiredGoSourceDirectory, { withFileTypes: true }).some(
+    (entry) => entry.isFile() && entry.name.endsWith(".go"),
+  )
+    ? "Retired Go Pine runtime source tree is absent"
+    : undefined;
+const retiredGoTestOptions = { skip: retiredGoSourceMissingReason };
+
+function readRetiredGoSource(key: RetiredGoSourceKey): string {
+  return readFileSync(resolve(root, retiredGoFiles[key]), "utf8");
+}
 
 /**
  * The chart runtime was split out of `PriceChart.tsx` into `chart/runtime/*`, so
@@ -80,12 +98,6 @@ source.chartStore =
     .map((entry) => readFileSync(resolve(chartStoreDir, entry), "utf8"))
     .join("\n");
 
-const statefulSource =
-  source.backendStateParserAst +
-  source.backendStateParserSource +
-  source.backendStateParserExpr +
-  source.backendStateEval +
-  source.backendStateRuntime;
 const dynamicFrontend = [
   source.chartStore,
   source.runtimeApi,
@@ -116,20 +128,28 @@ test("Pine editor and saved-script ownership remain separated", () => {
   assert.match(source.chartStore, /indicator\.scriptId === script\.id/);
 });
 
-test("catalog and user indicators share the backend runtime", () => {
+test("catalog and user indicators use the runtime API", () => {
   assert.match(source.runtimeApi, /"indicator-runtime\/compute"/);
   assert.match(source.runtimeApi, /sourceCode: config\.sourceCode/);
   assert.match(source.priceChart, /\bensureIndicatorRuntimeResult\b/);
   assert.doesNotMatch(source.priceChart, /\bensurePineIndicatorResult\b/);
   assert.doesNotMatch(source.priceChart, /type === "CUSTOM"/);
 
-  assert.match(source.backendHandler, /"\/indicator-runtime\/catalog"/);
-  assert.match(source.backendHandler, /"\/indicator-runtime\/definition"/);
   assert.match(source.runtimeApi, /\blistIndicatorRuntimeCatalog\b/);
   assert.match(source.definitions, /\bindicatorConfigFromDefinition\b/);
   assert.match(source.indicatorMenu, /\bloadIndicatorCatalog\b/);
   assert.match(source.indicatorSettings, /\bloadIndicatorDefinition\b/);
 });
+
+test(
+  "retired Go runtime exposes the indicator catalog and definition routes",
+  retiredGoTestOptions,
+  () => {
+    const backendHandler = readRetiredGoSource("backendHandler");
+    assert.match(backendHandler, /"\/indicator-runtime\/catalog"/);
+    assert.match(backendHandler, /"\/indicator-runtime\/definition"/);
+  },
+);
 
 test("frontend indicator UI stays identity-agnostic", () => {
   assert.doesNotMatch(
@@ -141,55 +161,80 @@ test("frontend indicator UI stays identity-agnostic", () => {
   assert.doesNotMatch(dynamicFrontend, /switch\s*\([^)]*\.type/);
 });
 
-test("every backend catalog source reaches the same compiler", () => {
-  // Each built-in ships as sources/<TYPE>/{indicator.pine,manifest.json}, so the
-  // check has to walk one level down. Scanning the flat root would silently pass
-  // on an empty list, which is how a folder-only layout would hide a broken
-  // catalog: assert on folder counts, not on "at least one file turned up".
-  const sourcesDir = resolve(root, "../backend/internal/pineruntime/sources");
-  const folders = readdirSync(sourcesDir, { withFileTypes: true }).filter((entry) =>
-    entry.isDirectory(),
-  );
-  assert.ok(folders.length > 0, "backend catalog ships no indicator folders");
-  for (const folder of folders) {
-    const folderPath = resolve(sourcesDir, folder.name);
-    assert.ok(
-      existsSync(resolve(folderPath, "indicator.pine")),
-      `${folder.name} has no indicator.pine`,
+test(
+  "retired Go catalog sources reach the same compiler",
+  retiredGoTestOptions,
+  () => {
+    // Each built-in ships as sources/<TYPE>/{indicator.pine,manifest.json}, so the
+    // check has to walk one level down. Scanning the flat root would silently pass
+    // on an empty list, which is how a folder-only layout would hide a broken
+    // catalog: assert on folder counts, not on "at least one file turned up".
+    const sourcesDir = resolve(root, "../backend/internal/pineruntime/sources");
+    const folders = readdirSync(sourcesDir, { withFileTypes: true }).filter((entry) =>
+      entry.isDirectory(),
     );
-    assert.ok(
-      existsSync(resolve(folderPath, "manifest.json")),
-      `${folder.name} has no manifest.json`,
+    assert.ok(folders.length > 0, "backend catalog ships no indicator folders");
+    for (const folder of folders) {
+      const folderPath = resolve(sourcesDir, folder.name);
+      assert.ok(
+        existsSync(resolve(folderPath, "indicator.pine")),
+        `${folder.name} has no indicator.pine`,
+      );
+      assert.ok(
+        existsSync(resolve(folderPath, "manifest.json")),
+        `${folder.name} has no manifest.json`,
+      );
+    }
+    const backendCatalog = readRetiredGoSource("backendCatalog");
+    const backendRuntime = readRetiredGoSource("backendRuntime");
+    const straySources = readdirSync(sourcesDir).filter((file) => file.endsWith(".pine"));
+    assert.deepEqual(
+      straySources,
+      [],
+      "flat .pine files must live in a per-indicator folder so they stay shareable",
     );
-  }
-  const straySources = readdirSync(sourcesDir).filter((file) => file.endsWith(".pine"));
-  assert.deepEqual(
-    straySources,
-    [],
-    "flat .pine files must live in a per-indicator folder so they stay shareable",
-  );
-  assert.match(source.backendCatalog, /\bindicatorCompileRequest\b/);
-  assert.match(source.backendRuntime, /indicatorCompileRequest\(req\)/);
-  assert.match(source.backendRuntime, /Compile\(ctx, compileRequest\)/);
-  assert.doesNotMatch(source.backendRuntime, /\bcalculate(SMA|FVG)\b/);
-});
+    assert.match(backendCatalog, /\bindicatorCompileRequest\b/);
+    assert.match(backendRuntime, /indicatorCompileRequest\(req\)/);
+    assert.match(backendRuntime, /Compile\(ctx, compileRequest\)/);
+    assert.doesNotMatch(backendRuntime, /\bcalculate(SMA|FVG)\b/);
+  },
+);
 
-test("stateful runtime, work limits, and history metadata remain generic", () => {
-  assert.match(statefulSource, /\bparseStatefulProgram\b/);
-  assert.match(source.backendStateEval, /\bexecuteBlock\b/);
-  assert.match(source.backendStateRuntime, /\bstatefulSourceCandidate\b/);
-  assert.doesNotMatch(statefulSource, /luxalgo|fair value gap|\bfvg\b/i);
-
-  assert.match(source.backendJobs, /\bdefaultRuntimeWorkers\b/);
-  assert.match(source.backendJobs, /queue\s+chan runtimeJobTask/);
-  assert.match(source.backendJobs, /inflight\s+map/);
-  assert.match(source.backendJobs, /\bstoreLocked\b/);
+test("frontend runtime cache and policy remain bounded and generic", () => {
   assert.match(source.runtimeCache, /MAX_RUNTIME_CANDLES = 5_000/);
-  assert.match(source.backendModels, /\bRequiresHistoryContext\b/);
   assert.match(source.runtimeCache, /definition\.requiresHistoryContext/);
   assert.doesNotMatch(source.runtimePolicy, /request\.security/);
   assert.doesNotMatch(source.runtimeCache, /request\.security/);
 });
+
+test(
+  "retired Go stateful runtime, work limits, and history metadata remain generic",
+  retiredGoTestOptions,
+  () => {
+    const statefulSource = [
+      readRetiredGoSource("backendStateParserAst"),
+      readRetiredGoSource("backendStateParserSource"),
+      readRetiredGoSource("backendStateParserExpr"),
+      readRetiredGoSource("backendStateEval"),
+      readRetiredGoSource("backendStateRuntime"),
+    ].join("\n");
+    const backendJobs = readRetiredGoSource("backendJobs");
+    const backendModels = readRetiredGoSource("backendModels");
+    const backendStateEval = readRetiredGoSource("backendStateEval");
+    const backendStateRuntime = readRetiredGoSource("backendStateRuntime");
+
+    assert.match(statefulSource, /\bparseStatefulProgram\b/);
+    assert.match(backendStateEval, /\bexecuteBlock\b/);
+    assert.match(backendStateRuntime, /\bstatefulSourceCandidate\b/);
+    assert.doesNotMatch(statefulSource, /luxalgo|fair value gap|\bfvg\b/i);
+
+    assert.match(backendJobs, /\bdefaultRuntimeWorkers\b/);
+    assert.match(backendJobs, /queue\s+chan runtimeJobTask/);
+    assert.match(backendJobs, /inflight\s+map/);
+    assert.match(backendJobs, /\bstoreLocked\b/);
+    assert.match(backendModels, /\bRequiresHistoryContext\b/);
+  },
+);
 
 test("legacy Pine caches stay deleted and generic renderers remain supported", () => {
   for (const file of [

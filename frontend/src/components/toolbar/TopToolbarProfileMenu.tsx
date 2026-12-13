@@ -17,7 +17,7 @@ const surfaceClass = "rounded-md border border-terminal-border bg-white shadow-[
 const languages = Object.keys(APP_LANGUAGE_LABELS) as AppLanguage[];
 const profileLanguageLabel = (language: AppLanguage) => language === "zh" ? "简体中文" : APP_LANGUAGE_LABELS[language];
 const drawingLabels: Record<AppLanguage, string> = {
-  en: "Drawing panel", zh: "绘图面板", "zh-TW": "繪圖面板", ja: "描画パネル", vi: "Bảng công cụ vẽ",
+  en: "Drawing panel", zh: "绘图面板", "zh-TW": "繪圖面板", ja: "描画パネル", ko: "그리기 패널", vi: "Bảng công cụ vẽ",
 };
 
 export function TopToolbarProfileMenu({ width, gap }: { width: number; gap: number }) {

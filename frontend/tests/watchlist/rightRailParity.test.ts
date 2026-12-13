@@ -80,7 +80,7 @@ test("ObjectTreePanel renders TradingView segmented tabs and localizes drawing n
 
 test("localeStore resolves system browser language dynamically", () => {
   const store = readSrc("store/localeStore.ts");
-  assert.match(store, /detectBrowserLanguage\(candidate\)/);
+  assert.match(store, /matchBrowserLanguage\(candidate\)/);
 });
 
 test("PineEditor uses TradingView SVGs, syntax highlight, settings modal, and omits unsupported publishing", () => {

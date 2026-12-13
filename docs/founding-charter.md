@@ -434,14 +434,10 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
   历史记录，不再是现行规则，后续变更见紧接的“X 前端所有权与迁移”条目。
 
 
-- 2026-12-09 **开发期 Agent launcher**：所有者要求为开发期提供外置启动器，
-  方便 Codex/ZCode 操作 MarketX；正式软件发布时可移除，应用运行不得依赖它。
-  UI 自动化接口的选型与发布隔离方案见 docs/development/agent-automation.md。
-  当前建议为 Codex/ZCode 启动本机 stdio MCP，由外置 UI Automation 适配器操作
-  Windows 可访问性控件；WebDriver/DevTools 仅用于开发和测试，不进入发布包。
+- 2026-12-09 **开发工具隔离**：开发期工具独立维护，应用运行和发布包不得依赖这些工具。
 - 2026-12-09 **X frontend ownership and migration (latest)**: The owner clarified
   that MarketLens is the upstream project and the frontend in
-  C:/Users/Liu HuiXin/Desktop/X/ is owner-authored. X remains read-only; changes
+  the reference X directory is owner-authored. X remains read-only; changes
   are made in the MarketX workspace. Current owner-authored X implementation
   code is the highest authority for frontend behavior and visual design. Tests
   and documentation are supporting evidence and may be wrong or stale. If a test
@@ -458,15 +454,11 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
   entries in the current AGENTS.md and this charter.
 
 - 2026-12-09 **Frontend-only phase scope**: For this milestone, complete the
-  frontend, removable development launcher, mouse-pointer seam, and stdio MCP
-  interface only. Do not implement a Rust backend or market-data service today.
+  frontend only. Do not implement a Rust backend or market-data service today.
   The Vite/Edge preview must not fabricate candles or quotes.
 
 **待拍板**
 
-- 开发期 launcher、外置 stdio MCP、固定 Edge 与 Windows UIA 最小工具集已
-  实现并记录于 docs/development/agent-automation.md。实时 UIA 读写验收状态以
-  STATUS.md 和该文档为准；评测轨迹收集范围仍待所有者明确。
 - 写代码的具体分工仍在第四节工具链专款中标为待所有者后续指定。
 
 

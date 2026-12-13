@@ -52,6 +52,16 @@ export const tradeEntryCopy: Record<AppLanguage, TradeEntryCopy> = {
     workbench: "MT5 ワークスペース",
     workbenchDescription: "MT5 口座、ポジション、コピー取引を管理します。",
   },
+  ko: {
+    practice: "거래 연습",
+    simulator: "모의 거래",
+    simulatorDescription: "가상 잔고와 실시간 시세로 연습할 수 있습니다.",
+    replay: "과거 데이터 리플레이",
+    replayDescription: "리플레이 제어를 열고 연습할 기간을 선택하세요.",
+    broker: "브로커 주문 실행",
+    workbench: "MT5 작업 공간",
+    workbenchDescription: "MT5 계정, 포지션 및 카피 트레이딩을 관리합니다.",
+  },
   vi: {
     practice: "Luyện tập giao dịch",
     simulator: "Giao dịch mô phỏng",

@@ -297,7 +297,9 @@ test("Simplified Chinese translates legacy UI copy without changing unknown text
     assert.notEqual(source, target);
   }
   for (const source of Object.keys(EN_UI_COPY)) {
-    assert.ok(Object.prototype.hasOwnProperty.call(ZH_LEGACY_VI_SOURCE_COPY, source), source);
+    const translated = translateDocumentText(language, source);
+    assert.ok(translated.trim(), source);
+    assert.notEqual(translated, source);
   }
   for (const [source, target] of Object.entries(ZH_LEGACY_VI_SOURCE_COPY)) {
     assert.ok(source.trim());

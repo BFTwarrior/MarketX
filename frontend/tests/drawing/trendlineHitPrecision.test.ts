@@ -18,13 +18,17 @@ const trendline: Drawing = {
   ],
 };
 
-test("trendline body hit area stays close to the visible stroke", () => {
+test("trendline body uses the shared 20 pixel open boundary on either side", () => {
   const adapter = getTool("trendline");
   assert.ok(adapter);
 
-  const nearStroke = adapter.hitTest(trendline, 150, 105, project, project);
-  const awayFromStroke = adapter.hitTest(trendline, 150, 107, project, project);
-
-  assert.ok(nearStroke.some((hit) => hit.target === "body"));
-  assert.equal(awayFromStroke.some((hit) => hit.target === "body"), false);
+  // Stay clear of the midpoint and both anchor handles.
+  for (const offset of [0, 5, 7, 19, 20, 21]) {
+    for (const sign of [-1, 1]) {
+      const hits = adapter.hitTest(trendline, 100, 100 + sign * offset, project, project);
+      const body = hits.find((hit) => hit.target === "body");
+      assert.equal(Boolean(body), offset < 20, `offset ${sign * offset}`);
+      if (body) assert.equal(body.distance, offset);
+    }
+  }
 });

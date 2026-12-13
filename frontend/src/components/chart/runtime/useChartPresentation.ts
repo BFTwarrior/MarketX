@@ -32,10 +32,6 @@ import {
   resolveNativePriceGrid,
   shouldShowNativePriceAxisLabels,
 } from "../nativePriceAxis";
-import {
-  ensureNativeTimeGrid,
-  resolveNativeVerticalGrid,
-} from "../nativeTimeGrid";
 import type { ChartRuntimeRefs } from "./chartRuntimeRefs";
 
 export type ChartPresentationOptions = {
@@ -63,9 +59,8 @@ export type ChartPresentationOptions = {
  * 2. the drawing-cursor crosshair visibility (keyed on the tool alone),
  * 3. the locked price-to-bar ratio.
  *
- * None of them writes `timeScale.rightOffset` or any other viewport option; the
- * viewport controller owns that so a re-theme can never snap a fractional
- * logical range onto whole bars.
+ * Only a new right margin should move the time scale. Reapplying the same
+ * value during a zone or theme change would overwrite a fractional pan.
  */
 export function useChartPresentation(
   runtime: ChartRuntimeRefs,
@@ -127,17 +122,11 @@ export function useChartPresentation(
     const candleSeries = candleSeriesRef.current;
     if (candleSeries) {
       applyChartSettingsToChart(chart, candleSeries, chartSettings, theme, gridVisible);
-      // Both themes use pixel-uniform custom horizontal/vertical grids and
-      // static price labels so density stays consistent across all instruments
-      // (crypto, FX, equities) and timeframes.
+      // Keep native vertical lines on the same time marks as the axis labels.
+      // Only horizontal lines and price labels use our custom price axis.
       chart.priceScale("right").applyOptions({ textColor: "transparent" });
       chart.priceScale("left").applyOptions({ textColor: "transparent" });
-      chart.applyOptions({
-        grid: {
-          horzLines: { visible: false },
-          vertLines: { visible: false },
-        },
-      });
+      chart.applyOptions({ grid: { horzLines: { visible: false } } });
       const axisColors = chartColors(theme);
       const configuredGrid = buildChartSettingsOptions(
         chartSettings,
@@ -148,22 +137,11 @@ export function useChartPresentation(
         configuredGrid?.horzLines,
         chartSettings.appearance.horzGridStyle,
       );
-      const timeAxisGrid = resolveNativeVerticalGrid(
-        {
-          visible: configuredGrid?.vertLines?.visible,
-          // NativeTimeGrid paints crisp 1px fillRect dots without LWC's 50%
-          // strokeInPixel vertical smear, so use the horizontal grid color for
-          // uniform luminance on light backgrounds when no custom color is set.
-          color: theme === "light" && !chartSettings.appearance.vertGridColor
-            ? axisColors.grid
-            : configuredGrid?.vertLines?.color,
-        },
-        chartSettings.appearance.vertGridStyle,
-      );
       ensureNativePriceAxis(
         candleSeries,
         () => ({
           labelColor: axisColors.axisText,
+          side: mainPriceScaleSide,
           fontSize: chartSettings.appearance.textSize,
           fontFamily: CHART_FONT_FAMILY,
           ...priceAxisGrid,
@@ -174,10 +152,6 @@ export function useChartPresentation(
           showGrid: priceAxisGrid.showGrid,
         }),
         () => precision,
-      );
-      ensureNativeTimeGrid(
-        candleSeries,
-        () => timeAxisGrid,
       );
       // Toggling `leftPriceScale.visible` alone leaves the left axis without
       // data sources, so Lightweight Charts paints an empty strip and the price

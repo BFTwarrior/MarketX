@@ -40,7 +40,7 @@ follow day to day.
 
 ## Frontend — owner-authored X baseline
 
-- C:/Users/Liu HuiXin/Desktop/X contains the owner's own frontend work. It is
+- The reference X project contains the owner's own frontend work. It is
   distinct from the upstream MarketLens project. Treat X as the primary source
   and implementation baseline; do not describe X-authored code as upstream or
   discard it because of its resemblance to TradingView. Treat Desktop/X as
@@ -84,11 +84,33 @@ follow day to day.
   Existing authored frontend files are registered for archive similarity and
   legacy size checks; new files and substantive rewrites follow normal guardrails.
 
+## Task delegation and frontend visual acceptance
+
+- Before delegating any task, the lead must give each agent a detailed brief
+  covering the goal, scope, permitted files, exclusions, dependencies,
+  deliverables and acceptance checks.
+- For frontend work, the lead must attach relevant screenshots whenever they
+  can be provided. Label the current and target views, viewport, zoom, region
+  and affected components. Make sure the agent can access the references.
+- Before the agent starts design or implementation, the lead must describe
+  each button and menu item. State its purpose,
+  action, data source, layout, icon, dimensions, typography, spacing and
+  normal, hover, selected and disabled states as applicable. Reference existing
+  components for shared behavior. Resolve missing details with the lead before
+  implementing them. Do not invent visual details or interactions.
+- Match the reference at pixel level. Compare at the same viewport and zoom,
+  check controls in their relevant states and report any unverified differences.
+- Keep deferred or unsupported actions visible and disabled. Reuse the gray
+  treatment of the chart context menu, including its icons and labels. Keep
+  the action name and any genuine shortcut. Omit availability badges, suffixes
+  and explanatory tooltips in every language. Block pointer and keyboard
+  activation and expose the disabled state to assistive technology.
+
 ## Current milestone boundary
 
-- The owner-approved current milestone is frontend migration plus the removable development launcher, mouse-pointer seam, and stdio MCP interface. Do not implement a Rust backend, market-data service, or persistence backend during this frontend-only phase.
+- The owner-approved current milestone is frontend migration. Do not implement a Rust backend, market-data service, or persistence backend during this frontend-only phase.
 - Keep the Vite/Edge preview backend-free. Never create sample candles or quotes. Any later backend phase requires explicit owner direction and must honor the Tauri command boundary.
-- Treat the Vite launcher and MCP adapter as development tools only; they must not become product runtime or installer dependencies.
+- Keep development tooling separate from the application and installer.
 
 ## Naming
 
@@ -226,9 +248,6 @@ Guardrails are in place before the first business module is written.
   Git, builds, and tests. Windows paths are accessed through WSL mounts when
   needed. Windows is the first platform (MT5); do not spend founding-phase
   effort on cross-platform extras.
-- The Agent control launcher/MCP is development-only and must not become a
-  MarketX runtime dependency or enter the product installer. See
-  docs/development/agent-automation.md.
 - No automatic commit or push without the owner's instruction for that
   change. Never `git add .` blindly; verify file inventories (sizes/hashes)
   before pushing, and read back after pushing.

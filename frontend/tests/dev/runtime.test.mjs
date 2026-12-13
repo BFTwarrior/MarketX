@@ -3,9 +3,38 @@ import http from 'node:http';
 import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { chromium } from '@playwright/test';
+import { existsSync } from 'node:fs';
 
-test('launcher refuses production mode and invalid configuration', () => {
+// The inherited Next tooling is absent in this frontend-only Vite workspace.
+// Register every original case, including its reason when the target is absent.
+const legacyTool = new URL('../../tools/dev-server.mjs', import.meta.url);
+const available = existsSync(legacyTool);
+const legacyTest = available ? test : (name) => test(name, { skip: 'Retired dev-server.mjs is absent' });
+
+test('Vite serves the Market X entry and HMR client without a Next process', async t => {
+  const { createServer } = await import('vite');
+  const vite = await createServer({
+    logLevel: 'error', server: { port: 0, open: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => vite.close());
+  await vite.listen();
+  const { port, address } = vite.httpServer.address();
+  assert.equal(address, '127.0.0.1');
+  const base = 'http://127.0.0.1:' + port;
+  const response = await fetch(base);
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.ok(html.includes('<title>Market X</title>'));
+  assert.ok(html.includes('/src/main.tsx'));
+  assert.ok(html.includes('/@vite/client'));
+  const client = await fetch(base + '/@vite/client');
+  assert.equal(client.status, 200);
+  assert.match(client.headers.get('content-type'), /javascript/);
+  await client.body.cancel();
+});
+
+legacyTest('launcher refuses production mode and invalid configuration', () => {
   for (const [env, args] of [
     [{ NODE_ENV: 'production' }, []],
     [{ DEV_API_UPSTREAM: 'https://user:secret@invalid.test' }, []],
@@ -22,7 +51,7 @@ test('launcher refuses production mode and invalid configuration', () => {
   }
 });
 
-test('real Next page, frontend route, API forwarding and HMR websocket', { timeout: 180000 }, async t => {
+legacyTest('real Next page, frontend route, API forwarding and HMR websocket', { timeout: 180000 }, async t => {
   const upstream = http.createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     if (req.url === '/api/v1/probe') res.end('{"source":"controlled-upstream"}');
@@ -48,6 +77,7 @@ test('real Next page, frontend route, API forwarding and HMR websocket', { timeo
     child.stdout.on('data', collect); child.stderr.on('data', collect);
   });
   await ready;
+  const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ headless: true, ...(process.platform === 'win32' ? { channel: 'msedge' } : {}) });
   t.after(() => browser.close());
   const page = await browser.newPage();

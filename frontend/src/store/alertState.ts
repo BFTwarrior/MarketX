@@ -21,6 +21,7 @@ export const alertsAtom = atom<Alert[]>([]);
 export const triggeredAlertsAtom = atom<Alert[]>([]);
 export const expiredAlertsAtom = atom<Alert[]>([]);
 export const historyAtom = atom<AlertHistoryEntry[]>([]);
+export const clearedAlertLogKeysAtom = atom<string[]>([]);
 export const settingsAtom = atom<AlertSettings>(DEFAULT_SETTINGS);
 export const selectedAlertIdAtom = atom<string | null>(null);
 export const editingAlertIdAtom = atom<string | null>(null);

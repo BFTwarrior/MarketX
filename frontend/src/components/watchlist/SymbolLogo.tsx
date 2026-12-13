@@ -205,6 +205,7 @@ export function SymbolLogo({ id, size = 18 }: { id: string; size?: number }) {
       )}
       {urls.length === 1 && (
         <LogoImg
+          key={urls[0]}
           src={urls[0]}
           alt={id}
           size={size}
@@ -215,6 +216,7 @@ export function SymbolLogo({ id, size = 18 }: { id: string; size?: number }) {
       {urls.length === 2 && (
         <>
           <LogoImg
+            key={`quote-${urls[1]}`}
             src={urls[1]}
             alt={meta?.quote ?? id}
             size={dualSize}
@@ -224,6 +226,7 @@ export function SymbolLogo({ id, size = 18 }: { id: string; size?: number }) {
             style={{ position: "absolute", right: 0, bottom: 0 }}
           />
           <LogoImg
+            key={`base-${urls[0]}`}
             src={urls[0]}
             alt={meta?.base ?? id}
             size={dualSize}

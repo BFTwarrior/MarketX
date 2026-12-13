@@ -18,6 +18,7 @@ const verticalDrawing: Drawing = {
 };
 
 test("drawing time-axis labels format one UTC coordinate in the selected IANA zone", () => {
+  assert.equal(formatAxisTime(REPORTED_CANDLE_TIME, "Asia/Seoul", "ko"), "2026년 7월 25일 (토) 05:45");
   assert.equal(
     formatAxisTime(REPORTED_CANDLE_TIME, "UTC"),
     "Fri 24 Jul 26 20:45",

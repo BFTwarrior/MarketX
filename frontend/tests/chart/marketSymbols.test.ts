@@ -34,7 +34,11 @@ moduleLoader._resolveFilename = (request, parent, isMain, options) =>
     isMain,
     options,
   );
-const mt5Api = require("../../src/services/api/resources/mt5Api") as typeof import("../../src/services/api/resources/mt5Api");
+// tsx exposes imports through read-only getters. Install an isolated, writable
+// copy before the store captures its module reference in this test process.
+const apiPath = require.resolve("../../src/services/api/resources/mt5Api");
+const mt5Api = { ...require(apiPath) } as typeof import("../../src/services/api/resources/mt5Api");
+require.cache[apiPath]!.exports = mt5Api;
 const marketSymbolStore = require("../../src/store/marketSymbolStore") as typeof import("../../src/store/marketSymbolStore");
 const chartStore = require("../../src/store/chartStore") as typeof import("../../src/store/chartStore");
 const { BinanceProvider } = require("../../src/services/market-data/providers/BinanceProvider") as typeof import("../../src/services/market-data/providers/BinanceProvider");
@@ -167,6 +171,7 @@ test("a non-empty MT5 catalog retains the namespaced Binance preview without col
   try {
     await store.set(marketSymbolStore.refreshMt5SymbolCatalogAtom);
     assert.equal(getMarketSymbol("BINANCE:BTCUSDT")?.provider, "binance");
+    assert.equal(store.get(marketSymbolStore.marketSymbolCatalogStatusAtom), "ready");
     assert.equal(getMarketSymbol("BTCUSDT")?.provider, "mt5");
     assert.deepEqual(
       getAllMarketSymbols().map(({ id }) => id).sort(),

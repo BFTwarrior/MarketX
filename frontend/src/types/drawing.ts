@@ -209,6 +209,8 @@ export interface BaseDrawing
   /** Persisted frontend payload schema. Unversioned historical payloads decode as v1. */
   schemaVersion?: number;
   id: string;
+  /** Last local edit time in Unix milliseconds, absent for historical drawings. */
+  updatedAt?: number;
   tool: DrawingTool;
   /** Optional user-facing label shown in settings and the Object Tree. */
   name?: string;

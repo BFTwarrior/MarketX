@@ -246,6 +246,10 @@ export function buildChartSettingsOptions(
   };
 }
 
+// Reapplying the same right offset after a pan snaps the axis back to realtime.
+// Track the user's setting per chart, separately from its live scroll position.
+const appliedRightMargins = new WeakMap<IChartApi, number>();
+
 export function applyChartSettingsToChart(
   chart: IChartApi,
   candleSeries: ISeriesApi<"Candlestick">,
@@ -254,7 +258,12 @@ export function applyChartSettingsToChart(
   gridVisible = true,
 ): void {
   const options = buildChartSettingsOptions(settings, theme, gridVisible);
+  const margin = settings.appearance.marginRight;
+  if (options.chart.timeScale && appliedRightMargins.get(chart) === margin) {
+    delete options.chart.timeScale.rightOffset;
+  }
   chart.applyOptions(options.chart);
+  appliedRightMargins.set(chart, margin);
   candleSeries.applyOptions({
     ...effectiveCandleOptions(settings.symbol.style, options.candles, settings.symbol.body.up, settings.symbol.body.down),
     priceLineVisible: settings.scales.currentPriceLineVisible,

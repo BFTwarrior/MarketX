@@ -35,6 +35,7 @@ export function applyDrawingBatchUpdates(
   }
 
   const updatedById = new Map<string, Drawing>();
+  const updatedAt = Date.now();
   let changed = false;
   const drawings = current.map((drawing) => {
     const requested = updatesById.get(drawing.id);
@@ -47,6 +48,7 @@ export function applyDrawingBatchUpdates(
         ...next,
         ...patch,
         clientRevision: (next.clientRevision ?? 0) + 1,
+        updatedAt,
       };
     }
     updatedById.set(drawing.id, next);

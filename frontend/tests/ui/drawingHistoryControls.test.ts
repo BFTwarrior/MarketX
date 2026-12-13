@@ -15,7 +15,7 @@ type ExtensionHook = (module: TestModule, filename: string) => void;
 function loadDrawingHistoryControlsRuntime() {
   const fs = require("node:fs") as typeof import("node:fs");
   const path = require("node:path") as typeof import("node:path");
-  const ts = require("typescript") as typeof import("typescript");
+  const ts = require("@typescript/typescript6") as typeof import("@typescript/typescript6");
   const moduleApi = require("node:module") as ModuleApi;
   const extensions = require.extensions as Record<string, ExtensionHook | undefined>;
   const originalLoad = moduleApi._load;
@@ -26,7 +26,7 @@ function loadDrawingHistoryControlsRuntime() {
   const originalTsExtension = extensions[".ts"];
 
   try {
-    const frontendRoot = path.resolve(__dirname, "../../..");
+    const frontendRoot = path.resolve(__dirname, "../..");
     const resolveFilename = originalResolveFilename.bind(moduleApi);
     moduleApi._resolveFilename = (request, parent, isMain, options) => resolveFilename(
       request.startsWith("@/") ? path.join(frontendRoot, "src", request.slice(2)) : request,

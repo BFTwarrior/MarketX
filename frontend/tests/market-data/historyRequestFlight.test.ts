@@ -45,7 +45,7 @@ const cloneArray = <T>(value: T[]) => value.map((item) => structuredClone(item))
 test("synchronous cancellation during start handles the internal flight rejection", () => {
   const helperPath = path.resolve(
     __dirname,
-    "../../src/services/market-data/historyRequestFlight.js",
+    "../../src/services/market-data/historyRequestFlight.ts",
   );
   const child = `
     const { HistoryRequestFlightPool } = require(process.argv[1]);
@@ -66,7 +66,7 @@ test("synchronous cancellation during start handles the internal flight rejectio
   `;
 
   assert.doesNotThrow(() =>
-    execFileSync(process.execPath, ["-e", child, helperPath], {
+    execFileSync(process.execPath, ["--import", "tsx", "-e", child, helperPath], {
       encoding: "utf8",
       timeout: 2_000,
     }),

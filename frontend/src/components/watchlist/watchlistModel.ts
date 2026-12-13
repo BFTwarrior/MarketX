@@ -17,9 +17,6 @@ import type { SymbolDropEdge } from "@/store/watchlistLayout";
  * access.
  */
 
-export const GRID =
-  "grid grid-cols-[minmax(0,1fr)_64px_50px_52px] items-center gap-x-1";
-
 export type DisplayRow =
   | { kind: "section"; section: WatchlistSection }
   | { kind: "symbol"; ticker: string; index: number };

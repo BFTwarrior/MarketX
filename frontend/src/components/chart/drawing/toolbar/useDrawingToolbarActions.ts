@@ -4,11 +4,8 @@
  * Write paths for the floating drawing toolbar: the single-object patch, the
  * four bulk colour / fill writes with their undo labels, the template actions,
  * clipboard copy, z-order, visibility, lock and remove.
- *
- * Every callback body below is moved verbatim from DrawingSettingsToolbar.tsx.
- * The undo labels, the "one ClipboardManager per copy" semantics and the
- * evaluation order are behaviour, not style: keep them intact.
  */
+import { useI18n } from "@/hooks/useI18n";
 import { useSetAtom } from "jotai";
 import { type Drawing } from "@/types";
 import type { DrawingTemplate } from "@/types/drawing";
@@ -24,7 +21,8 @@ import {
   deleteTemplateAtom,
 } from "@/store/chartStore";
 import { getDrawingSettingsSchema } from "../settings/drawingSettingsSchema";
-import { ClipboardManager } from "../history/ClipboardManager";
+import { reportFrontendError } from "@/services/feedback/errorReporter";
+import { drawingClipboard } from "../history/ClipboardManager";
 import type { useDrawingBulkActions } from "../bulk/useDrawingBulkActions";
 import type { DrawingToolbarTarget } from "./drawingToolbarSelection";
 
@@ -66,6 +64,7 @@ export function useDrawingToolbarActions({
   target,
   bulk,
 }: DrawingToolbarActionsInput): DrawingToolbarActions {
+  const { t } = useI18n();
   const updateDrawing = useSetAtom(updateDrawingAtom);
   const duplicateDrawing = useSetAtom(duplicateDrawingAtom);
   const setBringToFront = useSetAtom(bringToFrontAtom);
@@ -142,8 +141,9 @@ export function useDrawingToolbarActions({
 
   const copy = () => {
     if (!target) return;
-    // One ClipboardManager per click: its buffer is instance state.
-    new ClipboardManager().copy([target.drawing]);
+    void drawingClipboard.copy([target.drawing]).catch(error => {
+      reportFrontendError(error, { title: t("chartParity.copyFailed"), logPrefix: "Drawing copy" });
+    });
   };
   const duplicate = () => {
     if (!target) return;

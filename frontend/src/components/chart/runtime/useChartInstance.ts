@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect } from "react";
 import {
   CandlestickSeries,
   LineSeries,
-  createChart,
+  createChartEx,
+  type Time,
   type IChartApi,
   type UTCTimestamp,
 } from "lightweight-charts";
+import { ZonedTimeScale } from "../zonedTimeScale";
 import type { Timeframe } from "@/types";
 import type { AppLanguage } from "@/i18n/localization";
 import { APP_LOCALES } from "@/i18n/localization";
@@ -123,6 +125,12 @@ export function useChartInstance(
     scheduleVersionBump,
   } = options;
 
+  useLayoutEffect(() => {
+    const chart = chartRef.current;
+    const scale = chart?.horzBehaviour();
+    if (chart && scale instanceof ZonedTimeScale) scale.setZone(timeZone, chart);
+  }, [chartRef, timeZone]);
+
   useEffect(() => {
     if (!containerRef.current) return;
     const chartContainer = containerRef.current;
@@ -130,7 +138,7 @@ export function useChartInstance(
     const defaultViewport = timeScaleDefaults(timeframe);
     if (registerAsMain) setMainChartDefaultViewport(defaultViewport);
     appliedTimeframeRef.current = timeframe;
-    const chart = createChart(chartContainer, {
+    const chart = createChartEx<Time, ZonedTimeScale>(chartContainer, new ZonedTimeScale(timeZone), {
       autoSize: false,
       width: Math.max(1, Math.floor(initialBounds.width)),
       height: Math.max(1, Math.floor(initialBounds.height)),
@@ -148,7 +156,7 @@ export function useChartInstance(
       timeScale: timeScaleOptions(theme, timeframe, timeZone, appLanguage),
       localization: {
         locale: APP_LOCALES[appLanguage],
-        // Floating crosshair time tooltip — HH:mm intraday, date for daily.
+        dateFormat: "dd MMM 'yy",
         timeFormatter: makeTimeFormatter(timeframe, timeZone, appLanguage),
       },
       crosshair: drawingCursorCrosshairOptions(theme, activeDrawingTool),

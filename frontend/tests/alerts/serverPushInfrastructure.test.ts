@@ -7,7 +7,7 @@ import {
   withServerOperationTimeout,
 } from "../../src/server/serverOperationTimeout";
 
-test("push auth verifies the signed Firebase token without a revocation round trip", async () => {
+test("push auth delegates token verification without a revocation round trip", async () => {
   const calls: Array<[string, boolean?]> = [];
   const userId = await verifyFirebaseUserToken("signed-token", {
     verifyIdToken: async (...args: [string, boolean?]) => {

@@ -7,6 +7,13 @@ import {
   normalizeDrawingObjectName,
   reorderDrawingObjectTree,
 } from "../../src/components/chart/drawing/objectTree/drawingObjectTree";
+import {
+  findPreviousDataWindowCandle,
+  formatDataWindowDate,
+  formatDataWindowInstrumentTitle,
+  formatObjectTreeChartTitle,
+  selectDataWindowCandle,
+} from "../../src/components/chart/drawing/objectTree/dataWindowModel";
 
 function drawing(id: string, zIndex: number, group?: Drawing["group"]): Drawing {
   return {
@@ -36,7 +43,7 @@ test("object tree groups flat drawings and orders highest layer first", () => {
 });
 
 test("object labels normalize custom names and fall back to manifest labels", () => {
-  assert.equal(normalizeDrawingObjectName(`  ${"x".repeat(140)}  `)?.length, 120);
+  assert.equal(normalizeDrawingObjectName("  " + "x".repeat(140) + "  ")?.length, 120);
   assert.equal(drawingObjectLabel({ tool: "trendline", name: "  Breakout  " }), "Breakout");
   assert.equal(drawingObjectLabel({ tool: "trendline" }), "Trendline");
 });
@@ -54,4 +61,38 @@ test("reordering a group moves all members as a contiguous layer block", () => {
   const memberMoved = reorderDrawingObjectTree(drawings, "a", "down");
   assert.ok(memberMoved.get("b")! > memberMoved.get("a")!);
   assert.ok(memberMoved.get("a")! > memberMoved.get("bottom")!);
+});
+
+test("chart and data window titles include ticker, venue, and timeframe in their measured order", () => {
+  assert.equal(
+    formatObjectTreeChartTitle("BINANCE:BTCUSDT", "1天", "Binance Spot"),
+    "BTCUSDT · Binance, 1天",
+  );
+  assert.equal(
+    formatDataWindowInstrumentTitle("BINANCE:BTCUSDT", "1天", "Binance Spot"),
+    "BTCUSDT · 1天 · Binance",
+  );
+});
+
+test("data window dates show a localized weekday and ISO date in the chart timezone", () => {
+  const saturday = Date.UTC(2026, 11, 12) / 1000;
+  assert.equal(formatDataWindowDate(saturday, "UTC", "zh-CN"), "周六 2026-12-12");
+  assert.equal(formatDataWindowDate(Number.NaN, "UTC", "zh-CN"), "—");
+});
+
+test("data window follows the crosshair candle and resolves its real previous candle", () => {
+  const candles = [
+    { time: 10, open: 10, high: 12, low: 9, close: 11, volume: 100 },
+    { time: 20, open: 11, high: 13, low: 10, close: 12, volume: 200 },
+    { time: 30, open: 12, high: 14, low: 11, close: 13, volume: 300 },
+  ];
+  const hovered = candles[1];
+
+  assert.equal(selectDataWindowCandle(hovered, candles), hovered);
+  assert.equal(selectDataWindowCandle(null, candles), candles[2]);
+  assert.equal(selectDataWindowCandle(null, candles, hovered.time), hovered);
+  assert.equal(selectDataWindowCandle(null, candles, 99), null);
+  assert.equal(findPreviousDataWindowCandle(candles, { ...hovered, time: 99 }), null);
+  assert.equal(findPreviousDataWindowCandle(candles, hovered), candles[0]);
+  assert.equal(findPreviousDataWindowCandle(candles, null), null);
 });

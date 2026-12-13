@@ -4,14 +4,14 @@ import { dirname, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import * as lightweightCharts from 'lightweight-charts';
 
 const nodeRequire = createRequire(import.meta.url);
 
 function sourceFor(file) {
   let source = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-  const mutant = process.env.MARKETLENS_RUNTIME_MUTANT;
+  const mutant = process.env.MARKETX_RUNTIME_MUTANT;
   const replacements = {
     'missing-ready-dependency': ['usePriceChartCandles.ts', '  }, [\n    ready,', '  }, ['],
     'missing-ready-guard': ['usePriceChartCandles.ts', 'if (!cs || !ready) return;', 'if (!cs) return;'],

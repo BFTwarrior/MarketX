@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 
@@ -16,22 +16,23 @@ function readManifest(): PackageManifest {
   return JSON.parse(readSource("package.json")) as PackageManifest;
 }
 
-test("frontend manifest pins the approved Next, Tailwind, and TypeScript toolchain", () => {
+test("frontend manifest pins the approved Vite, Tailwind, and TypeScript toolchain", () => {
   const manifest = readManifest();
 
-  assert.equal(manifest.dependencies?.next, "16.3.1");
-  assert.equal(manifest.devDependencies?.["eslint-config-next"], "16.3.1");
+  assert.equal(manifest.dependencies?.next, undefined);
+  assert.equal(manifest.devDependencies?.vite, "8.4.2");
+  assert.equal(manifest.devDependencies?.["@vitejs/plugin-react"], "6.3.1");
   assert.equal(manifest.devDependencies?.tailwindcss, "4.3.3");
   assert.equal(manifest.devDependencies?.["@tailwindcss/postcss"], "4.3.3");
-  assert.equal(manifest.devDependencies?.["@typescript/native"], "npm:typescript@7.0.2");
-  assert.equal(manifest.devDependencies?.typescript, "npm:@typescript/typescript6@6.0.2");
+  assert.equal(manifest.devDependencies?.typescript, "7.0.2");
+  assert.equal(manifest.devDependencies?.["@typescript/typescript6"], "6.0.2");
   assert.equal(manifest.devDependencies?.autoprefixer, undefined);
 });
 
-test("frontend config uses Tailwind v4 and lets Next invoke the TypeScript CLI", () => {
+test("frontend config uses Tailwind v4 and checks types before the Vite build", () => {
   const postcss = readSource("postcss.config.mjs");
   const globals = readSource("src/app/globals.css");
-  const nextConfig = readSource("next.config.mjs");
+  const vite = readSource("vite.config.ts");
 
   assert.match(postcss, /["']@tailwindcss\/postcss["']\s*:/);
   assert.doesNotMatch(postcss, /\btailwindcss\s*:/);
@@ -56,27 +57,24 @@ test("frontend config uses Tailwind v4 and lets Next invoke the TypeScript CLI",
   assert.equal(existsSync(resolve(process.cwd(), "tailwind.config.ts")), false);
   assert.match(globals, /@import\s+["']tailwindcss["'];/);
   assert.doesNotMatch(globals, /@tailwind\s+(base|components|utilities)/);
-  // Next resolves its CLI checker strictly as `typescript/bin/tsc`. This project
-  // installs `typescript` as the TypeScript 6 API-compatibility package (bin
-  // `tsc6`) so typescript-eslint keeps a compiler API, so the build checks types
-  // through that API instead. What must never regress is that the build keeps
-  // type checking at all.
-  assert.match(nextConfig, /experimental\s*:\s*\{[\s\S]*?useTypeScriptCli\s*:\s*false/);
-  assert.doesNotMatch(nextConfig, /ignoreBuildErrors\s*:\s*true/);
+  assert.match(vite, /plugins:\s*\[\s*react\(\)\s*[,\]]/);
+  const { scripts } = JSON.parse(readSource("package.json"));
+  assert.equal(scripts.build, "npm run typecheck && vite build");
+  assert.equal(scripts.typecheck, "node ./node_modules/typescript/bin/tsc --noEmit");
 });
 
 test("both TypeScript entry points stay installed and separately addressable", () => {
   const api = JSON.parse(
-    readSource("node_modules/typescript/package.json"),
+    readSource("node_modules/@typescript/typescript6/package.json"),
   ) as { name?: string; bin?: Record<string, string> };
   const native = JSON.parse(
-    readSource("node_modules/@typescript/native/package.json"),
+    readSource("node_modules/typescript/package.json"),
   ) as { name?: string; version?: string; bin?: Record<string, string> };
 
-  // The API package must expose the JavaScript compiler API that ESLint needs.
+  // The API package must expose the JavaScript compiler API used by the source-level tests.
   assert.equal(api.name, "@typescript/typescript6");
   assert.equal(
-    existsSync(resolve(process.cwd(), "node_modules/typescript/lib/typescript.js")),
+    existsSync(resolve(process.cwd(), "node_modules/@typescript/typescript6/lib/typescript.js")),
     true,
   );
   // The TypeScript 7 native compiler owns the `tsc` binary the scripts call.
@@ -87,7 +85,9 @@ test("both TypeScript entry points stay installed and separately addressable", (
 });
 
 test("no tsconfig reintroduces options TypeScript 7 removed", () => {
-  for (const file of ["tsconfig.json", "tsconfig.test.json", "tsconfig.tools.json"]) {
+  const configs = readdirSync(".").filter((file) => /^tsconfig(?:\..+)?\.json$/.test(file));
+  assert.ok(configs.includes("tsconfig.json"));
+  for (const file of configs) {
     const config = readSource(file);
     assert.doesNotMatch(config, /"baseUrl"/, `${file} still sets baseUrl`);
     assert.doesNotMatch(
@@ -98,11 +98,14 @@ test("no tsconfig reintroduces options TypeScript 7 removed", () => {
   }
 });
 
-test("Node test compilation uses modern Node resolution without deprecation suppression", () => {
-  const config = JSON.parse(readSource("tsconfig.test.json")) as {
-    compilerOptions: { module: string; moduleResolution: string; ignoreDeprecations?: string };
-  };
-  assert.equal(config.compilerOptions.module, "NodeNext");
-  assert.equal(config.compilerOptions.moduleResolution, "NodeNext");
-  assert.equal(config.compilerOptions.ignoreDeprecations, undefined);
+test("Node runs the inherited tests through tsx without changing Vite resolution", () => {
+  const { compilerOptions } = JSON.parse(readSource("tsconfig.json"));
+  assert.equal(compilerOptions.module, "ESNext");
+  assert.equal(compilerOptions.moduleResolution, "Bundler");
+  assert.equal(compilerOptions.ignoreDeprecations, undefined);
+  assert.equal(compilerOptions.strict, true);
+  assert.equal(compilerOptions.noEmit, true);
+  assert.equal(JSON.parse(readSource("tests/package.json")).type, "commonjs");
+  const { scripts } = JSON.parse(readSource("package.json"));
+  assert.match(scripts["test:inherited"], /^TSX_TSCONFIG_PATH=tests\/tsconfig\.json node --import tsx --test /);
 });

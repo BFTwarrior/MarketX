@@ -63,14 +63,14 @@ test("only left toolbar menus opt into the shared TradingView surface", () => {
 test("unmeasured Dropdown popovers share an eight-pixel themed shell", () => {
   const profile = source("src/components/toolbar/TopToolbarProfileMenu.tsx");
   const settings = source("src/components/chart/settings/ChartSettingsControls.tsx");
-  const alerts = source("src/components/alerts/AlertCenter.tsx");
+  const alerts = source("src/components/alerts/AlertPanelMenus.tsx");
   const createAlert = source("src/components/alerts/CreateAlertDialog.tsx");
   const css = source("src/app/globals.css");
 
   assert.ok(profile.includes('const surfaceClass = "rounded-md border border-terminal-border bg-white shadow-[0_2px_8px_#00000014] dark:bg-[#1e1e1e]";'));
   assert.match(profile, /id="marketx.agent.profile-menu-button"[\s\S]*?data-marketx-automation-id="marketx.agent.profile-menu-button"/);
   assert.match(settings, /rounded-\[8px\] border-terminal-border-strong bg-terminal-raised p-1 shadow-popover/);
-  assert.match(alerts, /rounded-\[8px\] border border-terminal-border-strong bg-terminal-raised py-0 shadow-popover/);
+  assert.match(alerts, /rounded-\[8px\] border border-terminal-border-strong bg-terminal-raised py-1 shadow-popover/);
   assert.match(createAlert, /rounded-\[8px\] border border-terminal-border-strong bg-terminal-raised p-2 shadow-popover/);
   assert.match(css, /--shadow-popover:\s*0 2px 8px #00000014/);
   assert.match(css, /\.tv-toolbar-menu\s*\{[^}]*border-radius:\s*6px/);

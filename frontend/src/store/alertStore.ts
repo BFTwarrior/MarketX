@@ -12,6 +12,7 @@ import { uid } from "@/utils/id";
 import { localStore } from "@/services/storage";
 import {
   alertsAtom,
+  clearedAlertLogKeysAtom,
   editingAlertIdAtom,
   expiredAlertsAtom,
   historyAtom,
@@ -22,7 +23,6 @@ import {
 
 import {
   alertTickAtom,
-  isRetryableTriggerError,
   persist,
   queueAlertSync,
   queueHistoryClear,
@@ -35,21 +35,17 @@ import {
 } from "./alertRemoteSync";
 
 import {
-  backendAlertEventToLocal,
   createAlert as createRemoteAlert,
   deleteAlert as deleteRemoteAlert,
   localAlertToCreate,
   localAlertToPatch,
   patchAlert as patchRemoteAlert,
-  triggerAlert as triggerRemoteAlert,
 } from "@/services/api/resources/alertsApi";
 import {
   hasAlertArmingChange,
-  isTriggerPriceValid,
 } from "@/services/alertConditions";
 import type { DrawingAlertSnapshot } from "@/components/chart/drawing/alerts/drawingAlertCapabilities";
 import type {
-  TechnicalAlertEvidence,
   TechnicalAlertTarget,
 } from "@/types/technicalAlerts";
 import {
@@ -80,24 +76,22 @@ import {
   DEFAULT_SETTINGS,
   MAX_ALERT_MESSAGE_LENGTH,
   MAX_ALERT_NOTE_LENGTH,
-  MAX_HISTORY,
-  MAX_TRIGGERED,
   RECURRING_REARM_MS,
   STORAGE_KEY,
+  alertLogSnapshotKey,
   alertChannelFlags,
   alertChannelsFromFlags,
-  epochMillis,
   expiresAtForExpiryKind,
   type Alert,
   type AlertChannel,
   type AlertCondition,
   type AlertExpiryKind,
-  type AlertHistoryEntry,
   type AlertSettings,
   type CreateAlertInput,
   type PersistShape,
 } from "./alertModel";
-import type { AlertExpireReason } from "./alertStoreTypes";
+import { expireAlertAtom, resetAlertAtom, triggerAlertAtom } from "./alertLifecycle";
+export { expireAlertAtom, resetAlertAtom, triggerAlertAtom } from "./alertLifecycle";
 
 // Re-exported so `import { AlertStoreInterface } from "@/store/alertStore"`
 // keeps working after the interfaces moved to `alertStoreTypes.ts`.
@@ -482,263 +476,7 @@ export const editAlertAtom = atom(null, (_get, set, id: string | null) => {
   set(editingAlertIdAtom, id);
 });
 
-// ── Write atoms: lifecycle ───────────────────────────────────────────────────
-
-export const triggerAlertAtom = atom(
-  null,
-  async (
-    get,
-    set,
-    id: string,
-    triggerPrice: number,
-    triggeredAtMs?: number,
-    targetPrice?: number,
-    evidence?: TechnicalAlertEvidence,
-  ): Promise<BrowserAlertTriggerAttempt<Alert>> => {
-    const alert = get(alertsAtom).find((a) => a.id === id);
-    if (!alert || !alert.enabled || alert.status !== "active") {
-      return { status: "discarded" };
-    }
-    const safeEvidence =
-      evidence === undefined
-        ? undefined
-        : sanitizeTechnicalAlertEvidence(evidence);
-    if (evidence !== undefined && !safeEvidence) {
-      // Do not turn a partially migrated/invalid local cache into a canonical
-      // 400. Wait for the next real market observation instead.
-      return { status: "discarded" };
-    }
-    const evaluatedTarget = targetPrice ?? alert.price;
-    const validDynamicChannel =
-      alert.technicalTarget?.kind === "dynamic-channel" &&
-      Number.isFinite(evaluatedTarget) &&
-      evaluatedTarget > 0 &&
-      Number.isFinite(triggerPrice) &&
-      triggerPrice > 0;
-    if (!validDynamicChannel && !isTriggerPriceValid(alert.condition, evaluatedTarget, triggerPrice)) {
-      return { status: "discarded" };
-    }
-    const persisted = await queueAlertSync(get, id, "trigger", () =>
-      triggerRemoteAlert(
-        id,
-        triggerPrice,
-        evaluatedTarget,
-        safeEvidence,
-        alert.armingRevision,
-      ),
-    );
-    if (!persisted.ok) {
-      return {
-        status: isRetryableTriggerError(persisted.error)
-          ? "retryable"
-          : "discarded",
-      };
-    }
-
-    const canonicalResponse = persisted.value;
-    const canonicalEvent = canonicalResponse?.event;
-    const canonicalTriggerPrice =
-      canonicalEvent?.triggerPrice ?? triggerPrice;
-    const canonicalTargetPrice =
-      canonicalEvent?.targetPrice ?? evaluatedTarget;
-    const canonicalEvidence =
-      sanitizeTechnicalAlertEvidence(canonicalEvent?.evidence) ?? safeEvidence;
-    const parsedCanonicalTime = canonicalEvent?.triggeredAt
-      ? Date.parse(canonicalEvent.triggeredAt) / 1000
-      : Number.NaN;
-    const fallbackTriggeredAtMs =
-      epochMillis(triggeredAtMs) ??
-      epochMillis(safeEvidence?.current.timestamp) ??
-      Date.now();
-    const canonicalTime = Number.isFinite(parsedCanonicalTime)
-      ? parsedCanonicalTime
-      : fallbackTriggeredAtMs / 1000;
-
-    // The alert can be edited or deleted while the canonical request is in
-    // flight. Apply the local lifecycle only if the same arming revision is
-    // still active; the queued mutation order will reconcile later edits.
-    const currentAlert = get(alertsAtom).find((item) => item.id === id);
-    const fired: Alert = {
-      ...alert,
-      status: "triggered",
-      triggeredAt: canonicalTime,
-      triggerPrice: canonicalTriggerPrice,
-      evaluatedTargetPrice: canonicalTargetPrice,
-      triggerEvidence: canonicalEvidence,
-    };
-    if (
-      !currentAlert ||
-      !currentAlert.enabled ||
-      currentAlert.status !== "active" ||
-      currentAlert.armingRevision !== alert.armingRevision
-    ) {
-      if (canonicalResponse?.alreadyTriggered) {
-        return { status: "discarded" };
-      }
-      // The canonical event committed before a queued local edit/delete. The
-      // newer local mutation must win, but this immutable fired snapshot still
-      // owns one best-effort notification attempt for the accepted crossing.
-      return { status: "committed", value: fired };
-    }
-
-    if (canonicalResponse?.alreadyTriggered) {
-      // Another evaluator already committed this event (usually the closed
-      // browser worker). Converge local state without sending a second browser
-      // notification and without surfacing a false "400" sync error.
-      const canonicalHistory = canonicalEvent
-        ? backendAlertEventToLocal(canonicalEvent)
-        : undefined;
-      if (
-        canonicalHistory &&
-        !get(historyAtom).some((entry) => entry.id === canonicalHistory.id)
-      ) {
-        set(historyAtom, [canonicalHistory, ...get(historyAtom)].slice(0, MAX_HISTORY));
-      }
-      const currentFired: Alert = {
-        ...currentAlert,
-        status: currentAlert.recurring ? "active" : "triggered",
-        triggeredAt: canonicalTime,
-        triggerPrice: canonicalTriggerPrice,
-        evaluatedTargetPrice: canonicalTargetPrice,
-        triggerEvidence: canonicalEvidence,
-      };
-      if (currentAlert.recurring) {
-        set(
-          alertsAtom,
-          get(alertsAtom).map((item) => (item.id === id ? currentFired : item)),
-        );
-      } else {
-        set(alertsAtom, get(alertsAtom).filter((item) => item.id !== id));
-        set(
-          triggeredAlertsAtom,
-          [currentFired, ...get(triggeredAlertsAtom).filter((item) => item.id !== id)]
-            .slice(0, MAX_TRIGGERED),
-        );
-      }
-      persist();
-      return { status: "discarded" };
-    }
-
-    const currentFired: Alert = {
-      ...currentAlert,
-      status: "triggered",
-      triggeredAt: canonicalTime,
-      triggerPrice: canonicalTriggerPrice,
-      evaluatedTargetPrice: canonicalTargetPrice,
-      triggerEvidence: canonicalEvidence,
-    };
-    const entry: AlertHistoryEntry = {
-      id: canonicalEvent?.id ?? uid("alh"),
-      alertId: alert.id,
-      symbol: alert.symbol,
-      condition: alert.condition,
-      targetPrice: canonicalTargetPrice,
-      triggerPrice: canonicalTriggerPrice,
-      triggerTime: canonicalTime,
-      evidence: canonicalEvidence,
-    };
-
-    if (!get(historyAtom).some((item) => item.id === entry.id)) {
-      set(historyAtom, [entry, ...get(historyAtom)].slice(0, MAX_HISTORY));
-    }
-
-    if (currentAlert.recurring) {
-      // Stay armed; just stamp the last trigger time (engine re-arm gate).
-      set(
-        alertsAtom,
-        get(alertsAtom).map((a) =>
-          a.id === id
-            ? {
-                ...a,
-                triggeredAt: canonicalTime,
-                triggerPrice: canonicalTriggerPrice,
-                evaluatedTargetPrice: canonicalTargetPrice,
-                triggerEvidence: canonicalEvidence,
-              }
-            : a,
-        ),
-      );
-    } else {
-      // One-time: move active → triggered.
-      set(
-        alertsAtom,
-        get(alertsAtom).filter((a) => a.id !== id),
-      );
-      set(
-        triggeredAlertsAtom,
-        [currentFired, ...get(triggeredAlertsAtom)].slice(0, MAX_TRIGGERED),
-      );
-    }
-    persist();
-    return {
-      status: "committed",
-      value: fired,
-    };
-  },
-);
-
-export const expireAlertAtom = atom(
-  null,
-  (
-    get,
-    set,
-    id: string,
-    expiredAtMs?: number,
-    reason: AlertExpireReason = "technical-target",
-  ): Alert | undefined => {
-    const alert = get(alertsAtom).find((item) => item.id === id);
-    if (!alert || alert.status !== "active") return undefined;
-    // Geometry-domain expiry only applies to alerts that actually carry an
-    // immutable technical target. A scheduled expiry applies to every alert.
-    if (reason === "technical-target" && !alert.technicalTarget) return undefined;
-    const expired: Alert = {
-      ...alert,
-      status: "expired",
-      expiredAt: (expiredAtMs ?? Date.now()) / 1000,
-      updatedAt: Date.now() / 1000,
-    };
-    set(alertsAtom, get(alertsAtom).filter((item) => item.id !== id));
-    set(expiredAlertsAtom, [expired, ...get(expiredAlertsAtom).filter((item) => item.id !== id)]);
-    persist();
-    queueAlertSync(get, id, "expire", () =>
-      patchRemoteAlert(id, {
-        status: "expired",
-        armingRevision: alert.armingRevision,
-      }),
-    );
-    return expired;
-  },
-);
-
-export const resetAlertAtom = atom(null, (get, set, id: string) => {
-  const fired =
-    get(triggeredAlertsAtom).find((a) => a.id === id) ??
-    get(expiredAlertsAtom).find((a) => a.id === id);
-  if (!fired) return;
-  const rearmed: Alert = {
-    ...fired,
-    status: "active",
-    updatedAt: Date.now() / 1000,
-    armingRevision: (fired.armingRevision ?? fired.updatedAt) + 1,
-    triggeredAt: undefined,
-    expiredAt: undefined,
-    triggerPrice: undefined,
-    evaluatedTargetPrice: undefined,
-    triggerEvidence: undefined,
-  };
-  set(
-    triggeredAlertsAtom,
-    get(triggeredAlertsAtom).filter((a) => a.id !== id),
-  );
-  set(expiredAlertsAtom, get(expiredAlertsAtom).filter((a) => a.id !== id));
-  set(alertsAtom, [rearmed, ...get(alertsAtom)]);
-  persist();
-  queueAlertSync(get, id, "re-arm", () =>
-    patchRemoteAlert(id, { ...localAlertToPatch(rearmed), status: "active" }),
-  );
-});
-
-// ── Write atoms: bulk / settings ─────────────────────────────────────────────
+// ── Write atoms: bulk / settings ───────────────────────────────────────────────────
 
 export const clearTriggeredAtom = atom(null, (get, set) => {
   const ids = get(triggeredAlertsAtom).map((alert) => alert.id);
@@ -759,6 +497,17 @@ export const clearExpiredAtom = atom(null, (get, set) => {
 });
 
 export const clearHistoryAtom = atom(null, (get, set) => {
+  const keys = new Set(get(clearedAlertLogKeysAtom));
+  for (const alert of get(triggeredAlertsAtom)) {
+    keys.add(alertLogSnapshotKey("triggered", alert));
+  }
+  for (const alert of get(expiredAlertsAtom)) {
+    keys.add(alertLogSnapshotKey("expired", alert));
+  }
+  for (const entry of get(historyAtom)) {
+    keys.add(JSON.stringify(["history", entry.id]));
+  }
+  set(clearedAlertLogKeysAtom, [...keys]);
   set(historyAtom, []);
   persist();
   queueHistoryClear(get);
@@ -890,6 +639,9 @@ export const hydrateAtom = atom(null, (_get, set) => {
           entry.triggerTime > 0,
       ),
   );
+  set(clearedAlertLogKeysAtom, Array.isArray(saved.clearedLogKeys)
+    ? saved.clearedLogKeys.filter((key): key is string => typeof key === "string")
+    : []);
   set(settingsAtom, { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) });
 });
 
@@ -930,6 +682,7 @@ const alertStateAtom = atom<AlertState>((get) => ({
   triggeredAlerts: get(triggeredAlertsAtom),
   expiredAlerts: get(expiredAlertsAtom),
   history: get(historyAtom),
+  clearedLogKeys: get(clearedAlertLogKeysAtom),
   settings: get(settingsAtom),
   selectedAlertId: get(selectedAlertIdAtom),
   editingAlertId: get(editingAlertIdAtom),
