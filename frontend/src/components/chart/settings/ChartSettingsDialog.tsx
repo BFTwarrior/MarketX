@@ -1,12 +1,14 @@
 "use client";
 
+import type { MarketSymbol } from "@/types";
+import { symbolSettingsKind } from "./symbolSettings";
 import { useI18n } from "@/hooks/useI18n";
 import { chartSettingsCopy } from "./chartSettingsCopy";
 import { ChartSettingsDialogShell } from "./ChartSettingsDialogShell";
 import { ChartSettingsTabContent } from "./ChartSettingsTabContent";
 import { useChartSettingsDialogState } from "./useChartSettingsDialogState";
 
-export function ChartSettingsDialog() {
+export function ChartSettingsDialog({ market, symbol }: { market?: MarketSymbol; symbol: string }) {
   const { language } = useI18n();
   const copy = (text: string) => chartSettingsCopy(language, text);
   const state = useChartSettingsDialogState();
@@ -18,6 +20,7 @@ export function ChartSettingsDialog() {
       setActiveTab={state.setActiveTab}
       content={(
         <ChartSettingsTabContent
+          kind={symbolSettingsKind(market, symbol)}
           activeTab={state.activeTab}
           draft={state.draft}
           update={state.update}

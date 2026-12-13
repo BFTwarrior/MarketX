@@ -71,6 +71,8 @@ export interface MarketSymbol {
   name: string;
   provider: MarketProvider;
   assetClass: AssetClass;
+  /** Futures can have an index, metal or other underlying asset. */
+  futuresContract?: "dated" | "continuous";
   /** Display exchange, e.g. "BINANCE", "OANDA". */
   exchange: string;
   /** Base / quote currencies when applicable (BTC / USDT). */

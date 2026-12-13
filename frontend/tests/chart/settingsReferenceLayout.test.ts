@@ -12,14 +12,14 @@ test("settings dialog keeps reference dimensions and modular controls", () => {
   assert.ok(shell.includes("w-[min(calc(100vw-24px),750px)]"), "750px reference shell");
   assert.ok(!shell.includes("h-[min(906px"), "dialog height follows the active tab content");
   assert.ok(shell.includes("styles.dialog"), "dialog uses its scoped height rule");
-  assert.ok(shell.includes("items-start") && shell.includes("py-[61px]"), "dialog keeps the TradingView top anchor");
-  assert.ok(styles.includes("min-height: min(562px, calc(100dvh - 122px))"), "dialog matches the compact reference height");
-  assert.ok(styles.includes("max-height: min(958px, calc(100dvh - 122px))"), "dialog matches the tall reference and stays within the viewport");
+  assert.ok(shell.includes("items-center justify-center") && shell.includes("centerUntilDragged: true"), "dialog centers until explicitly dragged");
+  assert.ok(styles.includes("min-height: min(562px, calc(100dvh - 24px))"), "dialog matches the compact reference height");
+  assert.ok(styles.includes("max-height: min(958px, calc(100dvh - 24px))"), "dialog matches the tall reference and stays within the viewport");
   assert.ok(shell.includes("h-[68px]"), "68px header");
   assert.ok(shell.includes("w-[226px]"), "226px navigation");
   assert.ok(shell.includes("SettingsReferenceIcon"), "reference navigation outlines");
-  assert.ok(shell.includes("min-h-[67px]"), "67px footer");
-  assert.ok(shell.includes("h-[34px] w-14"), "34 by 56 action buttons");
+  assert.ok(shell.includes("h-[66px]"), "66px footer");
+  assert.ok(shell.includes("h-[34px] min-w-14"), "34 by 56 action buttons");
   assert.ok(shell.includes("role=\"tab\""), "settings categories expose tab semantics");
   assert.match(shell, /selected\s*\?\s*"font-semibold"/, "selected tab typography stays in the component");
   assert.ok(!shell.includes("bg-[#f1f1f1]") && !shell.includes("text-[#202124]"), "selected tab colors come from the theme token rule");
@@ -32,7 +32,7 @@ test("settings dialog keeps reference dimensions and modular controls", () => {
   assert.ok(controls.includes("role=\"listbox\""), "settings dropdown exposes listbox semantics");
   assert.ok(!controls.includes("<select value="), "settings do not render browser-native select menus");
   assert.ok(controls.includes("grid-cols-[166px_150px]"), "settings controls match the reference form columns");
-  assert.ok(shell.includes("bg-ink text-sm font-medium text-terminal-panel"), "confirm action uses the reference neutral fill");
+  assert.ok(shell.includes("bg-ink px-2 text-base font-semibold text-terminal-panel"), "confirm action uses the reference neutral fill");
   assert.ok(!shell.includes("bg-brand"), "settings actions do not use brand blue");
   assert.ok(!controls.includes("focus:ring-brand"), "settings focus rings use neutral ink");
 });

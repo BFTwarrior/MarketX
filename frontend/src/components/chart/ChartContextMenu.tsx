@@ -164,11 +164,11 @@ export function ChartContextMenu(props: Props) {
   }
   if (typeof document === "undefined") return null;
   return createPortal(
-    <ChartPopupSurface ref={surfaceRef} dragLabel="Move chart actions menu" showDragHandle={false} onDismiss={onClose}
+    <ChartPopupSurface ref={surfaceRef} clampToBounds={false} dragLabel="Move chart actions menu" showDragHandle={false} onDismiss={onClose}
       role="menu" tabIndex={-1} data-plot-context-menu data-context-target={state.target ?? "plot"} aria-label="Chart actions" onKeyDown={onMenuKeyDown} onMouseLeave={() => setTemplatePosition(null)}
-      style={{ left: layout.x, top: layout.y, width: state.target === "series" ? 334 : CHART_MENU_METRICS.width, maxWidth: layout.maxWidth || undefined, maxHeight: layout.maxHeight || undefined, fontFamily: "var(--font-sans)", boxShadow: "0 2px 4px rgba(0,0,0,.2)" }}
-      className="context-menu-pop fixed z-1000 overflow-visible rounded-[6px] bg-terminal-raised outline-hidden">
-      <div className="overflow-x-hidden overflow-y-auto rounded-[6px] py-[6px]" style={{ maxHeight: layout.maxHeight || undefined }} onScroll={() => setTemplatePosition(null)}>
+      style={{ left: layout.x, top: layout.y, width: state.target === "series" ? 334 : CHART_MENU_METRICS.width, maxWidth: layout.maxWidth || undefined, maxHeight: layout.maxHeight || undefined, fontFamily: "var(--font-sans)", borderRadius: CHART_MENU_METRICS.radius, boxShadow: "0 0 2px var(--border-strong), 0 3px 9px rgb(0 0 0 / 8%)" }}
+      className="fixed z-1000 overflow-visible bg-terminal-raised outline-hidden">
+      <div className="context-menu-pop overflow-x-hidden overflow-y-auto rounded-[inherit] p-[6px]" style={{ maxHeight: layout.maxHeight || undefined }} onScroll={() => setTemplatePosition(null)}>
       {groups.map((group, index) => <div key={group[0].id} role="presentation">
         {index > 0 && <div role="separator" className="flex h-[13px] items-center"><div className="h-px w-full bg-terminal-border" /></div>}
         {group.map((item) => <button key={item.id} data-chart-menu-action={item.id} role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={item.checked} type="button" tabIndex={-1} disabled={item.disabled}
@@ -177,16 +177,16 @@ export function ChartContextMenu(props: Props) {
           onFocus={() => { if (item.id !== "template") setTemplatePosition(null); }}
           onKeyDown={(event) => { if (item.id === "template" && event.key === "ArrowRight") { event.preventDefault(); openTemplate(event.currentTarget); } }}
           onClick={(event) => { if (item.id === "template") { openTemplate(event.currentTarget); return; } item.action?.(); onClose(); }}
-          className={`group flex h-8 w-full items-center pr-5 text-left text-sm font-normal leading-5 text-ink outline-hidden hover:bg-terminal-hover focus-visible:bg-terminal-hover disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent ${item.id === "template" && templatePosition ? "bg-terminal-hover" : ""}`}>
-          <span className="flex w-[42px] shrink-0 items-center justify-center pl-0.5">{item.checked ? <Check size={18} aria-hidden="true" /> : item.icon}</span>
+          className={`group flex h-8 w-full items-center rounded-[6px] pr-2.5 text-left text-sm font-normal leading-5 text-ink outline-hidden hover:bg-terminal-hover focus-visible:bg-terminal-hover disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent ${item.id === "template" && templatePosition ? "bg-terminal-hover" : ""}`}>
+          <span className="flex w-9 shrink-0 items-center justify-center">{item.checked ? <Check size={18} aria-hidden="true" /> : item.icon}</span>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          {item.shortcut && <span className="ml-2 shrink-0 text-xs text-ink-muted group-disabled:text-ink-faint">{item.shortcut}</span>}
-          {item.submenu && <ChevronRight size={16} className="ml-2 shrink-0" />}
+          {item.shortcut && <span className="ml-6 shrink-0 text-xs text-ink-muted group-disabled:text-ink-faint">{item.shortcut}</span>}
+          {item.submenu && <ChevronRight size={14} strokeWidth={1.25} className="ml-2 shrink-0 text-ink-muted" />}
         </button>)}
       </div>)}
       </div>
       {templatePosition && <div role="menu" aria-label={t("chartParity.template")} data-chart-template-submenu
-        className="absolute z-10 rounded-[6px] bg-terminal-raised py-[6px] shadow-floating"
+        className="absolute z-10 rounded-[10px] bg-terminal-raised py-[6px] shadow-floating"
         style={{ left: templatePosition.left, top: templatePosition.top, width: 84, maxWidth: layout.maxWidth || undefined }}>
         <button type="button" role="menuitem" disabled className="h-8 w-full px-3 text-left text-sm text-ink-faint cursor-default">{t("chartParity.templateSaveAs")}</button>
       </div>}

@@ -10,7 +10,7 @@ import styles from "./settingsReference.module.css";
 export type SettingsSelectOption = { value: string; label: string };
 export type SettingsCopy = (text: string) => string;
 
-const fieldClass = "h-[34px] min-w-0 rounded-[8px] border border-terminal-border-strong bg-terminal-raised px-2.5 text-sm text-ink outline-hidden focus:border-ink focus:ring-1 focus:ring-ink/20";
+const fieldClass = "h-[34px] min-w-0 rounded-[8px] border border-terminal-border bg-terminal-raised px-[7px] text-sm text-ink outline-hidden focus:border-ink focus:ring-1 focus:ring-ink/20";
 const labelClass = "text-sm text-ink";
 
 export function SettingsCheckbox({
@@ -40,6 +40,17 @@ export function SettingsCheckbox({
   );
 }
 
+/** Data adjustments require provider support. Never infer adjusted prices from raw OHLC. */
+export function SettingsDataAdjustment({ label, checked }: { label: string; checked: boolean }) {
+  return (
+    <label className="flex min-h-10 items-center gap-2 text-sm text-ink-faint">
+      <input type="checkbox" checked={checked} disabled className="size-[18px]" />
+      <span>{label}</span>
+      <span aria-hidden="true" className="grid size-4 place-items-center rounded-full bg-ink-faint text-xs font-bold text-terminal-panel">?</span>
+    </label>
+  );
+}
+
 export function SettingsSelect({
   label,
   value,
@@ -47,14 +58,14 @@ export function SettingsSelect({
   onChange,
   copy,
   compact = false,
+  disabled = false,
 }: {
   label: string;
   value: string;
   options: readonly SettingsSelectOption[];
-  onChange: (next: string) => void;
   copy: SettingsCopy;
   compact?: boolean;
-}) {
+} & ({ disabled: true; onChange?: never } | { disabled?: false; onChange: (next: string) => void })) {
   const selectedOption = options.find((option) => option.value === value);
   return (
     <div className={cn(
@@ -63,8 +74,13 @@ export function SettingsSelect({
         ? "flex justify-start gap-2"
         : "grid grid-cols-[166px_150px] max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]",
     )}>
-      <span className={cn(labelClass, compact && "w-[66px] shrink-0")}>{copy(label)}</span>
-      <Dropdown
+      <span className={cn(labelClass, compact && "min-w-[66px] shrink-0", disabled && "text-ink-faint")}>{copy(label)}</span>
+      {disabled ? (
+        <button type="button" disabled aria-label={copy(label)} className={cn(fieldClass, "flex w-[150px] items-center justify-between text-ink-faint")}>
+          <span className="truncate">{copy(selectedOption?.label ?? value)}</span>
+          <ChevronDown aria-hidden="true" size={16} strokeWidth={1.5} />
+        </button>
+      ) : <Dropdown
         width={150}
         panelClassName="z-[120] rounded-[8px] border-terminal-border-strong bg-terminal-raised p-1 shadow-popover"
         trigger={(expanded) => (
@@ -76,7 +92,7 @@ export function SettingsSelect({
             className={cn(fieldClass, "flex w-[150px] max-w-full items-center justify-between gap-2 text-left focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ink/30")}
           >
             <span className="truncate">{copy(selectedOption?.label ?? value)}</span>
-            <ChevronDown aria-hidden="true" size={16} strokeWidth={1.5} className={cn("shrink-0 transition-transform duration-150", expanded && "rotate-180")} />
+            <ChevronDown aria-hidden="true" size={16} strokeWidth={1.5} className={cn("shrink-0 text-ink-muted transition-transform duration-150", expanded && "rotate-180")} />
           </button>
         )}
       >
@@ -90,7 +106,7 @@ export function SettingsSelect({
                   type="button"
                   role="option"
                   aria-selected={selected}
-                  onClick={() => { onChange(option.value); close(); }}
+                  onClick={() => { onChange?.(option.value); close(); }}
                   className={cn(
                     "flex min-h-8 w-full items-center rounded-[4px] px-2.5 text-left text-sm transition-colors",
                     selected ? "bg-ink text-terminal-panel" : "text-ink hover:bg-terminal-hover",
@@ -102,7 +118,7 @@ export function SettingsSelect({
             })}
           </div>
         )}
-      </Dropdown>
+      </Dropdown>}
     </div>
   );
 }
@@ -268,7 +284,7 @@ export function SettingsCandleColorRow({
 }) {
   return (
     <div className="flex min-h-10 items-center gap-2">
-      <label className="flex w-[66px] shrink-0 items-center gap-2 text-sm text-ink">
+      <label className="flex min-w-[66px] shrink-0 items-center gap-2 text-sm text-ink">
         <input type="checkbox" checked={enabled} onChange={(event) => onToggle(event.target.checked)} className="size-[18px] accent-ink" />
         <span>{copy(label)}</span>
       </label>

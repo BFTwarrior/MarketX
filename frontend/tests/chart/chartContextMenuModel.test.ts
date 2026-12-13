@@ -4,7 +4,7 @@ import test from "node:test";
 import { CHART_MENU_GROUPS, CHART_MENU_METRICS, CHART_MENU_SHORTCUTS, hitChartCandle } from "../../src/components/chart/chartContextMenuModel";
 test("chart menu follows the observed TradingView action order and separators", () => {
   assert.deepEqual(CHART_MENU_GROUPS.map(group=>[...group]), [["reset"],["copy","paste"],["alert","sell","buy","order"],["lockTime"],["table","objects","templates"],["settings"]]);
-  assert.deepEqual(CHART_MENU_METRICS, {width:358,fontSize:14,rowHeight:32,separatorHeight:13,radius:6});
+  assert.deepEqual(CHART_MENU_METRICS, {width:"max-content",fontSize:14,rowHeight:32,separatorHeight:13,radius:10});
   assert.equal(CHART_MENU_SHORTCUTS.reset,"Alt + R");
   assert.equal(CHART_MENU_SHORTCUTS.sell, "Alt + Shift + S");
 });

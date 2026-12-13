@@ -1,6 +1,60 @@
 .dialog.dialog {
-  min-height: min(562px, calc(100dvh - 122px));
-  max-height: min(958px, calc(100dvh - 122px));
+  min-height: min(562px, calc(100dvh - 24px));
+  max-height: min(958px, calc(100dvh - 24px));
+  box-shadow: 0 0 2px var(--border-strong), 0 3px 9px rgb(0 0 0 / 8%);
+}
+
+.symbol {
+  padding-bottom: 14px;
+}
+
+.symbol h3 {
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.symbol section + section h3 {
+  padding-bottom: 0;
+}
+
+.dialog input[type="checkbox"] {
+  appearance: none;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.dialog input[type="checkbox"]:checked {
+  background: currentColor;
+}
+
+.dialog input[type="checkbox"]:checked::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  margin-top: -2px;
+  border: solid var(--surface-raised);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+
+.dialog input[type="checkbox"]:disabled {
+  color: var(--text-faint);
+}
+
+:global(.theme-light) .dialog .apply {
+  background-color: #222;
+}
+
+:global(.theme-light) .dialog input[type="checkbox"]:enabled {
+  color: #222;
+}
+
+@media (forced-colors: active) {
+  .dialog input[type="checkbox"] { appearance: auto; }
+  .dialog input[type="checkbox"]:checked::after { content: none; }
 }
 
 .swatch {

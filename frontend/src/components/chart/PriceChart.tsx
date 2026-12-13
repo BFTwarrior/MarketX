@@ -419,7 +419,7 @@ export function PriceChart({
           {interactive && axisMenu && rt.chart.current && (
             <ChartAxisContextMenu chart={rt.chart.current} state={axisMenu} quote={lastQuote} onClose={() => setAxisMenu(null)} />
           )}
-          {interactive && <ChartSettingsDialog />}
+          {interactive && <ChartSettingsDialog market={marketSymbol} symbol={symbol} />}
         </>
       )}
     </div>

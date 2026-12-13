@@ -315,6 +315,9 @@ export function marketSymbolFromMt5(
     name: input.description?.trim() || formatSymbolName(id, base, quote),
     provider: "mt5",
     assetClass: inferAssetClass(input, base, quote),
+    ...(/\bfutures?\b|期货|期貨/i.test(input.path ?? "")
+      ? { futuresContract: /\d+!$/.test(rawName) ? "continuous" as const : "dated" as const }
+      : {}),
     exchange: "MT5",
     base,
     quote,

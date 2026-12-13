@@ -1,5 +1,6 @@
 "use client";
 
+import type { SymbolSettingsKind } from "./symbolSettings";
 import { CHART_TRADE_BUTTONS_ENABLED } from "@/config/featureFlags";
 import type { ChartSettings, ChartSettingsTab } from "@/store/chartSettingsStore";
 import {
@@ -11,6 +12,7 @@ import {
   SettingsGridLineRow,
   SettingsNumber,
   SettingsSelect,
+  SettingsDataAdjustment,
   SettingsSlider,
   type SettingsCopy,
   type SettingsSelectOption,
@@ -22,6 +24,7 @@ export type UpdateChartSettings = <K extends keyof ChartSettings>(
 ) => void;
 
 type TabContentProps = {
+  kind: SymbolSettingsKind;
   draft: ChartSettings;
   update: UpdateChartSettings;
   copy: SettingsCopy;
@@ -60,7 +63,7 @@ const labelModeOptions: SettingsSelectOption[] = [
   { value: "valueLine", label: "数值和线形图" },
 ];
 
-function SymbolSettingsTab({ draft, update, copy, timeZoneOptions }: TabContentProps) {
+function SymbolSettingsTab({ draft, update, copy, timeZoneOptions, kind }: TabContentProps) {
   return (
     <>
       <SettingsGroup title="K线图" copy={copy}>
@@ -81,6 +84,29 @@ function SymbolSettingsTab({ draft, update, copy, timeZoneOptions }: TabContentP
         <SettingsCandleColorRow label="影线" enabled={draft.symbol.wickVisible} pair={draft.symbol.wick} onToggle={(wickVisible) => update("symbol", { wickVisible })} onChange={(patch) => update("symbol", { wick: { ...draft.symbol.wick, ...patch } })} copy={copy} />
       </SettingsGroup>
       <SettingsGroup title="数据修改" copy={copy}>
+        {kind === "stock" && (
+          <>
+            <SettingsSelect
+              label="时段"
+              value={draft.symbol.sessionMode}
+              options={[
+                { value: "regular", label: "正常" },
+                { value: "extended", label: "扩展交易时段" },
+                { value: "all", label: "全部交易时段" },
+              ]}
+              copy={copy}
+              compact
+              disabled
+            />
+            <SettingsDataAdjustment label={copy("调整股息数据")} checked={draft.symbol.dividendAdjustment} />
+          </>
+        )}
+        {(kind === "continuous" || kind === "dated") && (
+          <SettingsDataAdjustment label={copy("使用结算价作为日图收盘价")} checked={false} />
+        )}
+        {kind === "continuous" && (
+          <SettingsDataAdjustment label={copy("根据合约变更调整")} checked={draft.symbol.contractAdjustment} />
+        )}
         <SettingsSelect
           label="精确度"
           value={String(draft.scales.precision)}

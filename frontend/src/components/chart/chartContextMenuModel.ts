@@ -1,4 +1,4 @@
-export const CHART_MENU_METRICS = { width: 358, fontSize: 14, rowHeight: 32, separatorHeight: 13, radius: 6 } as const;
+export const CHART_MENU_METRICS = { width: "max-content", fontSize: 14, rowHeight: 32, separatorHeight: 13, radius: 10 } as const;
 export const CHART_MENU_GROUPS = [
   ["reset"], ["copy", "paste"], ["alert", "sell", "buy", "order"],
   ["lockTime"], ["table", "objects", "templates"], ["settings"],

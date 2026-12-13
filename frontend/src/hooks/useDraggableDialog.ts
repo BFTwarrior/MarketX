@@ -18,6 +18,8 @@ export type DialogPosition = { left: number; top: number };
 
 export type DraggableDialogOptions = {
   boundsMargin?: number;
+  /** Let CSS center a content-sized dialog until the user drags it. */
+  centerUntilDragged?: boolean;
   initialPosition?: () => DialogPosition | null;
 };
 
@@ -63,7 +65,7 @@ export function isDialogInteractiveTarget(target: EventTarget | null): boolean {
 }
 
 export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(options: DraggableDialogOptions = {}) {
-  const { boundsMargin = DEFAULT_BOUNDS_MARGIN, initialPosition } = options;
+  const { boundsMargin = DEFAULT_BOUNDS_MARGIN, centerUntilDragged, initialPosition } = options;
   const dialogRef = useRef<T>(null);
   const dragRef = useRef<{
     pointerId: number;
@@ -77,7 +79,7 @@ export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(optio
   useLayoutEffect(() => {
     const element = dialogRef.current;
     if (!element) return;
-    if (!dragIsEnabled()) {
+    if (centerUntilDragged || !dragIsEnabled()) {
       setPosition(null);
       return;
     }
@@ -94,10 +96,11 @@ export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(optio
         boundsMargin,
       ),
     );
-  }, [boundsMargin, initialPosition]);
+  }, [boundsMargin, centerUntilDragged, initialPosition]);
 
+  const positioned = position !== null;
   useLayoutEffect(() => {
-    if (!position) return;
+    if (!positioned) return;
     const onResize = () => {
       const element = dialogRef.current;
       if (!element) return;
@@ -113,8 +116,15 @@ export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(optio
       );
     };
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [boundsMargin, position]);
+    const observer = centerUntilDragged && typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(onResize)
+      : null;
+    if (dialogRef.current) observer?.observe(dialogRef.current);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
+  }, [boundsMargin, centerUntilDragged, positioned]);
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {

@@ -49,12 +49,12 @@ export function ChartSettingsDialogShell({
   onApply,
   copy,
 }: Props) {
-  const { dialogRef, dialogStyle, dragHandleProps, dragHandleClassName } = useDraggableDialog<HTMLElement>();
+  const { dialogRef, dialogStyle, dragHandleProps, dragHandleClassName } = useDraggableDialog<HTMLElement>({ centerUntilDragged: true });
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
       data-chart-ui
-      className="platform-dialog-overlay fixed inset-0 z-110 flex items-start justify-center overflow-y-auto bg-transparent px-3 py-[61px] sm:px-5"
+      className="platform-dialog-overlay fixed inset-0 z-110 flex items-center justify-center bg-transparent p-3 sm:px-5"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
@@ -64,15 +64,15 @@ export function ChartSettingsDialogShell({
         aria-modal="true"
         aria-labelledby="chart-settings-title"
         className={cn(
-          "platform-dialog flex w-[min(calc(100vw-24px),750px)] flex-col overflow-hidden rounded-[8px] border border-terminal-border bg-terminal-panel text-ink shadow-floating",
+          "platform-dialog flex w-[min(calc(100vw-24px),750px)] flex-col overflow-hidden rounded-[20px] bg-terminal-panel text-ink",
           styles.dialog,
         )}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header {...dragHandleProps} className={cn("flex h-[68px] shrink-0 items-center justify-between px-5", dragHandleClassName)}>
           <h2 id="chart-settings-title" className="text-[20px] font-semibold text-ink">{copy("设置")}</h2>
-          <button type="button" onClick={onClose} aria-label={copy("关闭设置")} className="rounded-md p-1.5 text-ink hover:bg-terminal-hover">
-            <X size={20} strokeWidth={1.7} />
+          <button type="button" onClick={onClose} aria-label={copy("关闭设置")} className="-mr-[3px] grid size-[34px] place-items-center rounded-md text-ink hover:bg-terminal-hover">
+            <X size={24} strokeWidth={1.5} />
           </button>
         </header>
 
@@ -101,18 +101,18 @@ export function ChartSettingsDialogShell({
               );
             })}
           </nav>
-          <main role="tabpanel" aria-label={copy(sectionDetails[activeTab].label)} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-6">
-            <div className="space-y-4">{content}</div>
+          <main key={activeTab} role="tabpanel" aria-label={copy(sectionDetails[activeTab].label)} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-6">
+            <div className={cn("space-y-4", activeTab === "symbol" && styles.symbol)}>{content}</div>
           </main>
         </div>
 
-        <footer className="flex min-h-[67px] shrink-0 items-center justify-between gap-3 border-t border-terminal-border px-4 py-3 sm:px-5">
+        <footer className="flex h-[66px] shrink-0 items-center justify-between gap-3 px-4 py-4 sm:px-5">
           <div className="relative">
             <button
               type="button"
               aria-expanded={templateMenuOpen}
               onClick={onToggleTemplateMenu}
-              className="flex h-[34px] w-[100px] items-center justify-between rounded-[8px] border border-terminal-border-strong px-3 text-sm text-ink hover:bg-terminal-hover"
+              className="flex h-[34px] min-w-[100px] items-center justify-between gap-2 rounded-[8px] border border-terminal-border pl-[26px] pr-1 text-sm text-ink hover:bg-terminal-hover"
             >
               {copy("模板")} <ChevronDown aria-hidden="true" size={16} strokeWidth={1} />
             </button>
@@ -125,8 +125,8 @@ export function ChartSettingsDialogShell({
             )}
           </div>
           <div className="flex gap-3">
-            <button type="button" onClick={onClose} className="h-[34px] w-14 rounded-[8px] border border-current text-sm text-ink hover:bg-terminal-hover">{copy("取消")}</button>
-            <button type="button" onClick={onApply} className="h-[34px] w-14 rounded-[8px] bg-ink text-sm font-medium text-terminal-panel hover:opacity-90">{copy("确认")}</button>
+            <button type="button" onClick={onClose} className="h-[34px] min-w-14 rounded-[8px] border border-current px-2 text-base text-ink hover:bg-terminal-hover">{copy("取消")}</button>
+            <button type="button" onClick={onApply} className={cn(styles.apply, "h-[34px] min-w-14 rounded-[8px] bg-ink px-2 text-base font-semibold text-terminal-panel hover:opacity-90")}>{copy("确认")}</button>
           </div>
         </footer>
       </section>

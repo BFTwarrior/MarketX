@@ -29,7 +29,7 @@ test("template submenu opens on hover and keyboard, and its save item cannot act
   Object.defineProperty(globalThis, "cancelAnimationFrame", { configurable: true, value: () => {} });
   Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
   const model = loadModule("src/components/chart/chartContextMenuModel.ts", () => ({}));
-  const Popup = React.forwardRef(({ children, dragLabel, showDragHandle, onDismiss, ...props }, ref) => React.createElement("div", { ...props, ref }, children));
+  const Popup = React.forwardRef(({ children, dragLabel, showDragHandle, clampToBounds, onDismiss, ...props }, ref) => React.createElement("div", { ...props, ref, "data-clamps": String(clampToBounds) }, children));
   const Icon = () => React.createElement("span");
   const requireStub = (id) => {
     if (id === "react" || id === "react/jsx-runtime" || id === "react-dom") return nodeRequire(id);
@@ -54,6 +54,22 @@ test("template submenu opens on hover and keyboard, and its save item cannot act
   try {
     await act(() => root.render(React.createElement(ChartContextMenu, props)));
     const popup = document.querySelector("[data-plot-context-menu]");
+    // Only useFloatingSurface positions the popup. Scaling the measured element
+    // or also applying a drag offset makes bottom-edge clicks jump or clip.
+    assert.equal(popup.dataset.clamps, "false");
+    assert.equal(popup.style.width, "max-content");
+    assert.equal(popup.classList.contains("context-menu-pop"), false);
+    const actions = [...popup.querySelectorAll("[data-chart-menu-action]")];
+    assert.deepEqual(actions.map(button => button.dataset.chartMenuAction), [
+      "reset", "copy", "paste", "alert", "sell", "buy", "order", "lock", "table", "objects", "template", "settings",
+    ]);
+    assert.equal(popup.querySelectorAll('[role="separator"]').length, 5);
+    for (const button of actions) {
+      const id = button.dataset.chartMenuAction;
+      const shortcut = model.CHART_MENU_SHORTCUTS[id];
+      if (shortcut) assert.ok(button.textContent.endsWith(shortcut));
+      if (["sell", "buy", "order"].includes(id)) assert.equal(button.disabled, true);
+    }
     const parent = document.querySelector('[data-chart-menu-action="template"]');
     popup.getBoundingClientRect = () => ({ left: 100, right: 458, top: 50, bottom: 500 });
     parent.getBoundingClientRect = () => ({ left: 100, right: 458, top: 200, bottom: 232 });
