@@ -68,6 +68,8 @@ const koWorkspace = {
   "objectTree.expandGroup": "그룹 펼치기",
   "objectTree.collapseGroup": "그룹 접기",
   "dataWindow.date": "날짜",
+  "dataWindow.time": "시간",
+  "dataWindow.dayChange": "최근 일간 변동",
   "dataWindow.open": "시가",
   "dataWindow.high": "고가",
   "dataWindow.low": "저가",

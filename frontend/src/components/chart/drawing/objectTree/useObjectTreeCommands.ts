@@ -11,6 +11,7 @@ import {
   createDrawingGroup,
   normalizeDrawingObjectName,
   reorderDrawingObjectTree,
+  reorderDrawingObjectTreeTo,
 } from "./drawingObjectTree";
 import type { RenameTarget } from "./objectTreeTypes";
 
@@ -88,6 +89,17 @@ export function useObjectTreeCommands({
     );
   };
 
+  const moveNodeTo = (nodeId: string, targetId: string) => {
+    const zIndices = reorderDrawingObjectTreeTo(drawings, nodeId, targetId);
+    const targets = drawings.filter((drawing) => zIndices.has(drawing.id));
+    executeBatch(
+      targets,
+      (drawing) => ({ zIndex: zIndices.get(drawing.id) }),
+      (drawing) => ({ zIndex: drawing.zIndex }),
+      "Reorder Objects",
+    );
+  };
+
   const commitRename = (
     rename: RenameTarget | null,
     setRename: (target: RenameTarget | null) => void,
@@ -116,5 +128,5 @@ export function useObjectTreeCommands({
     setRename(null);
   };
 
-  return { groupSelected, ungroupSelected, setSyncMode, moveNode, commitRename };
+  return { groupSelected, ungroupSelected, setSyncMode, moveNode, moveNodeTo, commitRename };
 }

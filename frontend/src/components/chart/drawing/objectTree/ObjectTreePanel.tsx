@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { backendSessionAtom } from "@/store/authStore";
-import { chartLayoutPresetAtom, chartPanesAtom, visibleChartSlots } from "@/store/replayLayoutStore";
+import { activeChartSlotAtom, candleVisibilityAtom, chartLayoutPresetAtom, chartPanesAtom, visibleChartSlots } from "@/store/replayLayoutStore";
 import { drawingCommandManager } from "../history/CommandManager";
 import { canTransferDrawings, createChartDrawingTransfer, type TransferMode } from "./chartDrawingTransfer";
 import { useI18n } from "@/hooks/useI18n";
@@ -46,6 +46,9 @@ export function ObjectTreePanel() {
   const drawings = useAtomValue(drawingsAtom);
   const panes = useAtomValue(chartPanesAtom);
   const preset = useAtomValue(chartLayoutPresetAtom);
+  const activeChartSlot = useAtomValue(activeChartSlotAtom);
+  const candleVisibility = useAtomValue(candleVisibilityAtom);
+  const setCandleVisibility = useSetAtom(candleVisibilityAtom);
   const backendSession = useAtomValue(backendSessionAtom);
   const selected = useAtomValue(selectedDrawingIdsAtom);
   const setSelected = useSetAtom(setSelectedDrawingIdsAtom);
@@ -85,6 +88,7 @@ export function ObjectTreePanel() {
     label: t("chartTasks.defaultName", { index: pane.slot + 1 }),
     disabled: !canTransfer || !pane.initialized || pane.symbol !== symbol,
   }));
+  const candlesVisible = candleVisibility[activeChartSlot] !== false;
 
   const toggleCollapsed = (id: string) => {
     const next = new Set(collapsed);
@@ -136,6 +140,7 @@ export function ObjectTreePanel() {
             onUngroup={commands.ungroupSelected}
           />
           <DrawingObjectRows
+            key={JSON.stringify([layoutId, chartId, symbol])}
             tree={tree}
             selected={selected}
             setSelected={setSelected}
@@ -146,11 +151,17 @@ export function ObjectTreePanel() {
             drawingToolName={drawingToolName}
             onCommitRename={commitRename}
             onMoveNode={commands.moveNode}
+            onMoveNodeTo={commands.moveNodeTo}
             canMoveNode={(id, direction) => reorderDrawingObjectTree(drawings, id, direction).size > 0}
             onSetSyncMode={commands.setSyncMode}
             onToggleLock={bulk.toggleLock}
             onToggleVisibility={bulk.toggleVisibility}
             onRemove={bulk.remove}
+            candlesVisible={candlesVisible}
+            onToggleCandles={() => setCandleVisibility((current) => ({
+              ...current,
+              [activeChartSlot]: !candlesVisible,
+            }))}
             chartTitle={chartTitle}
             emptyLabel={t("objectTree.empty")}
           />

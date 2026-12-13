@@ -110,6 +110,8 @@ const vi = {
   "objectTree.expandGroup": "Mở rộng nhóm",
   "objectTree.collapseGroup": "Thu gọn nhóm",
   "dataWindow.date": "Ngày",
+  "dataWindow.time": "Thời gian",
+  "dataWindow.dayChange": "Thay đổi ngày cuối",
   "dataWindow.open": "Mở cửa",
   "dataWindow.high": "Cao nhất",
   "dataWindow.low": "Thấp nhất",

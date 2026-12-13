@@ -1,3 +1,4 @@
+import { quotesAtom } from "@/store/marketDataStore";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { afterEach, describe, expect, it } from "vitest";
@@ -122,5 +123,26 @@ describe("DataWindowPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "显示" }));
     expect(screen.getByText("开盘价")).toBeTruthy();
+  });
+
+  it("keeps quote change independent from the hovered minute", () => {
+    const store = createStore();
+    store.set(appLanguageAtom, "zh");
+    store.set(symbolAtom, "NASDAQ:AAPL");
+    store.set(timeframeAtom, "1m");
+    store.set(resolvedChartTimeZoneAtom, "Asia/Hong_Kong");
+    const time = Date.UTC(2026, 11, 12, 1, 5) / 1000;
+    const bar = { time, open: 10, high: 12, low: 9, close: 11, volume: 100 };
+    store.set(candlesAtom, [bar, { ...bar, time: time + 60, close: 12 }]);
+    store.set(quotesAtom, { "NASDAQ:AAPL": {
+      symbol: "NASDAQ:AAPL", last: 12, change: 2, changePct: 20, timestamp: time * 1000, volume: 100,
+    } });
+    render(<Provider store={store}><DataWindowPanel /></Provider>);
+    expect(screen.getByText("09:06")).toBeTruthy();
+    expect(screen.getByText("1.00 (9.09%)")).toBeTruthy();
+    act(() => store.set(crosshairAtom, { time, candle: null }));
+    expect(screen.getByText("09:05")).toBeTruthy();
+    expect(screen.getByText("最后一天变化").parentElement?.textContent).toContain("2.00 (20.00%)");
+    expect(screen.queryByText("1.00 (9.09%)")).toBeNull();
   });
 });

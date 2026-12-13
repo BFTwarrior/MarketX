@@ -322,7 +322,7 @@ export function PriceChart({
   }, [indicatorMagnetPoints, ready, candles, version]);
 
   const { menu, setMenu, tableOpen, setTableOpen, seriesHidden, setSeriesHidden, axisMenu, setAxisMenu, onContextMenu } =
-    useChartContextMenus({ rt, ready, candles, chartSettings });
+    useChartContextMenus({ rt, ready, candles, chartSettings, slot: replayTrackSlot });
 
   return (
     <div

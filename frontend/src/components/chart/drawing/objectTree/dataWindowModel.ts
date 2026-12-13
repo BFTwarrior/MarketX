@@ -16,6 +16,7 @@ export function formatObjectTreeTimeframeLabel(
   timeframe: string,
   language: string,
 ): string {
+  if (/^\d+m$/.test(timeframe)) return timeframe.slice(0, -1);
   if (language.startsWith("zh") && timeframe === "1D" && label === "天") {
     return "1天";
   }
@@ -52,11 +53,30 @@ export function formatDataWindowDate(
   if (!Number.isFinite(unixSeconds)) return EMPTY_VALUE;
 
   const date = new Date(unixSeconds * 1000);
+  if (!Number.isFinite(date.valueOf())) return EMPTY_VALUE;
   const parts = dateParts(date, timeZone, locale) ?? dateParts(date, "UTC", locale);
   if (!parts) return date.toISOString().slice(0, 10);
 
   const { weekday, year, month, day } = parts;
   return `${weekday} ${year}-${month}-${day}`;
+}
+
+export function formatDataWindowTime(
+  unixSeconds: number,
+  timeZone: string,
+  seconds: boolean,
+): string {
+  const options: Intl.DateTimeFormatOptions = {
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    second: seconds ? "2-digit" : undefined,
+  };
+  const date = new Date(unixSeconds * 1000);
+  if (!Number.isFinite(date.valueOf())) return EMPTY_VALUE;
+  try {
+    return new Intl.DateTimeFormat("en-GB", { ...options, timeZone }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(date);
+  }
 }
 
 function dateParts(

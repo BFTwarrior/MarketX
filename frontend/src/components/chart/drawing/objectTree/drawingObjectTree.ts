@@ -119,3 +119,35 @@ export function reorderDrawingObjectTree(
   });
   return zIndices;
 }
+
+/** Produces contiguous z-indices after dropping a node before a sibling. */
+export function reorderDrawingObjectTreeTo(
+  drawings: readonly Drawing[],
+  nodeId: string,
+  targetId: string,
+): Map<string, number> {
+  const tree = buildDrawingObjectTree(drawings);
+  const topLevelIndex = (id: string) => tree.findIndex((node) =>
+    node.kind === "group" ? node.id === id : node.drawing.id === id,
+  );
+  const sourceTopLevel = topLevelIndex(nodeId);
+  const targetTopLevel = topLevelIndex(targetId);
+  if (sourceTopLevel >= 0 && targetTopLevel >= 0 && sourceTopLevel !== targetTopLevel) {
+    const [source] = tree.splice(sourceTopLevel, 1);
+    tree.splice(targetTopLevel > sourceTopLevel ? targetTopLevel - 1 : targetTopLevel, 0, source);
+  } else {
+    const group = tree.find((node): node is Extract<DrawingObjectTreeNode, { kind: "group" }> =>
+      node.kind === "group" && node.drawings.some((drawing) => drawing.id === nodeId),
+    );
+    if (!group || !group.drawings.some((drawing) => drawing.id === targetId)) return new Map();
+    const sourceIndex = group.drawings.findIndex((drawing) => drawing.id === nodeId);
+    const targetIndex = group.drawings.findIndex((drawing) => drawing.id === targetId);
+    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return new Map();
+    const [source] = group.drawings.splice(sourceIndex, 1);
+    group.drawings.splice(targetIndex > sourceIndex ? targetIndex - 1 : targetIndex, 0, source);
+  }
+  const ordered = tree.flatMap((node) => node.kind === "group" ? node.drawings : [node.drawing]);
+  const zIndices = new Map<string, number>();
+  ordered.forEach((drawing, orderedIndex) => zIndices.set(drawing.id, ordered.length - orderedIndex));
+  return zIndices;
+}

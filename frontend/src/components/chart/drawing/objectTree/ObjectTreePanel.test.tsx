@@ -10,7 +10,7 @@ import {
   timeframeAtom,
 } from "@/store/chartStore";
 import { appLanguageAtom } from "@/store/localeStore";
-import { chartLayoutPresetAtom, chartPanesAtom, createInitialChartPanes } from "@/store/replayLayoutStore";
+import { activeChartSlotAtom, candleVisibilityAtom, chartLayoutPresetAtom, chartPanesAtom, createInitialChartPanes } from "@/store/replayLayoutStore";
 import { drawingChartIdAtom, drawingLayoutIdAtom, getCachedDrawingsForContext } from "@/store/chartStore";
 import { localStore } from "@/services/storage";
 import { drawingsKey } from "@/store/chart/chartKernel";
@@ -34,6 +34,20 @@ function sampleDrawing(id: string): Drawing {
 }
 
 describe("ObjectTreePanel", () => {
+  it("toggles the candle eye for the active chart slot", () => {
+    const store = createStore();
+    store.set(appLanguageAtom, "zh");
+    store.set(symbolAtom, "BINANCE:BTCUSDT");
+    store.set(timeframeAtom, "1D");
+    store.set(activeChartSlotAtom, 1);
+    render(<Provider store={store}><ObjectTreePanel /></Provider>);
+
+    const eye = screen.getByRole("button", { name: "隐藏 BTCUSDT · Binance, 1天" });
+    fireEvent.click(eye);
+    expect(store.get(candleVisibilityAtom)[1]).toBe(false);
+    expect(screen.getByRole("button", { name: "显示 K 线 BTCUSDT · Binance, 1天" })).toBeTruthy();
+  });
+
   it("uses measured tabs and keeps selection actions disabled without selected drawings", () => {
     const store = createStore();
     store.set(appLanguageAtom, "zh");
@@ -221,5 +235,21 @@ describe("ObjectTreePanel", () => {
     fireEvent.click(screen.getByRole("tab", { name: "数据窗口" }));
     expect(document.querySelector("[data-object-tree] [data-data-window]")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "克隆" })).toBeNull();
+  });
+
+  it("extends the canvas selection in layer order and accepts chart-side selection", () => {
+    const store = createStore();
+    store.set(drawingsAtom, ["a", "b", "c"].map((id, zIndex) => ({ ...sampleDrawing(id), zIndex })));
+    render(<Provider store={store}><ObjectTreePanel /></Provider>);
+    const row = (id: string) => document.querySelector<HTMLElement>(`[data-object-id="${id}"]`)!;
+    fireEvent.click(row("c"));
+    fireEvent.click(row("a"), { shiftKey: true });
+    expect([...store.get(selectedDrawingIdsAtom)]).toEqual(["c", "b", "a"]);
+    fireEvent.click(row("b"), { ctrlKey: true });
+    expect([...store.get(selectedDrawingIdsAtom)]).toEqual(["c", "a"]);
+    act(() => store.set(setSelectedDrawingIdsAtom, ["b"]));
+    expect(row("b").getAttribute("data-selected")).toBe("true");
+    fireEvent.keyDown(row("a"), { key: "Enter" });
+    expect([...store.get(selectedDrawingIdsAtom)]).toEqual(["a"]);
   });
 });

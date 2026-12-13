@@ -6,6 +6,7 @@ import {
   drawingObjectLabel,
   normalizeDrawingObjectName,
   reorderDrawingObjectTree,
+  reorderDrawingObjectTreeTo,
 } from "../../src/components/chart/drawing/objectTree/drawingObjectTree";
 import {
   findPreviousDataWindowCandle,
@@ -61,6 +62,14 @@ test("reordering a group moves all members as a contiguous layer block", () => {
   const memberMoved = reorderDrawingObjectTree(drawings, "a", "down");
   assert.ok(memberMoved.get("b")! > memberMoved.get("a")!);
   assert.ok(memberMoved.get("a")! > memberMoved.get("bottom")!);
+});
+
+test("dropping a node reorders it before the requested sibling", () => {
+  const drawings = [drawing("top", 3), drawing("middle", 2), drawing("bottom", 1)];
+  const moved = reorderDrawingObjectTreeTo(drawings, "bottom", "top");
+  assert.equal(moved.get("bottom"), 3);
+  assert.equal(moved.get("top"), 2);
+  assert.equal(moved.get("middle"), 1);
 });
 
 test("chart and data window titles include ticker, venue, and timeframe in their measured order", () => {

@@ -106,6 +106,8 @@ const en = {
   "objectTree.expandGroup": "Expand group",
   "objectTree.collapseGroup": "Collapse group",
   "dataWindow.date": "Date",
+  "dataWindow.time": "Time",
+  "dataWindow.dayChange": "Last day change",
   "dataWindow.open": "Open",
   "dataWindow.high": "High",
   "dataWindow.low": "Low",

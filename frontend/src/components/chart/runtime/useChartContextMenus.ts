@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type MouseEvent } from "react";
+import { useAtom } from "jotai";
 import type { Candle } from "@/types";
 import type { ChartSettings } from "@/store/chartSettingsModel";
 import type { ChartAxisMenuState } from "../ChartAxisContextMenu";
@@ -9,12 +10,14 @@ import { hitChartCandle } from "../chartContextMenuModel";
 import { chartPriceScaleRawWidth } from "../chartPriceScaleSide";
 import { readPriceScaleWidth } from "../priceChartModel";
 import type { ChartRuntimeRefs } from "./chartRuntimeRefs";
+import { candleVisibilityAtom } from "@/store/replayLayoutStore";
 
 interface UseChartContextMenusOptions {
   rt: ChartRuntimeRefs;
   ready: boolean;
   candles: Candle[];
   chartSettings: ChartSettings;
+  slot: number;
 }
 
 /**
@@ -22,16 +25,21 @@ interface UseChartContextMenusOptions {
  * series visibility toggle, and data-table modal state.
  */
 export function useChartContextMenus(options: UseChartContextMenusOptions) {
-  const { rt, ready, candles, chartSettings } = options;
+  const { rt, ready, candles, chartSettings, slot } = options;
 
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [tableOpen, setTableOpen] = useState(false);
-  const [seriesHidden, setSeriesHidden] = useState(false);
+  const [candleVisibility, setCandleVisibility] = useAtom(candleVisibilityAtom);
+  const seriesHidden = candleVisibility[slot] === false;
   const [axisMenu, setAxisMenu] = useState<ChartAxisMenuState | null>(null);
 
   useEffect(() => {
     rt.candleSeries.current?.applyOptions({ visible: !seriesHidden });
   }, [rt.candleSeries, ready, seriesHidden]);
+
+  const setSeriesHidden = (hidden: boolean) => {
+    setCandleVisibility((current) => ({ ...current, [slot]: !hidden }));
+  };
 
   const onContextMenu = (e: MouseEvent) => {
     const chart = rt.chart.current;

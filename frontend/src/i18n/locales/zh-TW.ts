@@ -131,6 +131,8 @@ const zhTW = {
   "objectTree.expandGroup": "展開群組",
   "objectTree.collapseGroup": "摺疊群組",
   "dataWindow.date": "日期",
+  "dataWindow.time": "時間",
+  "dataWindow.dayChange": "最後一天變化",
   "dataWindow.open": "開盤價",
   "dataWindow.high": "最高",
   "dataWindow.low": "最低",

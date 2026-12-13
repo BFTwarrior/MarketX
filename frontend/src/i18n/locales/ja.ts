@@ -131,6 +131,8 @@ const ja = {
   "objectTree.expandGroup": "グループを展開",
   "objectTree.collapseGroup": "グループを折りたたむ",
   "dataWindow.date": "日時",
+  "dataWindow.time": "時刻",
+  "dataWindow.dayChange": "直近の日次変動",
   "dataWindow.open": "始値",
   "dataWindow.high": "高値",
   "dataWindow.low": "安値",

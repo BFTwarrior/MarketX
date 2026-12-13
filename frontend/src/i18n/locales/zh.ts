@@ -100,6 +100,8 @@ const zh = {
   "objectTree.expandGroup": "展开分组",
   "objectTree.collapseGroup": "折叠分组",
   "dataWindow.date": "日期",
+  "dataWindow.time": "时间",
+  "dataWindow.dayChange": "最后一天变化",
   "dataWindow.open": "开盘价",
   "dataWindow.high": "最高",
   "dataWindow.low": "最低",

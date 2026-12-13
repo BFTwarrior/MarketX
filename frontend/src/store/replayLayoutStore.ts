@@ -270,6 +270,8 @@ export const chartLayoutPresetAtom = atom<ChartLayoutPreset>("single");
 export const replayLayoutModeAtom = atom<ReplayLayoutMode>("single_chart");
 export const chartPanesAtom = atom<ChartPaneState[]>(createInitialChartPanes());
 export const activeChartSlotAtom = atom(0);
+/** Candle visibility is layout-slot state so multi-chart panes do not share a toggle. */
+export const candleVisibilityAtom = atom<Record<number, boolean>>({});
 export const chartSymbolDropPreviewAtom = atom<ChartSymbolDropPreview | null>(null);
 export const alertChartOwnersAtom = atom<Record<string, string>>({});
 export const chartSyncOptionsAtom = atom<ChartSyncOptions>({ ...DEFAULT_CHART_SYNC_OPTIONS });
@@ -291,6 +293,7 @@ export const resetChartLayoutStateAtom = atom(null, (_get, set) => {
   set(replayLayoutModeAtom, "single_chart");
   set(chartPanesAtom, createInitialChartPanes());
   set(activeChartSlotAtom, 0);
+  set(candleVisibilityAtom, {});
   set(chartSymbolDropPreviewAtom, null);
   set(alertChartOwnersAtom, {});
   set(chartSyncOptionsAtom, { ...DEFAULT_CHART_SYNC_OPTIONS });

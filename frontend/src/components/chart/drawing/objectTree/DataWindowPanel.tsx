@@ -2,7 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { useAtomValue } from "jotai";
-import { Eye, EyeOff } from "lucide-react";
+import { useChartSeries } from "@/hooks/useChartSeries";
+import { useCandles } from "@/hooks/useCandles";
+import { marketQuoteAtom } from "@/store/marketDataStore";
+import { activeChartSlotAtom } from "@/store/replayLayoutStore";
+import { useReplayClientProjection } from "@/store/replayClientStore";
+import { ChartCandlestick, EyeOff } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
 import {
   candlesAtom,
@@ -26,6 +31,7 @@ import type { Translate } from "@/i18n/localization";
 import {
   findPreviousDataWindowCandle,
   formatDataWindowDate,
+  formatDataWindowTime,
   formatDataWindowInstrumentTitle,
   formatObjectTreeTimeframeLabel,
   selectDataWindowCandle,
@@ -41,7 +47,13 @@ export function DataWindowPanel() {
   const { t, language, locale } = useI18n();
   const symbol = useAtomValue(symbolAtom);
   const timeframe = useAtomValue(timeframeAtom);
-  const candles = useAtomValue(candlesAtom);
+  const slot = useAtomValue(activeChartSlotAtom);
+  const retained = useAtomValue(candlesAtom);
+  const live = useCandles(symbol, timeframe);
+  const candles = useChartSeries(slot, live.length ? live : retained);
+  const replay = useReplayClientProjection();
+  const isReplay = replay.snapshot?.tracks.some((track) => track.slot === slot);
+  const quote = useAtomValue(marketQuoteAtom(symbol));
   const crosshair = useAtomValue(crosshairAtom);
   const timeZone = useAtomValue(resolvedChartTimeZoneAtom);
   const [showData, setShowData] = useState(true);
@@ -69,20 +81,33 @@ export function DataWindowPanel() {
   }, [candles, crosshair]);
 
   const rows = buildDataWindowRows(targetCandle, previousCandle, precision, t);
+  if (targetCandle && !isReplay && quote && Number.isFinite(quote.change)) {
+    rows.push({
+      label: t("dataWindow.dayChange"),
+      value: `${fmtChg(quote.change, precision)} (${fmtChgPct(quote.changePct)})`,
+    });
+  }
+  const timestamp = crosshair?.time ?? targetCandle?.time;
+  const intraday = /[tsmH]$/.test(timeframe);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-8 pb-2" data-data-window>
-      <div
-        className="flex h-[26px] items-center truncate text-[14px] text-ink-muted"
-        data-data-window-date
-      >
-        {targetCandle
-          ? formatDataWindowDate(targetCandle.time, timeZone, locale)
-          : "—"}
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2.5 pb-2 text-sm tabular-nums" data-data-window>
+      <div className="flex h-[26px] items-center justify-between">
+        <span className="text-ink-muted">{t("dataWindow.date")}</span>
+        <span data-data-window-date>
+          {targetCandle ? formatDataWindowDate(targetCandle.time, timeZone, locale) : "—"}
+        </span>
       </div>
-
+      {intraday && (
+        <div className="flex h-[26px] items-center justify-between">
+          <span className="text-ink-muted">{t("dataWindow.time")}</span>
+          <span data-data-window-time>
+            {timestamp == null ? "—" : formatDataWindowTime(timestamp, timeZone, /[st]$/.test(timeframe))}
+          </span>
+        </div>
+      )}
       <div
-        className="mt-[27px] flex h-[22px] items-center"
+        className="mt-2 flex h-11 items-center border-t border-terminal-border"
         data-data-window-instrument
       >
         <button
@@ -90,9 +115,9 @@ export function DataWindowPanel() {
           aria-label={showData ? t("objectTree.hide") : t("objectTree.show")}
           aria-pressed={!showData}
           onClick={() => setShowData((visible) => !visible)}
-          className="mr-[14px] flex h-[22px] w-[22px] shrink-0 items-center justify-center text-ink-muted hover:text-ink"
+          className="mr-3 flex h-[22px] w-[22px] shrink-0 items-center justify-center text-ink-muted hover:text-ink"
         >
-          {showData ? <Eye size={16} /> : <EyeOff size={16} />}
+          {showData ? <ChartCandlestick size={18} /> : <EyeOff size={16} />}
         </button>
         <span className="min-w-0 truncate text-[14px] font-medium text-ink">
           {instrumentTitle}
@@ -100,7 +125,7 @@ export function DataWindowPanel() {
       </div>
 
       {showData && (
-        <div className="mt-3" data-data-window-values>
+        <div className="mt-0.5" data-data-window-values>
           {targetCandle ? (
             <DataWindowValueRows rows={rows} />
           ) : (
@@ -151,7 +176,7 @@ function buildDataWindowRows(
 
 function DataWindowValueRows({ rows }: { rows: readonly DataWindowRow[] }) {
   return (
-    <div className="divide-y divide-terminal-border/40">
+    <div className="space-y-0">
       {rows.map((row) => (
         <div
           key={row.label}
