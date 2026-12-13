@@ -46,6 +46,33 @@ describe("ObjectTreePanel", () => {
     fireEvent.click(eye);
     expect(store.get(candleVisibilityAtom)[1]).toBe(false);
     expect(screen.getByRole("button", { name: "显示 K 线 BTCUSDT · Binance, 1天" })).toBeTruthy();
+    act(() => { store.set(activeChartSlotAtom, 0); });
+    expect(screen.getByRole("button", { name: "隐藏 BTCUSDT · Binance, 1天" })).toBeTruthy();
+    act(() => { store.set(activeChartSlotAtom, 1); });
+    expect(screen.getByRole("button", { name: "显示 K 线 BTCUSDT · Binance, 1天" })).toBeTruthy();
+  });
+
+  it("animates sibling displacement and commits a dropped drawing order", () => {
+    const store = createStore();
+    const top = { ...sampleDrawing("top"), zIndex: 2 };
+    const bottom = { ...sampleDrawing("bottom"), zIndex: 1 };
+    store.set(appLanguageAtom, "zh");
+    store.set(drawingsAtom, [top, bottom]);
+    render(<Provider store={store}><ObjectTreePanel /></Provider>);
+
+    const source = document.querySelector("[data-object-id='bottom']") as HTMLElement;
+    const target = document.querySelector("[data-object-id='top']") as HTMLElement;
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      setData: vi.fn(),
+      getData: vi.fn(() => "bottom"),
+    };
+    fireEvent.dragStart(source, { dataTransfer });
+    fireEvent.dragOver(target, { dataTransfer });
+    expect(target.style.transform).toBe("translateY(38px)");
+    fireEvent.drop(target, { dataTransfer });
+    expect(store.get(drawingsAtom).find((drawing) => drawing.id === "bottom")?.zIndex).toBe(2);
   });
 
   it("uses measured tabs and keeps selection actions disabled without selected drawings", () => {

@@ -49,6 +49,7 @@ interface RowProps extends DrawingObjectRowsProps {
   dragOver: (event: DragEvent, id: string) => void;
   dragEnd: () => void;
   drop: (event: DragEvent, targetId: string) => void;
+  dragOffsetFor: (id: string) => number;
 }
 
 export function DrawingObjectRows(props: DrawingObjectRowsProps) {
@@ -131,7 +132,18 @@ export function DrawingObjectRows(props: DrawingObjectRowsProps) {
     }
     dragEnd();
   };
-  const rows = { ...props, select, openMenu, draggingId, dragOverId, dragStart, dragOver, dragEnd, drop };
+  const dragOffsetFor = (id: string) => {
+    if (!draggingId || !dragOverId || id === draggingId) return 0;
+    const order = draggableIds(draggingId);
+    const from = order.indexOf(draggingId);
+    const over = order.indexOf(dragOverId);
+    const current = order.indexOf(id);
+    if (from < 0 || over < 0 || current < 0) return 0;
+    if (from < over && current > from && current <= over) return -38;
+    if (from > over && current >= over && current < from) return 38;
+    return 0;
+  };
+  const rows = { ...props, select, openMenu, draggingId, dragOverId, dragStart, dragOver, dragEnd, drop, dragOffsetFor };
   return (
     <div ref={list} className="min-h-0 flex-1 overflow-y-auto pt-1.5 pb-1"
       onClick={(event) => {
@@ -229,8 +241,9 @@ function rowDragProps(id: string, props: RowProps) {
     onDragOver: (event: DragEvent) => props.dragOver(event, id),
     onDrop: (event: DragEvent) => props.drop(event, id),
     onDragEnd: props.dragEnd,
+    style: { transform: props.dragOffsetFor(id) ? `translateY(${props.dragOffsetFor(id)}px)` : undefined },
     dragClassName: cn(
-      "transition-[transform,opacity,background-color] duration-150 ease-out",
+      "will-change-transform transition-[transform,opacity,background-color] duration-150 ease-out",
       props.draggingId === id && "opacity-45",
       props.dragOverId === id && props.draggingId !== id && "border-t-2 border-brand",
     ),
