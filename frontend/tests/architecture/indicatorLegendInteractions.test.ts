@@ -26,15 +26,8 @@ test("quick buy/sell HUD buttons are hidden behind the disabled feature flag", (
   for (const chart of [chartArea, layoutWorkspace]) {
     assert.match(chart, /buySellButtonsVisible=\{CHART_TRADE_BUTTONS_ENABLED &&/);
   }
-  // While the flag is off the settings toggles would be dead controls.
-  assert.match(
-    settingsDialog,
-    /CHART_TRADE_BUTTONS_ENABLED && <SettingsCheckbox label="买\/卖按钮" checked=\{draft\.status\.buySellButtonsVisible/,
-  );
-  assert.match(
-    settingsDialog,
-    /CHART_TRADE_BUTTONS_ENABLED && <SettingsCheckbox label="买\/卖按钮" checked=\{draft\.trading\.buySellButtonsVisible/,
-  );
+  // Both settings rows remain visible for reference, without enabling order entry.
+  assert.equal(settingsDialog.match(/disabled label="买\/卖按钮" checked=\{false\}/g)?.length, 2);
 });
 
 test("the trade row never intercepts chart clicks outside its two buttons", () => {

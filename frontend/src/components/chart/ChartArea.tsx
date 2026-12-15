@@ -268,6 +268,8 @@ export function ChartArea({
         exchange={exchange}
         provider={meta?.provider}
         providerSymbol={meta?.providerSymbol}
+        description={meta?.name}
+        candles={displayedCandles}
         timeframe={timeframe}
         precision={precision}
         last={displayedCandles.find(candle => candle.time === crosshair?.time) ?? last}

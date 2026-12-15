@@ -34,47 +34,7 @@ export const GO_TO_DATE_MIN_SPAN_BARS = 10;
 export const GO_TO_DATE_TARGET_RATIO = 0.42;
 export const EXCHANGE_TIME_ZONE_ID = "exchange";
 export const CHART_TIME_ZONE_STORAGE_KEY = "chartTimeZone";
-export const CHART_TIME_ZONE_OPTIONS: ChartTimeZoneOption[] = [
-  { id: "UTC", label: "UTC", timeZone: "UTC" },
-  { id: EXCHANGE_TIME_ZONE_ID, label: "Exchange" },
-  { id: "Pacific/Honolulu", label: "Honolulu", timeZone: "Pacific/Honolulu" },
-  { id: "America/Anchorage", label: "Anchorage", timeZone: "America/Anchorage" },
-  { id: "America/Juneau", label: "Juneau", timeZone: "America/Juneau" },
-  { id: "America/Los_Angeles", label: "Los Angeles", timeZone: "America/Los_Angeles" },
-  { id: "America/Phoenix", label: "Phoenix", timeZone: "America/Phoenix" },
-  { id: "America/Vancouver", label: "Vancouver", timeZone: "America/Vancouver" },
-  { id: "America/Denver", label: "Denver", timeZone: "America/Denver" },
-  { id: "America/Mexico_City", label: "Mexico City", timeZone: "America/Mexico_City" },
-  { id: "America/El_Salvador", label: "San Salvador", timeZone: "America/El_Salvador" },
-  { id: "America/Bogota", label: "Bogota", timeZone: "America/Bogota" },
-  { id: "America/Chicago", label: "Chicago", timeZone: "America/Chicago" },
-  { id: "America/Lima", label: "Lima", timeZone: "America/Lima" },
-  { id: "America/Caracas", label: "Caracas", timeZone: "America/Caracas" },
-  { id: "America/New_York", label: "New York", timeZone: "America/New_York" },
-  { id: "America/Santiago", label: "Santiago", timeZone: "America/Santiago" },
-  { id: "America/Toronto", label: "Toronto", timeZone: "America/Toronto" },
-  { id: "America/Argentina/Buenos_Aires", label: "Buenos Aires", timeZone: "America/Argentina/Buenos_Aires" },
-  { id: "America/Halifax", label: "Halifax", timeZone: "America/Halifax" },
-  { id: "America/Sao_Paulo", label: "Sao Paulo", timeZone: "America/Sao_Paulo" },
-  { id: "Atlantic/Azores", label: "Azores", timeZone: "Atlantic/Azores" },
-  { id: "Atlantic/Reykjavik", label: "Reykjavik", timeZone: "Atlantic/Reykjavik" },
-  { id: "Africa/Casablanca", label: "Casablanca", timeZone: "Africa/Casablanca" },
-  { id: "Europe/London", label: "London", timeZone: "Europe/London" },
-  { id: "Europe/Paris", label: "Paris", timeZone: "Europe/Paris" },
-  { id: "Europe/Berlin", label: "Berlin", timeZone: "Europe/Berlin" },
-  { id: "Europe/Athens", label: "Athens", timeZone: "Europe/Athens" },
-  { id: "Asia/Dubai", label: "Dubai", timeZone: "Asia/Dubai" },
-  { id: "Asia/Kolkata", label: "Mumbai", timeZone: "Asia/Kolkata" },
-  { id: "Asia/Bangkok", label: "Bangkok", timeZone: "Asia/Bangkok" },
-  { id: "Asia/Ho_Chi_Minh", label: "Ho Chi Minh", timeZone: "Asia/Ho_Chi_Minh" },
-  { id: "Asia/Singapore", label: "Singapore", timeZone: "Asia/Singapore" },
-  { id: "Asia/Hong_Kong", label: "Hong Kong", timeZone: "Asia/Hong_Kong" },
-  { id: "Asia/Shanghai", label: "Shanghai", timeZone: "Asia/Shanghai" },
-  { id: "Asia/Tokyo", label: "Tokyo", timeZone: "Asia/Tokyo" },
-  { id: "Asia/Seoul", label: "Seoul", timeZone: "Asia/Seoul" },
-  { id: "Australia/Sydney", label: "Sydney", timeZone: "Australia/Sydney" },
-  { id: "Pacific/Auckland", label: "Auckland", timeZone: "Pacific/Auckland" },
-];
+export { CHART_TIME_ZONE_OPTIONS } from "./chartTimeZones";
 
 export function nearestCandleIndex(candles: Candle[], timeSec: number): number | null {
   if (candles.length === 0) return null;

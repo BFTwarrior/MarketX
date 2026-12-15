@@ -39,6 +39,7 @@ type Item = { id: string; label: string; icon?: React.ReactNode; shortcut?: stri
 type Props = {
   state: ContextMenuState;
   symbol: string;
+  precision?: number;
   candles: readonly Candle[];
   onClose: () => void;
   onLockTime: (time: number | null) => void;
@@ -50,7 +51,7 @@ type Props = {
   axisSide: "left" | "right";
 };
 
-function useContextMenuGroups({ state, symbol, candles, onLockTime, timeLockActive, canManageDrawings, onTable, onHide, onAxis, axisSide }: Props): Item[][] {
+function useContextMenuGroups({ state, symbol, candles, precision, onLockTime, timeLockActive, canManageDrawings, onTable, onHide, onAxis, axisSide }: Props): Item[][] {
   const { t } = useI18n();
   const bulk = useDrawingBulkActions();
   const addDrawing = useSetAtom(addDrawingAtom);
@@ -66,7 +67,7 @@ function useContextMenuGroups({ state, symbol, candles, onLockTime, timeLockActi
   const inWatchlist = useAtomValue(watchlistSymbolsAtom).includes(symbol);
   const replay = Boolean(useReplayClientProjection().snapshot);
   const ticker = symbol.split(":").at(-1) ?? symbol;
-  const price = fmtPrice(state.price, getMarketSymbol(symbol)?.pricePrecision ?? 2);
+  const price = fmtPrice(state.price, precision ?? getMarketSymbol(symbol)?.pricePrecision ?? 2);
   const validPrice = Number.isFinite(state.price) && state.price > 0;
   const below = state.price <= (candles.at(-1)?.close ?? state.price);
   const fail = (error: unknown, title: string) => reportFrontendError(error, { title, logPrefix: "Chart context menu" });

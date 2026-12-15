@@ -133,16 +133,18 @@ export function useChartPriceLines(
       chartSettings.scales.previousCloseLabelVisible,
     );
     const showHighLowLabels = chartSettings.scales.highLowMode !== "hidden";
-    addLine(lastQuote?.high, "High", "#26a69a", chartSettings.scales.highLowLineVisible, showHighLowLabels);
-    addLine(lastQuote?.low, "Low", "#ef5350", chartSettings.scales.highLowLineVisible, showHighLowLabels);
+    addLine(lastQuote?.high, "High", chartSettings.scales.highLowColors.up, chartSettings.scales.highLowLineVisible, showHighLowLabels);
+    addLine(lastQuote?.low, "Low", chartSettings.scales.highLowColors.down, chartSettings.scales.highLowLineVisible, showHighLowLabels);
     const showBidAskLabels = chartSettings.scales.bidAskMode !== "hidden";
-    addLine(lastQuote?.bid, "Bid", "#2962ff", chartSettings.scales.bidAskLineVisible, showBidAskLabels);
-    addLine(lastQuote?.ask, "Ask", "#f48fb1", chartSettings.scales.bidAskLineVisible, showBidAskLabels);
+    addLine(lastQuote?.bid, "Bid", chartSettings.scales.bidAskColors.up, chartSettings.scales.bidAskLineVisible, showBidAskLabels);
+    addLine(lastQuote?.ask, "Ask", chartSettings.scales.bidAskColors.down, chartSettings.scales.bidAskLineVisible, showBidAskLabels);
     return () => lines.forEach((line) => series.removePriceLine(line));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     chartSettings.scales.bidAskLineVisible,
     chartSettings.scales.bidAskMode,
+    chartSettings.scales.bidAskColors,
+    chartSettings.scales.highLowColors,
     chartSettings.scales.highLowLineVisible,
     chartSettings.scales.highLowMode,
     chartSettings.scales.previousCloseLabelVisible,

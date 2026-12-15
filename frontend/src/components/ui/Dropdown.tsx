@@ -25,6 +25,7 @@ export function Dropdown({
   portal = true,
   panelClassName,
   panelStyle,
+  centerSelected = false,
 }: {
   trigger: (open: boolean) => React.ReactNode;
   children: (close: () => void) => React.ReactNode;
@@ -41,6 +42,8 @@ export function Dropdown({
   portal?: boolean;
   panelClassName?: string;
   panelStyle?: CSSProperties;
+  /** Start a long list at the current selection and prefer the roomier side. */
+  centerSelected?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -60,14 +63,21 @@ export function Dropdown({
         "[role^='menuitem'], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])",
       );
       if (!items?.length) return;
-      items[last ? items.length - 1 : 0]?.focus();
+      const panel = popoverRef.current;
+      const selected = centerSelected && panel?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]:enabled');
+      if (panel && selected) {
+        selected.focus({ preventScroll: true });
+        panel.scrollTop = selected.offsetTop - (panel.clientHeight - selected.offsetHeight) / 2;
+      } else {
+        items[last ? items.length - 1 : 0]?.focus();
+      }
     });
-  }, []);
+  }, [centerSelected]);
 
   const updatePortalPosition = useCallback(() => {
     if (!portal || !open || !triggerRef.current || !popoverRef.current) return;
 
-    const viewportPadding = 8;
+    const viewportPadding = centerSelected ? 0 : 8;
     const gap = MENU_GAP;
     const viewport = getViewportRect();
     const triggerRect = triggerRef.current.getBoundingClientRect();
@@ -79,7 +89,7 @@ export function Dropdown({
     );
     // scrollHeight excludes the panel border, while the positioned box includes
     // it. Use the rendered border-box so a flipped menu can align with the trigger edge.
-    const naturalHeight = panel.getBoundingClientRect().height;
+    const naturalHeight = centerSelected ? panel.scrollHeight : panel.getBoundingClientRect().height;
     if (placement === "beside") {
       const top = Math.max(viewport.top, triggerRect.top);
       const left = Math.min(triggerRect.right + alignOffset, viewport.right - panelWidth - viewportPadding);
@@ -94,7 +104,7 @@ export function Dropdown({
     const spaceBelow = viewport.bottom - triggerRect.bottom - gap - viewportPadding;
     const spaceAbove = triggerRect.top - viewport.top - gap - viewportPadding;
     const openBelow =
-      spaceBelow >= Math.min(naturalHeight, 240) || spaceBelow >= spaceAbove;
+      spaceBelow >= (centerSelected ? naturalHeight : Math.min(naturalHeight, 240)) || spaceBelow >= spaceAbove;
     const maxHeight = Math.max(0, openBelow ? spaceBelow : spaceAbove);
     const visibleHeight = Math.min(naturalHeight, maxHeight);
     const preferredLeft =
@@ -115,7 +125,7 @@ export function Dropdown({
         );
 
     setPortalPosition({ left, top, maxHeight, maxWidth });
-  }, [align, alignOffset, open, placement, portal, width]);
+  }, [align, alignOffset, centerSelected, open, placement, portal, width]);
 
   useEffect(() => {
     if (!open) return;
@@ -131,17 +141,18 @@ export function Dropdown({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (centerSelected) e.stopPropagation();
       e.preventDefault();
       setOpen(false);
       focusTrigger();
     };
     window.addEventListener("pointerdown", onDown);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, centerSelected);
     return () => {
       window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, centerSelected);
     };
-  }, [focusTrigger, open]);
+  }, [centerSelected, focusTrigger, open]);
 
   useLayoutEffect(() => {
     if (!portal || !open) {

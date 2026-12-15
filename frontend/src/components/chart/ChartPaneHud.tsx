@@ -8,7 +8,8 @@ import { ExchangeLogo } from "./ExchangeLogo";
 import { cleanExchangeName, formatCleanSymbol } from "./exchangeDisplay";
 import { resolveChartPaneHudTone } from "./chartPaneHudColors";
 import { resolveChartBackgroundColor } from "./settings/chartSettingsOptions";
-import { fmtPrice } from "@/utils/format";
+import { fmtPrice, fmtVolume } from "@/utils/format";
+import { chartSettingsCopy } from "./settings/chartSettingsCopy";
 import type { Candle } from "@/types";
 
 export function ChartPaneHud({
@@ -17,7 +18,9 @@ export function ChartPaneHud({
   provider,
   providerSymbol,
   timeframe,
-  precision,
+  precision: sourcePrecision,
+  description,
+  candles,
   last,
   quote,
   buySellButtonsVisible,
@@ -29,6 +32,8 @@ export function ChartPaneHud({
   providerSymbol?: string;
   timeframe: string;
   precision: number;
+  description?: string;
+  candles: readonly Candle[];
   last?: Candle;
   quote?: { bid?: number; ask?: number; last?: number };
   buySellButtonsVisible: boolean;
@@ -37,9 +42,16 @@ export function ChartPaneHud({
   const language = useAtomValue(appLanguageAtom);
   const theme = useAtomValue(themeAtom);
   const chartSettings = useAtomValue(chartSettingsAtom);
+  const { status, scales } = chartSettings;
+  const precision = typeof scales.precision === "number" ? scales.precision : sourcePrecision;
   const legend = last;
+  const previous = legend && status.changeValuesVisible
+    ? candles[candles.lastIndexOf(legend) - 1]?.close : undefined;
+  const change = previous != null && legend ? legend.close - previous : undefined;
   const up = legend ? legend.close >= legend.open : true;
   const cleanSymbol = formatCleanSymbol(symbol, providerSymbol);
+  const title = !description || status.titleMode === "symbol" || cleanSymbol === description
+    ? cleanSymbol : status.titleMode === "full" ? cleanSymbol + " · " + description : description;
   const exchangeLabel = cleanExchangeName(exchange, provider);
   // The HUD is painted straight onto the chart canvas, so its ink follows the
   // configured background rather than the terminal theme. A light terminal can
@@ -52,17 +64,23 @@ export function ChartPaneHud({
     <div
       data-chart-pane-hud
       className="chart-hud pointer-events-none absolute left-3 top-2 z-40 max-w-[calc(100%-5rem)] flex flex-wrap items-start gap-x-2 gap-y-1 overflow-hidden whitespace-nowrap rounded-none border-0 bg-transparent p-0 text-[12px] leading-[18px] shadow-none"
-      style={{ color: tone.ink }}
+      style={{
+        color: tone.ink,
+        backgroundColor: status.backgroundVisible
+          ? `color-mix(in srgb, ${resolveChartBackgroundColor(chartSettings, theme)} ${status.backgroundOpacity * 100}%, transparent)`
+          : "transparent",
+      }}
     >
-      <div className="flex items-center gap-1 text-[14px] leading-[18px]">
-        <ExchangeLogo provider={provider} exchange={exchange} size={14} />
-        <span className="font-normal tracking-[-0.01em]" style={{ color: tone.ink }}>{cleanSymbol}</span>
-        {exchangeLabel && <span>·</span>}
-        {exchangeLabel && <span>{exchangeLabel}</span>}
-        <span>·</span>
-        <span>{timeframe}</span>
-      </div>
-      {legend && (
+      {status.logoVisible && <ExchangeLogo provider={provider} exchange={exchange} size={14} />}
+      {status.titleVisible && (
+        <div className="flex items-center gap-1 text-[14px] leading-[18px]">
+          <span className="font-normal tracking-[-0.01em]">{title}</span>
+          <span>·</span>
+          <span>{timeframe}</span>
+          {exchangeLabel && <><span>·</span><span>{exchangeLabel}</span></>}
+        </div>
+      )}
+      {legend && status.valuesVisible && (
         <div
           className="flex items-center gap-1.5 text-[12px] font-normal leading-[18px]"
           style={{ color: up ? tone.bull : tone.bear }}
@@ -76,6 +94,15 @@ export function ChartPaneHud({
           <span className="font-normal" style={{ color: tone.muted }}>{translate(language, "chart.ohlc.close")}</span>
           <span className="tabular">{fmtPrice(legend.close, precision)}</span>
         </div>
+      )}
+      {change != null && previous != null && (
+        <span className="tabular" style={{ color: change >= 0 ? tone.bull : tone.bear }}>
+          {change > 0 && "+"}{fmtPrice(change, precision)}
+          {previous !== 0 && ` (${change > 0 ? "+" : ""}${(change / Math.abs(previous) * 100).toFixed(2)}%)`}
+        </span>
+      )}
+      {status.volumeVisible && legend && Number.isFinite(legend.volume) && (
+        <span>{chartSettingsCopy(language, "成交量")} {fmtVolume(legend.volume)}</span>
       )}
       {buySellButtonsVisible && (
         <div

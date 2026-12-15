@@ -60,7 +60,7 @@ test("every settings dictionary entry has all four translations and preserves pl
 
 test("static settings control labels are present in the translation dictionaries", () => {
   const directory = join(__dirname, "../../src/components/chart/settings");
-  for (const file of ["ChartSettingsTabContent.tsx", "ChartSettingsDialogShell.tsx"]) {
+  for (const file of ["ChartSettingsTabContent.tsx", "ChartSettingsDialogShell.tsx", "settingsSelectOptions.ts"]) {
     const source = readFileSync(join(directory, file), "utf8");
     const labels = [...source.matchAll(/(?:label|title|hint|suffix)\s*[=:]\s*["']([^"']+)["']/g),
       ...source.matchAll(/copy\(["']([^"']+)["']\)/g)];

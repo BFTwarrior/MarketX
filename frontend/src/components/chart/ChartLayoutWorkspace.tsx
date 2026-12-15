@@ -451,6 +451,8 @@ function ChartPaneRuntime({
         exchange={market?.exchange ?? ""}
         provider={market?.provider}
         providerSymbol={market?.providerSymbol}
+        description={market?.name}
+        candles={displayedCandles}
         timeframe={pane.timeframe}
         precision={market?.pricePrecision ?? 2}
         last={active && crosshair?.time != null

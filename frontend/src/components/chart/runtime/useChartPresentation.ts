@@ -13,6 +13,7 @@ import {
 } from "../settings/chartSettingsOptions";
 import {
   attachSeriesToPriceScale,
+  chartPriceScale,
   chartPriceScaleSide,
 } from "../chartPriceScaleSide";
 import { applyPriceToBarRatio } from "../chartPriceRatioLock";
@@ -128,19 +129,19 @@ export function useChartPresentation(
       chart.priceScale("left").applyOptions({ textColor: "transparent" });
       chart.applyOptions({ grid: { horzLines: { visible: false } } });
       const axisColors = chartColors(theme);
-      const configuredGrid = buildChartSettingsOptions(
+      const configured = buildChartSettingsOptions(
         chartSettings,
         theme,
         gridVisible,
-      ).chart.grid;
+      ).chart;
       const priceAxisGrid = resolveNativePriceGrid(
-        configuredGrid?.horzLines,
+        configured.grid?.horzLines,
         chartSettings.appearance.horzGridStyle,
       );
       ensureNativePriceAxis(
         candleSeries,
         () => ({
-          labelColor: axisColors.axisText,
+          labelColor: configured.layout?.textColor ?? axisColors.axisText,
           side: mainPriceScaleSide,
           fontSize: chartSettings.appearance.textSize,
           fontFamily: CHART_FONT_FAMILY,
@@ -181,10 +182,13 @@ export function useChartPresentation(
     const chart = chartRef.current;
     if (!chart || !ready) return;
     const crosshair = drawingCursorCrosshairOptions(theme, activeDrawingTool);
+    // Only override cursor visibility here. Colors, width, style and mode
+    // belong to the settings adapter and must survive tool changes.
     chart.applyOptions({
-      crosshair: timeLockActive
-        ? { ...crosshair, vertLine: { ...crosshair.vertLine, visible: false, labelVisible: false } }
-        : crosshair,
+      crosshair: {
+        vertLine: { visible: !timeLockActive && crosshair.vertLine.visible, labelVisible: !timeLockActive },
+        horzLine: { visible: crosshair.horzLine.visible },
+      },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDrawingTool, ready, theme, timeLockActive]);
@@ -205,7 +209,11 @@ export function useChartPresentation(
     applyRatio();
     const timeScale = chart.timeScale();
     timeScale.subscribeVisibleLogicalRangeChange(applyRatio);
-    return () => timeScale.unsubscribeVisibleLogicalRangeChange(applyRatio);
+    return () => {
+      timeScale.unsubscribeVisibleLogicalRangeChange(applyRatio);
+      // setVisibleRange disables auto-scaling. Release the manual range together with the lock.
+      if (chartRef.current === chart) chartPriceScale(chart, side)?.setAutoScale(true);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     chartSettings.scales.lockPriceToBarRatio,

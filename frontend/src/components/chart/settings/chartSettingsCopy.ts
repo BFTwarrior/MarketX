@@ -2,6 +2,13 @@ import type { AppLanguage } from "@/i18n/localization";
 import { CHART_SETTINGS_TRANSLATIONS } from "./chartSettingsTranslations";
 
 export const ENGLISH_COPY: Record<string, string> = {
+  "收益间隔": "Earnings breaks",
+  "收益": "Earnings",
+  "拆分": "Splits",
+  "股利": "Dividends",
+  "图表上直接显示买入和卖出按钮": "Show buy and sell buttons on the chart",
+  "交易日间隔": "Session breaks",
+  "价格标签和价格线": "Price labels and lines",
   "(UTC-5) 纽约": "(UTC-5) New York",
   "(UTC+0) 伦敦": "(UTC+0) London",
   "(UTC+8) 上海": "(UTC+8) Shanghai",

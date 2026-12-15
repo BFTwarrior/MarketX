@@ -170,7 +170,8 @@ export function PriceChart({
     marketSymbol?.provider === "mt5" ? sessionStatus : undefined,
   );
   const lastQuote = useAtomValue(marketQuoteAtom(symbol));
-  const precision = marketSymbol?.pricePrecision ?? 2;
+  const precision = typeof chartSettings.scales.precision === "number"
+    ? chartSettings.scales.precision : marketSymbol?.pricePrecision ?? 2;
   const optimizationDecision = getChartOptimizationDecision(candles.length);
   rt.derivedDataEnabled.current = optimizationDecision.derivedData;
   const mainPriceScaleSide = chartPriceScaleSide(chartSettings.scales.axisPosition);
@@ -402,6 +403,7 @@ export function PriceChart({
             <ChartContextMenu
               state={menu}
               symbol={symbol}
+              precision={precision}
               candles={candles}
               onClose={() => setMenu(null)}
               onLockTime={setLockedTime}
@@ -419,7 +421,7 @@ export function PriceChart({
           {interactive && axisMenu && rt.chart.current && (
             <ChartAxisContextMenu chart={rt.chart.current} state={axisMenu} quote={lastQuote} onClose={() => setAxisMenu(null)} />
           )}
-          {interactive && <ChartSettingsDialog market={marketSymbol} symbol={symbol} />}
+          {interactive && <ChartSettingsDialog chart={rt.chart.current} market={marketSymbol} symbol={symbol} quote={lastQuote} />}
         </>
       )}
     </div>

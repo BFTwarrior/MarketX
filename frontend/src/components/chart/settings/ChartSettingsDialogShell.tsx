@@ -61,6 +61,7 @@ export function ChartSettingsDialogShell({
         ref={dialogRef}
         style={dialogStyle}
         role="dialog"
+        data-settings-tab={activeTab}
         aria-modal="true"
         aria-labelledby="chart-settings-title"
         className={cn(

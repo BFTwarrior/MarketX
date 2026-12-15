@@ -1,5 +1,12 @@
 // Order: Japanese, Korean, Vietnamese, Traditional Chinese.
 export const CHART_SETTINGS_TRANSLATIONS: Record<string, readonly [string, string, string, string]> = {
+  "收益间隔": ["決算の区切り", "실적 구분선", "Khoảng cách kỳ báo cáo", "收益間隔"],
+  "收益": ["決算", "실적", "Thu nhập", "收益"],
+  "拆分": ["株式分割", "주식 분할", "Chia tách", "拆分"],
+  "股利": ["配当", "배당", "Cổ tức", "股利"],
+  "图表上直接显示买入和卖出按钮": ["チャートに売買ボタンを表示", "차트에 매수 및 매도 버튼 표시", "Hiển thị nút mua và bán trên biểu đồ", "直接在圖表上顯示買入和賣出按鈕"],
+  "交易日间隔": ["セッションの区切り", "세션 구분선", "Ngắt phiên", "交易日間隔"],
+  "价格标签和价格线": ["価格ラベルとライン","가격 라벨과 선","Nhãn giá và đường giá","價格標籤和價格線"],
   "交易": ["トレード","거래","Giao dịch","交易"],
   "商品": ["シンボル","종목","Mã","商品"],
   "成交量": ["出来高","거래량","Khối lượng","成交量"],
