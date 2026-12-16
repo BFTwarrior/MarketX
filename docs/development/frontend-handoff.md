@@ -1,6 +1,11 @@
 # Frontend handoff
 
-Updated 2026-12-13. Preserve the owner-authored X behavior, confirmed measurements, icons, axes and blue accent. Inspect source before changing implementation to satisfy inherited tests. The archive is supplemental.
+Updated 2026-12-16. Use the [read-only frontend](../../AGENTS.md#frontend-reference)
+and [migration inventory](../behavior/frontend-migration-map.md). Preserve
+confirmed measurements, icons, axes and blue accent. Check both implementations
+before changing behavior to satisfy inherited tests. Review skipped files
+under the [exception policy](../../AGENTS.md#exception-review-before-commit-or-merge).
+See [status](../../STATUS.md) for the verification dates and outstanding checks.
 
 ## Entry points
 

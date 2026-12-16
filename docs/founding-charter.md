@@ -3,6 +3,10 @@
 > 状态：已入新仓（`BFTwarrior/MarketX` 的 `docs/founding-charter.md`，与新仓
 > AGENTS.md 配套）。盘点基线为 2026-12-08 旧仓 HEAD `3b484e9`；其后旧仓
 > HEAD 推进至 `a18f976` 并以此版本改名归档。
+> 2026-12-16 更新：本文现行条款中的 X 指所有者旧项目的只读前端
+> `F:\项目\MT5-trading view（旧项目）\源码\MarketLens\frontend`。目录名沿用 MarketLens，外部上游仍排除。
+> 旧项目当前核对版本为 `a18f9762`，导入登记保留原始版本。历史决定以第九节后续修订为准。
+> 本文所称前端实现优先，仅适用于判断继承行为。所有者明确决定、已验证的 MarketX 改动和现行架构边界优先于旧版实现。
 > Core decision: Build the Rust kernel and project scaffold from scratch. Current
 > owner-authored X implementation code is the highest authority. Make a targeted
 > refactor to unify inconsistent styling while adapting it to Tauri/Rust. Preserve
@@ -87,13 +91,13 @@ TradingView 的图标、位置、尺寸与交互，只统一实际不一致的�
 | **Supporting — X tests and documentation** | Corroborate the current implementation and help identify behavior; they may be wrong or stale and never override code. |
 | Repository-local TradingView design-spec skill/reference | Measurement guide only; use it to compare measured details, but never to override current X implementation code. |
 | Grid-alignment findings (nativeTimeGrid, uniformDistribution; commits aeecbc7 / 4c65ae0) | Supporting engineering evidence for chart-grid behavior; verify claims against current X code. |
-| Archived repository and a18f976 | Supplemental behavior evidence only; it never outranks current X code or makes owner-authored X code upstream code. |
+| 旧项目版本 | 以所有者指定目录中的前端实现为准。历史快照用来追溯差异，旧后端不作为目标架构。 |
 | Pine 支持矩阵（docs/PINE_V6_SUPPORT_MATRIX.md 等） | Pine 引擎的范围基线 |
 | MT5 系列 runbook 与验证记录（docs/MT5_*、agent-evidence） | 执行链的坑位图，新实现逐项对照 |
 | AGENTS.md（现行版） | 工作纪律直接继承：gauntlet、EVIDENCE、无自动推送、行情红线 |
 | 数据库迁移 0001–0044 与数据模型 | 仅作数据模型参考；新 schema 从零建（已定，见第九节） |
 
-**明确不引入上游 MarketLens 代码、品牌、命名或设计习惯**。X 文件夹是所有者
+**明确不引入上游 MarketLens 代码、品牌、命名或设计习惯**。指定的旧项目前端是所有者
 自写的前端基线，应保留可兼容的实现。两套状态文件体系、old-coder 档案、
 DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
 
@@ -146,6 +150,14 @@ DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
   并行，互不替代。
 - 执行：新仓脚手架阶段就把行数检查加进 CI/gauntlet，超线直接红，不靠自觉。
 
+**豁免复核（2026-12-16）**：逐文件、逐规则核对内容和来源。目录名、扩展名、
+测试标记和继承关系均不能单独作为豁免依据。语言包与数据表中混入的手写业务逻辑
+按普通文件检查，生成物须能追溯生成器。测试只放宽文件上限，其他规则分别审查。
+历史登记须同时匹配唯一路径、SHA-256 和具体检查项。移动或修改后重新检查，
+不得批量登记、刷新哈希、扩大忽略范围或改名规避检查。新增或扩大豁免须经所有者
+明确批准并修订立项书。工具仍有整目录跳过的情况，提交前按 AGENTS.md 补查，
+记录路径、规则、依据、原因和复核条件。行数豁免不自动授予查重或命名豁免。
+
 ### 不堆积专款（2026-12-08 定）
 
 - **禁止补丁摞补丁**：出了 bug 或发现设计不对，修法是把出问题的那个文件/模块
@@ -167,7 +179,7 @@ DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
 - **仓内查重**：新代码内部重复率 **< 3%**，防在新仓里复制粘贴造轮子（与不堆积专款呼应）。
 - **豁免登记**：协议常量（MT5/交易所 API 字段）、接口与类型定义、测试场景
   （行为契约本应对齐）、i18n 数据 —— 这些"像"是合法对接，报备登记后不计，
-  但登记在案、可查可撤。X 中所有者自写的前端文件列入登记基线豁免，避免把与归档的相似度误判成
+  但登记在案、可查可撤。仅对已逐项登记的所有者自写前端文件适用对应的查重豁免，避免把与归档的相似度误判成
   上游复用；新写文件仍执行跨仓查重。
 
 ### 规则底层化专款（2026-12-08 定）
@@ -435,7 +447,7 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
 
 
 - 2026-12-09 **开发工具隔离**：开发期工具独立维护，应用运行和发布包不得依赖这些工具。
-- 2026-12-09 **X frontend ownership and migration (latest)**: The owner clarified
+- 2026-12-09 **X frontend ownership and migration (historical path, updated 2026-12-16)**: The owner clarified
   that MarketLens is the upstream project and the frontend in
   the reference X directory is owner-authored. X remains read-only; changes
   are made in the MarketX workspace. Current owner-authored X implementation
@@ -450,12 +462,16 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
   measurement guide only, and the archived upstream is supplemental only. Keep
   X's blue accent (#2962ff); violet is not the primary or brand color. Preserve
   the distinct verified disabled/gray and fully hidden states. MarketLens is not
-  a code, brand, or style source. This decision takes precedence over conflicting
-  entries in the current AGENTS.md and this charter.
+  a code, brand, or style source. The 2026-12-16 decision below updates the reference location and scope.
 
 - 2026-12-09 **Frontend-only phase scope**: For this milestone, complete the
   frontend only. Do not implement a Rust backend or market-data service today.
   The Vite/Edge preview must not fabricate candles or quotes.
+
+- 2026-12-16 **前端参考与豁免复核**：以本文件开头的只读目录为现行前端来源，
+  旧版 X 路径仅供追溯。保留已确认的新项目行为与架构边界。旧项目版本变化
+  不会自动更新历史豁免。执行第四节逐文件复核要求。所有者长期授权通过验证和审查
+  的本地提交，推送仍须明确授权和独立敏感信息检查。
 
 **待拍板**
 

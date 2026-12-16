@@ -1,6 +1,6 @@
 # Market Data Behavior Specification
 
-Scope: this document records target architecture rules and verified market-data behavior from the legacy archive as candidate requirements. The legacy implementation is evidence only; do not copy its code or transport layer.
+Scope: this document records target architecture rules and verified market-data behavior from the legacy archive as candidate requirements. Use the owner's frontend for existing behavior. Keep the target transport boundary below.
 
 ## Target boundary
 
@@ -49,6 +49,6 @@ Scope: this document records target architecture rules and verified market-data 
 
 ## Source and version notes
 
-- Archive reference: `/root/MarketX-ci-fix` at `a18f976293398c5b8c03e2b7416f4096b4f7f169` (short ID `a18f976`).
-- Older reference: `Desktop/X`, HEAD `3b484e915b1856c615804b6e16b509f000c040f3` (short ID `3b484e9`).
-- The core `MarketDataService.ts`, `Mt5Provider.ts`, `useMarketData.ts`, `useQuote.ts`, `marketDataStore.ts`, and symbol/timeframe tests audited here match between X and a18f976 after line-ending normalization. The Binance fallback differs: X calls its REST endpoint directly; a18f976 uses the shared `fetchBinanceKlinePage` helper. The explicit same-origin history-route tests are present in a18f976 and absent from X. The three watchlist projection, quote-selection, and availability tests are also a18f976-only.
+- The [reference frontend](frontend-migration-map.md) was at `a18f9762` on 2026-12-16. Its Next routes and Go services remain outside the target runtime.
+- The earlier inventory used `3b484e9`. Its Binance fallback called REST directly. The later reference uses `fetchBinanceKlinePage` in both BinanceProvider and HistoricalDataService. MarketX at `eb4908b` does not call that helper in those files.
+- The later reference includes same-origin history checks and watchlist projection, quote-selection and availability tests. See the migration inventory before claiming equivalent coverage.

@@ -19,6 +19,10 @@ npm run dev
 
 在 frontend 目录运行 `npm run build` 和 `npm test`。在仓库根目录运行 `npm run test:guardrails` 及 `npm run guardrails`。开发者的本地浏览器工具不随应用分发，普通预览不需要安装这些工具。
 
+## 前端参考
+
+本机只读参考目录为 `F:\项目\MT5-trading view（旧项目）\源码\MarketLens\frontend`。新项目的开发和验证均在 MarketX 中进行。参考版本、迁移差异及验证范围见下方项目资料。
+
 ## 项目资料
 
 - [当前状态与验收范围](STATUS.md)

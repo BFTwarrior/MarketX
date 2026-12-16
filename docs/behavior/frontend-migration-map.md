@@ -1,26 +1,35 @@
 # Frontend migration map
 
-Current owner-authored X implementation code is the highest authority for
-frontend behavior and visual design. Tests and documentation are supporting
-evidence and may be wrong or stale; the repository-local TradingView design-spec
-skill/reference is only a measurement guide and cannot override current code.
-If a test conflicts with code, follow the code and correct the test after
-confirming the discrepancy. Do not change code merely to satisfy an unverified
-test. This is a targeted refactor to unify inconsistent styling, preserving
-owner-compared icons and their pixel placement, verified behavior, and existing
-visual design, including X's current blue accent (#2962ff). Violet is not the
-primary or brand color. The archived upstream snapshot a18f976 is supplemental
-evidence only; MarketLens is not a source for code or visual conventions.
+## Reference and migration inventory
 
-The source paths below are relative to X/frontend/src; test paths are relative
-to X/frontend/tests. The full X source, tests, and public assets are now present
-under MarketX's frontend workspace. The Vite entry mounts X's desktop terminal,
+Use the owner's read-only frontend at `F:\项目\MT5-trading view（旧项目）\源码\MarketLens\frontend`.
+Here X means this frontend. Source and test paths below are relative to its
+`src` and `tests` directories. See [reference rules](../../AGENTS.md#frontend-reference).
+Follow confirmed owner decisions and compare current implementations before
+changing behavior. Preserve measured icons, placement and blue accent (#2962ff).
+
+On 2026-12-16 the old checkout was at `a18f9762`. The earlier inventory
+used `3b484e9`. Comparing tracked reference paths with the MarketX working
+tree at `eb4908b` found these paths absent under their original names:
+
+| Area | Reference paths | Paths to reconcile |
+| --- | ---: | --- |
+| src | 777 | components/chart/exchangeLogoAssets.ts, components/chart/nativeTimeGrid.ts, services/market-data/publicExchangeUpstream.ts |
+| tests | 473 | chart/exchangeLogoAssets.test.ts, chart/nativeTimeGrid.test.ts, market-data/monthlyVolumeRanking.test.ts, market-data/publicExchangeData.test.ts, watchlist/watchlistAvailability.test.ts, watchlist/watchlistProjection.test.ts, watchlist/watchlistQuoteSelection.test.ts |
+| public | 8 | exchanges/binance.svg |
+
+Check for replacements, renamed files and deliberate exclusions before
+claiming parity or importing anything. This inventory compares paths only.
+Do not restore the legacy proxy or backend.
+
+## Runtime boundary
+
+The Vite entry mounts X's desktop terminal,
 toolbars, drawing rail, sidebars, chart, and dialogs through a Vite-only wrapper
 and X's globals.css. The wrapper omits GlobalRuntime and its backend/auth/data
 bootstrap; an uninitialized workspace remains empty and no market bars or quotes
 are fabricated. This is a frontend-only phase: do not implement a backend today.
-The native Tauri window has not been built in WSL because Cargo is unavailable
-there; the frontend is being previewed through Vite and Edge. In development,
+Native Tauri validation is outside this milestone. In development,
 when no explicit API base is configured, legacy API requests stay on the Vite
 origin, where no API handler is installed; they do not reach localhost:8080.
 
@@ -28,11 +37,11 @@ origin, where no API handler is installed; they do not reach localhost:8080.
 
 - **Workspace and chart controls:** `components/Terminal.tsx`, `components/layout/`, `components/toolbar/`, `components/chart/settings/`. Scenarios: `browser/chartLayoutWorkspace.spec.ts`, `browser/chartAxisContextMenus.spec.ts`, `browser/chartTimeNavigationBehavior.spec.ts`, `browser/chartSettingsDialog.spec.ts`, `browser/chartStyleMenu.spec.ts`.
 - **Symbols, intervals, history, realtime:** `hooks/useMarketData.ts`, `hooks/useQuote.ts`, `services/market-data/`, `components/toolbar/TimeframeSelector.tsx`. Verified candidate behaviors and caveats are summarized in `docs/behavior/market-data.md`; representative tests include `chart/marketSymbols.test.ts`, `chart/chartTimeframePersistence.test.ts`, `chart/historyPolicy.test.ts`, `chart/mt5HistoryFreshness.test.ts`, `market-data/timeframeAggregation.test.ts`, and `market-data/binanceProvider.test.ts`.
-- **Watchlist:** `components/watchlist/`; see `watchlist/watchlistSort.test.ts`, `watchlist/watchlistProjection.test.ts` (`a18f976` only), and `chart/marketDataStoreSubscriptions.test.ts`. The behavior spec records provider-qualified lookup, row-level subscriptions, optional quote fields, and stable quote sorting.
+- **Watchlist:** `components/watchlist/`; see `watchlist/watchlistSort.test.ts`, `watchlist/watchlistProjection.test.ts` (old checkout only), and `chart/marketDataStoreSubscriptions.test.ts`. The behavior spec records provider-qualified lookup, row-level subscriptions, optional quote fields, and stable quote sorting.
 - **Chart runtime and drawings:** `components/chart/runtime/`, `components/chart/interaction/`, `components/chart/drawing/engine/`, `components/chart/drawing/interaction/`, `components/chart/drawing/renderer/`, `components/chart/drawing/settings/`, and `components/chart/drawing/tools/plugins/`. See `browser/chartGridZoom.spec.ts`, `browser/chartHoverFeedback.spec.ts`, `browser/chartViewportSync.spec.ts`, `drawing/adapterBehavior.test.ts`, `drawing/allToolAdapterContract.test.ts`, `drawing/creationGesture.test.ts`, `drawing/drawingCoordinates.test.ts`, `drawing/selectionSession.test.ts`, `drawing/transformSession.test.ts`, `drawing/commandHistory.test.ts`, `drawing/drawingCodec.test.ts`, and `browser/drawingInteractions.spec.ts`.
 - **Replay, alerts, Pine, trade, dialogs:** modules are under `components/replay/`, `components/alerts/`, `components/pine/`, `components/trade/`, `components/settings/`, and `components/ui/`. Representative evidence: `browser/replayToolbarParity.spec.ts`, `alerts/alertConditions.test.ts`, `architecture/pineIndicatorBoundary.test.ts`, `trade/orderTicketInteraction.test.ts`, `ui/colorPickerModel.test.ts`, `ui/localization.test.ts`, and `ui/nativeDialogBoundary.test.ts`.
 
-Current X implementation code remains the behavior and visual authority.
+Use X to verify inherited behavior within the reference rules above.
 Tests, X documentation, and archive scenarios are supporting evidence and may
 be wrong or stale. Compare conflicts against current code; after confirming a
 test discrepancy, correct the test rather than changing code to satisfy an
@@ -44,7 +53,7 @@ candlestick patterns without forcing a wholesale reshuffle of X's implementation
 
 ## Proposed dependency order
 
-1. Source already imported; inventory/map dependencies and runtime boundaries without dropping modules.
+1. Reconcile the inventory above and map dependencies and runtime boundaries without dropping modules.
 2. In a later owner-authorized backend phase, keep the Tauri shell command
    boundary and adapt the Next.js entry and browser-only assumptions in thin
    slices. Backend work is out of scope for the current frontend milestone.
@@ -66,4 +75,4 @@ candlestick patterns without forcing a wholesale reshuffle of X's implementation
 
 ## Current Vite preview data boundary
 
-The ordinary Vite route mounts X's terminal without backend/auth bootstrap and without generated candles or quotes. The explicit development query `?marketxPreview=binance-ethusdt` loads 100 real Binance ETHUSDT 15-minute candles from the public Binance market-data host. A display-only gate exposes that nonempty series in the mounted chart pane while `workspaceReady` remains false; history/auth/backend startup stays disabled. Edge verified the candles and both axes. The inherited X axis-density modules and formulas are unchanged.
+The ordinary Vite route mounts X's terminal without backend/auth bootstrap and without generated candles or quotes. The explicit development query `?marketxPreview=binance-ethusdt` loads 100 real Binance ETHUSDT 15-minute candles from the public Binance market-data host. A display-only gate exposes that nonempty series in the mounted chart pane while `workspaceReady` remains false; history/auth/backend startup stays disabled. Edge verified the candles and both axes. See [status](../../STATUS.md) for axis checks and their limits.

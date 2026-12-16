@@ -2,15 +2,17 @@
 
 ## Reference and target boundary
 
-Current owner-authored X implementation code is the highest authority for existing
-chart behavior and visual design. Tests and documentation are supporting evidence
+Use X to establish inherited chart behavior and visual design. Explicit owner
+decisions, verified MarketX changes and the current architecture take precedence. Tests and documentation are supporting evidence
 and may be wrong or stale. If a test conflicts with current code, follow the code
 and correct the test after confirming the discrepancy; do not change code merely
 to satisfy an unverified test. This is a targeted refactor to unify inconsistent
 styling, preserving owner-compared icons and their pixel placement, verified
 behavior, and existing visual design. The repository-local TradingView design-spec
-skill/reference is a measurement guide only. The archived a18f976 snapshot is
-supplemental evidence only.
+skill/reference is a measurement guide only. The [reference frontend](frontend-migration-map.md) is the owner's old
+checkout at `a18f9762` as of 2026-12-16. X denotes that frontend in the
+current guidance. Paths starting with `frontend/` refer to the old repository
+root when citing inherited evidence. Verify their current equivalents.
 
 The target shell presents chart state and input. Follow [AGENTS.md](../../AGENTS.md) and the [founding charter](../founding-charter.md) for the Rust/kernel boundary and Tauri `invoke` interface. Do not carry over legacy Go/HTTP routes or the old browser-storage key as target interfaces. Market-data transport belongs to the shared [market-data contract](market-data.md); chart components consume its current series projection.
 
@@ -27,15 +29,15 @@ Primary implementation evidence: `frontend/src/services/api/resources/timeNaviga
 ### Range-shortcut behavior and evidence conflict
 
 Current X code resolves range shortcuts with timeframe null and applies only the
-visible time range. X/frontend/src/services/api/resources/timeNavigationApi.ts
+visible time range. frontend/src/services/api/resources/timeNavigationApi.ts
 defines that null-timeframe contract and the local resolver returns null;
-X/frontend/src/components/chart/ChartTimeToolbar.tsx applies the viewport without
+frontend/src/components/chart/ChartTimeToolbar.tsx applies the viewport without
 switching the series. The unit test
-X/frontend/tests/chart/timeNavigationShortcutTimeframe.test.ts corroborates this.
+frontend/tests/chart/timeNavigationShortcutTimeframe.test.ts corroborates this.
 
 The older CHART_TIME_NAVIGATION_ARCHITECTURE.md claim that 1Y changes timeframe is
 stale relative to current code. The browser scenario
-X/frontend/tests/browser/chartTimeNavigationBehavior.spec.ts has a switch-oriented
+frontend/tests/browser/chartTimeNavigationBehavior.spec.ts has a switch-oriented
 title and a response fixture with timeframe metadata, but its assertions do not
 verify that the selected chart timeframe changes. Treat those documents and tests
 as supporting evidence, not authority. The mismatch is confirmed against current
@@ -69,13 +71,13 @@ preserved in [owner-authored references](owner-authored-reference/).
   `frontend/tests/chart/chartVisualProfile.test.ts:40-46,118-139`,
   `frontend/tests/browser/desktopOverlayRegression.spec.ts:236-245`, and
   [chart visual profile](owner-authored-reference/chart-visual-profile.md#5-main-chart-rules).
-- **Visible disabled versus fully hidden:** unsupported timeframe rows remain visible but disabled (`X/frontend/docs/CHART_TIME_NAVIGATION_ARCHITECTURE.md:209-211`). Unchecked Fibonacci level rows remain visible and can be enabled or edited (`X/frontend/docs/FIBONACCI_TOOLS_MAINTENANCE.md:71-76`). By contrast, the legacy `fib` drawing id stays supported for existing objects but is omitted from creation menus; it is contract-only in the snapshot matrix (`X/frontend/docs/FIBONACCI_TOOLS_MAINTENANCE.md:18-19`; [snapshot matrix](owner-authored-reference/drawing-tools-visual-snapshot-matrix.md#correctness-boundary), especially lines 72-75). These sources specify availability semantics, not a shared disabled gray token.
-- **Hover-only UI:** indicator legend controls stay hidden until hover/focus, and a pane legend stays hidden until the pane has non-zero measured height (`X/frontend/docs/CHART_VISUAL_PROFILE.md:193-216`). Preserve this visibility behavior while keeping the chart geometry measurement stable.
-- **Drawing visibility and lock:** Hide selected/all changes `visible` state and undo restores it (`frontend/tests/browser/drawingInteractions.spec.ts:647-663`). The owner selection note says locked drawings are dimmed (`X/frontend/docs/SELECTION_ENGINE.md:50-55`), while the browser test checks lock state and undo only (`frontend/tests/browser/drawingInteractions.spec.ts:642-645`). These are supporting claims; current X drawing code decides the actual visual state. Preserve that implementation and correct tests only after confirming a conflict with code.
-- **Toolbar:** cursor click activates immediately; grouped tools allow one flyout at a time; choosing a tool closes it and updates the active icon; outside/right-click/Escape closes the flyout. Last-used icon is session-only, and the color grid appears on group hover (`X/frontend/docs/TOOLBAR_BEHAVIOR.md:5-44`; [copied toolbar reference](owner-authored-reference/drawing-toolbar-behavior.md)). The source note is dated 2026-06-26, so do not carry over its old per-group item counts without checking the current manifest.
+- **Visible disabled versus fully hidden:** unsupported timeframe rows remain visible but disabled (`frontend/docs/CHART_TIME_NAVIGATION_ARCHITECTURE.md:209-211`). Unchecked Fibonacci level rows remain visible and can be enabled or edited (`frontend/docs/FIBONACCI_TOOLS_MAINTENANCE.md:71-76`). By contrast, the legacy `fib` drawing id stays supported for existing objects but is omitted from creation menus; it is contract-only in the snapshot matrix (`frontend/docs/FIBONACCI_TOOLS_MAINTENANCE.md:18-19`; [snapshot matrix](owner-authored-reference/drawing-tools-visual-snapshot-matrix.md#correctness-boundary), especially lines 72-75). These sources specify availability semantics, not a shared disabled gray token.
+- **Hover-only UI:** indicator legend controls stay hidden until hover/focus, and a pane legend stays hidden until the pane has non-zero measured height (`frontend/docs/CHART_VISUAL_PROFILE.md:193-216`). Preserve this visibility behavior while keeping the chart geometry measurement stable.
+- **Drawing visibility and lock:** Hide selected/all changes `visible` state and undo restores it (`frontend/tests/browser/drawingInteractions.spec.ts:647-663`). The owner selection note says locked drawings are dimmed (`frontend/docs/SELECTION_ENGINE.md:50-55`), while the browser test checks lock state and undo only (`frontend/tests/browser/drawingInteractions.spec.ts:642-645`). These are supporting claims; current X drawing code decides the actual visual state. Preserve that implementation and correct tests only after confirming a conflict with code.
+- **Toolbar:** cursor click activates immediately; grouped tools allow one flyout at a time; choosing a tool closes it and updates the active icon; outside/right-click/Escape closes the flyout. Last-used icon is session-only, and the color grid appears on group hover (`frontend/docs/TOOLBAR_BEHAVIOR.md:5-44`; [copied toolbar reference](owner-authored-reference/drawing-toolbar-behavior.md)). The source note is dated 2026-06-26, so do not carry over its old per-group item counts without checking the current manifest.
 
-X and `a18f976` contain identical copies of the selected profile, matrix, toolbar, and current-price evidence; the chart-text evidence differs only by line endings. X remains the primary owner baseline. The current-price supersession and the countdown/width inconsistencies above must remain explicit during implementation.
+## Historical comparison of 3b484e9 and a18f976
 
-## X and archive comparison
+The two snapshots contain identical copies of the selected profile, matrix, toolbar, and current-price evidence; the chart-text evidence differs only by line endings. The current-price supersession and the countdown/width inconsistencies above must remain explicit during implementation.
 
-The cited chart/layout, viewport, time-navigation, drawing-engine, and tool-registry documents are present in X and a18f976. The selected chart viewport, drawing interaction, handle, settings, and shortcut tests were also present in both with matching behavior; the timeframe-persistence test differed only in line endings. No a18f976-only behavior was identified in this evidence set. The shortcut-rule conflict above is already present in X and remains unresolved in the archive.
+The cited chart/layout, viewport, time-navigation, drawing-engine, and tool-registry documents are present in both snapshots. The selected chart viewport, drawing interaction, handle, settings, and shortcut tests were also present in both with matching behavior; the timeframe-persistence test differed only in line endings. No a18f976-only behavior was identified in this evidence set. The shortcut-rule conflict above is already present in both snapshots.

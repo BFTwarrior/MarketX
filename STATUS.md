@@ -1,8 +1,25 @@
 # Project status
 
-Updated 2026-12-13. The current milestone covers the owner-authored X frontend, the Edge preview and frontend tests. Native Tauri integration, Rust services, execution and persistence remain outside this work.
+Updated 2026-12-16. The current milestone covers the owner-authored X frontend, the Edge preview and frontend tests. Native Tauri integration, Rust services, execution and persistence remain outside this work.
 
-## Frontend work plan
+## Changes since the December 13 verification
+
+Through `eb4908b`, the local branch includes chart context menus and symbol
+settings (`59e77f0`), object-tree visibility and drag interactions (`a522172`),
+reorder animation (`9fca2b7`) and display settings with disabled controls
+(`eb4908b`). The [error log](docs/development/error-log.md) records scoped
+checks for ratio locking, time zones and unsupported controls. Full regression
+and visual parity for these changes remain unconfirmed here.
+
+The [migration inventory](docs/behavior/frontend-migration-map.md) tracks
+11 old paths to reconcile. The December 16 size audit found eight matching
+legacy hard-limit exceptions. Directory exclusions still skip handwritten
+logic. Apply [manual review](AGENTS.md#exception-review-before-commit-or-merge)
+to skipped changes. The uncommitted `globals.css` inspected that day had
+1,133 lines and failed the hard limit. The committed copy at `eb4908b`
+matched the registered hash. Recheck the working tree before delivery.
+
+## Frontend work plan (December 13 snapshot)
 
 | Order | Area | Acceptance checks | State |
 | --- | --- | --- | --- |
@@ -17,7 +34,7 @@ Updated 2026-12-13. The current milestone covers the owner-authored X frontend, 
 
 Run builds, tests and Git in Ubuntu WSL from the repository root. Follow the [preview instructions](README.md) for a fresh checkout.
 
-## Verification
+## Verification recorded December 13, 2026
 
 | Check | Result |
 | --- | --- |
@@ -27,13 +44,13 @@ Run builds, tests and Git in Ubuntu WSL from the repository root. Follow the [pr
 | Chart subset | 35 passed. These are part of the inherited suite. |
 | Guardrails | 19 tests passed. The scan reported 0 errors, 14 file-length warnings and 1.64% line duplication. |
 
-## Panel verification and limits
+## December 13 panel verification and limits
 
 - The Edge reference showed a 300px content area and a 34px tab strip. The alarm text measured 260 × 48px and its button 88 × 34px. The log used a 120 × 120px palm illustration, a 16px gap and 16px text on 24px lines. The local icon uses TreePalm. The final reference capture timed out, so the silhouette is unverified.
 - The watchlist settings menu measured 222 × 603px. The title and symbol were readable in the checked view. Unsupported features use the chart context menu gray. Verify all themes, sizes and locales before claiming pixel parity.
 - Copy and move require eligible local, chart-only drawings and a visible initialized destination with the same symbol. Grouped and execution-bound drawings are excluded. Tests cover conflicts and write failures.
 
-## Limits
+## December 13 test and build limits
 
 - The retired Go Pine source tree accounts for 3 skips. The absent Next development proxy and server account for 8. None count as passes. See [test scope](docs/development/frontend-handoff.md).
 - The 38 Playwright browser specs and one operational MT5 API spec are separate and were not run. No live account or backend was provisioned.

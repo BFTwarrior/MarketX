@@ -38,13 +38,21 @@ follow day to day.
 - Crates: `marketx-core`, `marketx-pine`, `marketx-mt5`, `marketx-store`
   (kebab-case by layer). EA name: `MarketXExecutionEA`.
 
-## Frontend — owner-authored X baseline
+## Frontend reference
 
-- The reference X project contains the owner's own frontend work. It is
-  distinct from the upstream MarketLens project. Treat X as the primary source
-  and implementation baseline; do not describe X-authored code as upstream or
-  discard it because of its resemblance to TradingView. Treat Desktop/X as
-  read-only; make all edits in MarketX.
+- X in these instructions means the owner's read-only frontend at
+  `F:\项目\MT5-trading view（旧项目）\源码\MarketLens\frontend`.
+  In Ubuntu use `/mnt/f/项目/MT5-trading view（旧项目）/源码/MarketLens/frontend`.
+  Quote the path. Edit only the current MarketX checkout.
+- Verify the reference path, revision and relevant local changes before use.
+  The reference HEAD on 2026-12-16 was `a18f9762`. The original inventory
+  and legacy guardrail registration use `3b484e9`. Keep that provenance.
+  If the reference is unavailable, flag the gap instead of silently switching
+  sources. See the [migration map](docs/behavior/frontend-migration-map.md).
+- The local folder name MarketLens identifies the owner's old checkout.
+  The separate upstream project DEVfancybear/MarketLens remains excluded.
+  Preserve explicit owner decisions and verified MarketX changes when
+  comparing inherited behavior. Never restore an older behavior blindly.
 - Preserve X's aligned icons, chart appearance, measurements, pixel positions,
   tested interactions, existing components, and relevant owner-authored design
   and behavior notes when they fit the target shell. Follow verified rules such
@@ -63,26 +71,21 @@ follow day to day.
   skill as supporting references. If any reference conflicts with current X
   code or an owner-confirmed detail, follow the code/confirmed detail and
   review the conflicting reference. The skill is never the highest authority.
-  The archived project is supplemental evidence only.
 
 - Violet is explicitly rejected as the product's primary/brand color. Use the
   current X blue accent and measured TradingView-aligned values. The old
-  owner-authored X/frontend/design-system/marketlens/MASTER.md is historical
+  owner-authored frontend/design-system/marketlens/MASTER.md is historical
   where it prescribes violet as the brand or a 56px toolbar. Keep purple only
   for existing chart/data semantics that already assign it that role.
 - Adapt the existing frontend incrementally where Next.js, Go, HTTP, browser
   storage, or browser-only assumptions cross the new Tauri/Rust boundary.
   Reuse owner-authored code wherever compatible; shell/kernel communication
   remains through Tauri invoke.
-- MarketLens is the upstream project, not the source of X. Do not import its
-  code, branding, keys, or design conventions into MarketX. X's existing keys
-  are owner-authored; migrate their data explicitly when adopting the MarketX
-  namespace. The archive is supplemental behavior evidence; X is the primary
-  frontend reference.
+- Keep upstream code, branding, keys and design conventions out of MarketX.
+  Migrate existing owner-authored keys explicitly when changing namespaces.
 - New code follows the English naming rules below. Existing X code may retain
   its established identifiers unless a boundary migration requires a change.
-  Existing authored frontend files are registered for archive similarity and
-  legacy size checks; new files and substantive rewrites follow normal guardrails.
+  Only registered legacy exceptions apply, subject to the checks below.
 
 ## Task delegation and frontend visual acceptance
 
@@ -161,6 +164,33 @@ follow day to day.
   explained. In-repo duplication must stay **< 3%** (jscpd in CI).
 - Registered exemptions: protocol constants, interface/type definitions,
   test scenarios, and i18n data.
+
+## Exception review before commit or merge
+
+1. Inventory every changed or moved source file, including files skipped by
+   the scanner. Check actual contents, responsibilities, file and function
+   lengths, and duplication. Review line limits, duplication and naming
+   separately. An exception applies only to its documented check.
+2. A directory, suffix, test marker or old-project origin alone cannot
+   justify an exception. Verify generated output against its generator.
+   Restrict size exclusions to generated output, language packs, data or
+   constant tables and database migrations. Apply the 1,200-line ceiling
+   only to actual tests. Handwritten logic in mixed files follows ordinary
+   limits, including geometry, data processing, locale selection and DOM
+   updates. Separate data from logic by responsibility when needed.
+3. For legacy findings require one exact path, matching SHA-256 and the
+   specific finding code in `tools/guardrails/legacy-baseline.json`.
+   A move, content change or missing match invalidates that suppression.
+   Reassess the file under normal rules. Never refresh hashes, reclassify
+   files, broaden globs or raise thresholds to clear a failing check.
+4. The current scanner skips entire directories for size and duplication.
+   Manually review skipped changes and report uncovered checks until the
+   tooling is narrowed. Record the path, rule, evidence, reason and review
+   trigger for each claimed exception in task evidence. Explain any
+   401–800 line file's split decision. Resolve unjustified exceptions and
+   hard failures in scope before committing. Report unrelated blockers.
+   New or expanded exceptions require explicit owner approval and a
+   charter amendment. Never bulk-register an import.
 
 ## Mandatory skills
 
@@ -248,8 +278,8 @@ Guardrails are in place before the first business module is written.
   Git, builds, and tests. Windows paths are accessed through WSL mounts when
   needed. Windows is the first platform (MT5); do not spend founding-phase
   effort on cross-platform extras.
-- No automatic commit or push without the owner's instruction for that
-  change. Never `git add .` blindly; verify file inventories (sizes/hashes)
+- The owner's standing authorization covers verified local commits only.
+  Push only with explicit authorization after independent sensitive-data review. Never `git add .` blindly; verify file inventories (sizes/hashes)
   before pushing, and read back after pushing.
 - The owner is the first user and the quality baseline. When a rule in this
   file and the owner's direct instruction conflict, the owner's instruction
