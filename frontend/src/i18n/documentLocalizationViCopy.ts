@@ -1,0 +1,62 @@
+import { viLegacyCopyAtoH } from "./viLegacyCopyAtoH";
+import { viLegacyCopyItoP } from "./viLegacyCopyItoP";
+import { viLegacyCopyQtoZ } from "./viLegacyCopyQtoZ";
+
+/**
+ * Compatibility catalog for existing UI copy. New and frequently edited
+ * components should use `useI18n`; this boundary keeps legacy dialogs and
+ * accessibility attributes localized without translating market/user data.
+ */
+export const VI_UI_COPY: Readonly<Record<string, string>> = {
+  ...viLegacyCopyAtoH,
+  ...viLegacyCopyItoP,
+  ...viLegacyCopyQtoZ,
+  "Add symbol": "Thêm mã",
+  "Chart settings": "Cài đặt biểu đồ",
+  "Chg": "Thay đổi",
+  "Chg%": "Thay đổi %",
+  "Connecting": "Đang kết nối",
+  "Grid view (not available)": "Chế độ lưới (chưa khả dụng)",
+  "Hide indicator": "Ẩn chỉ báo",
+  "Indicator settings": "Cài đặt chỉ báo",
+  "Indicators": "Chỉ báo",
+  "Last": "Giá cuối",
+  "More": "Thêm",
+  "MT5 symbol catalog failed": "Tải danh mục mã MT5 thất bại",
+  "Object Tree": "Cây đối tượng",
+  "Open source code": "Mở mã nguồn",
+  "Remove indicator": "Xóa chỉ báo",
+  "Show indicator": "Hiện chỉ báo",
+  "Source unavailable": "Không có mã nguồn",
+  "Start Replay": "Bắt đầu Phát lại",
+  "Toggle watchlist": "Bật/tắt danh sách theo dõi",
+  "Common execution workspace · MT5 EA and native venue adapters": "Không gian khớp lệnh chung · MT5 EA và bộ kết nối sàn gốc",
+  "One MT5 terminal runs one account. Attach the same EA to every terminal to populate this list.": "Mỗi terminal MT5 chạy một tài khoản. Gắn cùng EA vào từng terminal để đưa tài khoản vào danh sách này.",
+  "Orders, positions and copy execution": "Lệnh, vị thế và sao chép giao dịch",
+  "Simulator ready": "Trình mô phỏng đã sẵn sàng",
+  "No open positions. Place an order or press B / S.": "Không có vị thế mở. Hãy đặt lệnh hoặc nhấn B / S.",
+  "Qty": "Khối lượng",
+  "market": "thị trường",
+  "limit": "giới hạn",
+  "stop": "dừng",
+  "Stop loss": "Cắt lỗ",
+  "Take profit": "Chốt lời",
+  "Risk %": "Rủi ro %",
+  "Size": "Khối lượng",
+  "Risk": "Rủi ro",
+  "Reward": "Lợi nhuận kỳ vọng",
+  "Buy": "Mua",
+  "Sell": "Bán",
+  "Close All": "Đóng tất cả",
+  "Market": "Thị trường",
+  "Markets": "Thị trường",
+  "Draw": "Vẽ",
+  "Tools": "Công cụ",
+  "Replay": "Phát lại",
+  "Chart": "Biểu đồ",
+  "Trade": "Giao dịch",
+  "Portfolio": "Danh mục",
+  "Menu": "Trình đơn",
+  "Move indicator legend. Use drag or arrow keys to move; Home resets the position.": "Di chuyển chú giải chỉ báo. Kéo hoặc dùng phím mũi tên; Home đặt lại vị trí.",
+  "Move chart actions. Use drag or arrow keys to move; Home resets the position.": "Di chuyển thanh thao tác biểu đồ. Kéo hoặc dùng phím mũi tên; Home đặt lại vị trí.",
+};

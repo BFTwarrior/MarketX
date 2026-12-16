@@ -22,6 +22,20 @@ Check for replacements, renamed files and deliberate exclusions before
 claiming parity or importing anything. This inventory compares paths only.
 Do not restore the legacy proxy or backend.
 
+### December 16 reconciliation against MarketX at f415ea3
+
+The 11 paths above remain absent under those names. Comparing the listed
+reference files to a18f9762 with CR at line ends ignored found no content
+differences. Keep these distinctions when planning acceptance work.
+
+| Reference group | Current evidence and disposition |
+| --- | --- |
+| nativeTimeGrid and its test | MarketX uses time-scale marks. The three cases in components/chart/runtime/useChartPresentation.test.ts check grid ownership, style and viewport preservation. Do not layer the old bar-index grid on top. |
+| exchangeLogoAssets, its test and binance.svg | components/chart/ExchangeLogo.tsx draws Binance inline. Conflicting provider and exchange names, fallback branding and icon parity still need checks. |
+| publicExchangeUpstream | The old helper launches curl via Node. It belongs outside the frontend. The browser path in services/market-data/publicExchangeData.ts still expects a same-origin handler. No live proxy was verified. |
+| monthlyVolumeRanking and publicExchangeData tests | The current ranking cache lacks the old algorithm-version check. Bitget history requests share the ordinary 1,000 limit while the old test expects a cap of 100. Verify the history cap, Reality turnover and ranking invalidation before claiming parity. |
+| Three watchlist tests | components/watchlist/watchlistProjection.test.ts covers section ordering, collapse, virtualization and quote sorting. Warm-cache reuse, linear membership checks, read-only bypass and exact provider lookup versus alias fallback still need dedicated coverage. |
+
 ## Runtime boundary
 
 The Vite entry mounts X's desktop terminal,

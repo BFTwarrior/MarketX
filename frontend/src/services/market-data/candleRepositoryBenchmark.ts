@@ -15,6 +15,13 @@ import {
   upsertCandleRepository,
 } from "./candleRepository";
 
+type BenchmarkState = {
+  repository: ReturnType<typeof createCandleRepository>;
+  repositoryFlat: MarketCandle[];
+  legacy: MarketCandle[];
+  targetLength: number;
+};
+
 function sharedReferences(
   previous: readonly MarketCandle[],
   next: readonly MarketCandle[],
@@ -28,94 +35,107 @@ function sharedChunks<T>(previous: readonly T[], next: readonly T[]) {
   return next.reduce((count, chunk) => count + Number(previousItems.has(chunk)), 0);
 }
 
-/** Development-only apples-to-apples legacy-array vs chunk-repository workload. */
-export function runCandleRepositoryBenchmark(candles: readonly MarketCandle[]) {
-  if (candles.length < 2) return;
-  const initialBars = Math.min(900, candles.length);
-  const targetLength = candles.length;
-  const initial = candles.slice(candles.length - initialBars);
-  let repository = createCandleRepository(initial, targetLength);
-  let repositoryFlat = materializeCandleRepository(repository);
-  let legacy = normalizeMarketCandleSeries(initial, targetLength);
-  const remaining = candles.length - initialBars;
+function benchmarkHistoryPrepends(
+  candles: readonly MarketCandle[],
+  state: BenchmarkState,
+  remaining: number,
+): void {
   const pageSize = Math.max(1, Math.ceil(remaining / 10));
   let cursor = remaining;
 
   while (cursor > 0) {
     const from = Math.max(0, cursor - pageSize);
     const history = candles.slice(from, cursor);
-    const previousRepository = repository;
-    const previousFlat = repositoryFlat;
-    const previousLegacy = legacy;
-    repository = measureChartPerformance(
+    const previousRepository = state.repository;
+    const previousFlat = state.repositoryFlat;
+    const previousLegacy = state.legacy;
+    state.repository = measureChartPerformance(
       "candle.repository.benchmark.prepend",
-      () => mergeHistoryIntoCandleRepository(repository, history, targetLength),
-      { historyCandles: history.length, existingCandles: repository.length },
+      () => mergeHistoryIntoCandleRepository(state.repository, history, state.targetLength),
+      { historyCandles: history.length, existingCandles: state.repository.length },
     );
-    repositoryFlat = measureChartPerformance(
+    state.repositoryFlat = measureChartPerformance(
       "candle.repository.benchmark.materialize",
-      () => materializeCandleRepository(repository),
-      { candles: repository.length, chunks: repository.chunks.length },
+      () => materializeCandleRepository(state.repository),
+      { candles: state.repository.length, chunks: state.repository.chunks.length },
     );
-    legacy = measureChartPerformance(
+    state.legacy = measureChartPerformance(
       "candle.legacy.benchmark.prepend",
-      () => mergeHistoryWithLiveCandles(history, legacy, targetLength),
-      { historyCandles: history.length, existingCandles: legacy.length },
+      () => mergeHistoryWithLiveCandles(history, state.legacy, state.targetLength),
+      { historyCandles: history.length, existingCandles: state.legacy.length },
     );
     incrementChartPerformanceCounter("benchmark.repository.prepends");
     incrementChartPerformanceCounter(
       "benchmark.repository.candleReferencesReused",
-      sharedReferences(previousFlat, repositoryFlat),
+      sharedReferences(previousFlat, state.repositoryFlat),
     );
     incrementChartPerformanceCounter(
       "benchmark.legacy.candleReferencesReused",
-      sharedReferences(previousLegacy, legacy),
+      sharedReferences(previousLegacy, state.legacy),
     );
     incrementChartPerformanceCounter(
       "benchmark.repository.chunksReused",
-      sharedChunks(previousRepository.chunks, repository.chunks),
+      sharedChunks(previousRepository.chunks, state.repository.chunks),
     );
     cursor = from;
   }
+}
 
-  const correctionCount = Math.min(10, repository.length);
+function benchmarkCorrections(state: BenchmarkState): void {
+  const correctionCount = Math.min(10, state.repository.length);
   for (let correction = 0; correction < correctionCount; correction += 1) {
-    const index = Math.floor(((correction + 1) * repository.length) / (correctionCount + 1));
-    const existing = repositoryFlat[index];
+    const index = Math.floor(((correction + 1) * state.repository.length) / (correctionCount + 1));
+    const existing = state.repositoryFlat[index];
     const corrected = { ...existing, close: existing.close + 0.001 * (correction + 1) };
-    const previousRepository = repository;
-    const previousFlat = repositoryFlat;
-    const previousLegacy = legacy;
-    repository = measureChartPerformance(
+    const previousRepository = state.repository;
+    const previousFlat = state.repositoryFlat;
+    const previousLegacy = state.legacy;
+    state.repository = measureChartPerformance(
       "candle.repository.benchmark.correction",
-      () => upsertCandleRepository(repository, corrected, targetLength),
-      { candles: repository.length, index },
+      () => upsertCandleRepository(state.repository, corrected, state.targetLength),
+      { candles: state.repository.length, index },
     );
-    repositoryFlat = measureChartPerformance(
+    state.repositoryFlat = measureChartPerformance(
       "candle.repository.benchmark.materialize",
-      () => materializeCandleRepository(repository),
-      { candles: repository.length, chunks: repository.chunks.length },
+      () => materializeCandleRepository(state.repository),
+      { candles: state.repository.length, chunks: state.repository.chunks.length },
     );
-    legacy = measureChartPerformance(
+    state.legacy = measureChartPerformance(
       "candle.legacy.benchmark.correction",
-      () => upsertMarketCandleIntoSeries(legacy, corrected, targetLength),
-      { candles: legacy.length, index },
+      () => upsertMarketCandleIntoSeries(state.legacy, corrected, state.targetLength),
+      { candles: state.legacy.length, index },
     );
     incrementChartPerformanceCounter("benchmark.repository.corrections");
     incrementChartPerformanceCounter(
       "benchmark.repository.candleReferencesReused",
-      sharedReferences(previousFlat, repositoryFlat),
+      sharedReferences(previousFlat, state.repositoryFlat),
     );
     incrementChartPerformanceCounter(
       "benchmark.legacy.candleReferencesReused",
-      sharedReferences(previousLegacy, legacy),
+      sharedReferences(previousLegacy, state.legacy),
     );
     incrementChartPerformanceCounter(
       "benchmark.repository.chunksReused",
-      sharedChunks(previousRepository.chunks, repository.chunks),
+      sharedChunks(previousRepository.chunks, state.repository.chunks),
     );
   }
+}
 
-  incrementChartPerformanceCounter("benchmark.repository.finalCandles", repository.length);
-  incrementChartPerformanceCounter("benchmark.repository.finalChunks", repository.chunks.length);
+/** Development-only apples-to-apples legacy-array vs chunk-repository workload. */
+export function runCandleRepositoryBenchmark(candles: readonly MarketCandle[]) {
+  if (candles.length < 2) return;
+  const initialBars = Math.min(900, candles.length);
+  const targetLength = candles.length;
+  const initial = candles.slice(candles.length - initialBars);
+  const state: BenchmarkState = {
+    repository: createCandleRepository(initial, targetLength),
+    repositoryFlat: [],
+    legacy: normalizeMarketCandleSeries(initial, targetLength),
+    targetLength,
+  };
+  state.repositoryFlat = materializeCandleRepository(state.repository);
+  benchmarkHistoryPrepends(candles, state, candles.length - initialBars);
+  benchmarkCorrections(state);
+  incrementChartPerformanceCounter("benchmark.repository.finalCandles", state.repository.length);
+  incrementChartPerformanceCounter("benchmark.repository.finalChunks", state.repository.chunks.length);
 }

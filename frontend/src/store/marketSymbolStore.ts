@@ -56,6 +56,56 @@ export function useMarketSymbol(symbol: string): MarketSymbol | undefined {
   return getMarketSymbol(symbol);
 }
 
+function buildMarketSymbolCatalog(snapshot: Mt5SymbolSnapshot): MarketSymbol[] {
+  const streamSymbols = new Set(
+    snapshot.streamSymbols.map((symbol) => symbol.trim().toUpperCase()),
+  );
+  return snapshot.symbols
+    .filter((symbol) => symbol.name.trim())
+    .map((symbol) =>
+      marketSymbolFromMt5(symbol, streamSymbols.has(symbol.name.toUpperCase())),
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function includeDevelopmentPreview(symbols: MarketSymbol[]): MarketSymbol[] {
+  if (process.env.NODE_ENV !== "development") return symbols;
+  return [
+    ...symbols.filter((symbol) => symbol.id !== BINANCE_BTCUSDT_PREVIEW.id),
+    { ...BINANCE_BTCUSDT_PREVIEW },
+  ];
+}
+
+function resolveNextCatalogSymbol(
+  currentSymbol: string,
+  snapshot: Mt5SymbolSnapshot,
+  symbols: MarketSymbol[],
+): string | undefined {
+  const liveSymbolIds = snapshot.streamSymbols
+    .map((symbol) => symbol.trim().toUpperCase())
+    .filter((symbol) => getMarketSymbol(symbol));
+  const currentMeta = currentSymbol ? getMarketSymbol(currentSymbol) : undefined;
+  const firstStreamSymbol =
+    snapshot.streamSymbols
+      .map((symbol) => symbol.trim().toUpperCase())
+      .find((symbol) => getMarketSymbol(symbol)) ??
+    symbols.find((symbol) => symbol.streamable)?.id ??
+    symbols[0].id;
+  const currentCanStream =
+    currentMeta && (currentMeta.provider !== "mt5" || currentMeta.streamable);
+  const resolvedCurrentSymbol = currentSymbol
+    ? resolveCatalogMarketSymbolId(currentSymbol, symbols)
+    : undefined;
+  const preferredStreamSymbol = pickPreferredStreamSymbol(liveSymbolIds);
+  const normalizedCurrentSymbol = currentSymbol.trim().toUpperCase();
+  return resolvedCurrentSymbol &&
+    resolvedCurrentSymbol !== normalizedCurrentSymbol
+    ? resolvedCurrentSymbol
+    : !currentCanStream
+    ? preferredStreamSymbol || firstStreamSymbol
+    : undefined;
+}
+
 /** Fill every catalog Binance spot symbol with its exchange tick size. */
 async function hydrateCatalogTickSizes(
   publish: (symbols: MarketSymbol[]) => void,
@@ -74,60 +124,21 @@ export const refreshMt5SymbolCatalogAtom = atom(null, async (get, set) => {
     const snapshot = await getMt5Symbols();
     set(mt5SymbolSnapshotAtom, snapshot);
 
-    const streamSymbols = new Set(
-      snapshot.streamSymbols.map((symbol) => symbol.trim().toUpperCase()),
-    );
-    const symbols = snapshot.symbols
-      .filter((symbol) => symbol.name.trim())
-      .map((symbol) =>
-        marketSymbolFromMt5(symbol, streamSymbols.has(symbol.name.toUpperCase())),
-      )
-      .sort((a, b) => a.id.localeCompare(b.id));
+    const symbols = buildMarketSymbolCatalog(snapshot);
 
     if (symbols.length > 0) {
-      const registeredSymbols =
-        process.env.NODE_ENV === "development"
-          ? [
-              ...symbols.filter(
-                (symbol) => symbol.id !== BINANCE_BTCUSDT_PREVIEW.id,
-              ),
-              { ...BINANCE_BTCUSDT_PREVIEW },
-            ]
-          : symbols;
+      const registeredSymbols = includeDevelopmentPreview(symbols);
       replaceMarketSymbols(registeredSymbols);
       set(marketSymbolsAtom, getAllMarketSymbols());
       set(
         sanitizeWatchlistsForCatalogAtom,
         getAllMarketSymbols().map((symbol) => symbol.id),
       );
-      const liveSymbolIds = snapshot.streamSymbols
-        .map((symbol) => symbol.trim().toUpperCase())
-        .filter((symbol) => getMarketSymbol(symbol));
-
-      const currentSymbol = get(symbolAtom);
-      const currentMeta = currentSymbol
-        ? getMarketSymbol(currentSymbol)
-        : undefined;
-      const firstStreamSymbol =
-        snapshot.streamSymbols
-          .map((symbol) => symbol.trim().toUpperCase())
-          .find((symbol) => getMarketSymbol(symbol)) ??
-        symbols.find((symbol) => symbol.streamable)?.id ??
-        symbols[0].id;
-      const currentCanStream =
-        currentMeta && (currentMeta.provider !== "mt5" || currentMeta.streamable);
-      const resolvedCurrentSymbol = currentSymbol
-        ? resolveCatalogMarketSymbolId(currentSymbol, symbols)
-        : undefined;
-      const preferredStreamSymbol = pickPreferredStreamSymbol(liveSymbolIds);
-      const normalizedCurrentSymbol = currentSymbol.trim().toUpperCase();
-      const nextSymbol =
-        resolvedCurrentSymbol &&
-        resolvedCurrentSymbol !== normalizedCurrentSymbol
-          ? resolvedCurrentSymbol
-          : !currentCanStream
-          ? preferredStreamSymbol || firstStreamSymbol
-          : undefined;
+      const nextSymbol = resolveNextCatalogSymbol(
+        get(symbolAtom),
+        snapshot,
+        symbols,
+      );
       if (nextSymbol) {
         set(setSymbolAtom, nextSymbol);
       }

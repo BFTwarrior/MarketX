@@ -24,6 +24,15 @@ The duplicate line ratio with test and locale directories included was 2.49%.
 See [guardrail instructions](AGENTS.md#running-the-checks) for local archive
 comparison and graph validation. These results exclude parallel working edits.
 
+## December 16 frontend refactoring
+
+The isolated tree splits drawing geometry, persistence and tests, chart and
+replay state, localized copy and history providers. The scan now reports 12
+files over the 400-line target, down from 23. It still flags 190 unchanged
+functions over 120 lines and 133 in the review range. Two more obsolete
+registrations were removed. No threshold was raised. The production build
+and both test suites passed with the same totals as the audit below.
+
 ## December 16 regression and exception audit
 
 Removed the 27 inactive legacy registrations without adding or renewing any.

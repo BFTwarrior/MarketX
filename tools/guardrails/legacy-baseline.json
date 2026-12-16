@@ -501,13 +501,6 @@
       ]
     },
     {
-      "path": "frontend/src/services/market-data/HistoricalDataService.ts",
-      "sha256": "713a6ccce6979c5a3bcd9a8bf2545f3023a4f7ebb6e7a7d232a1537d287774cc",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
       "path": "frontend/src/services/market-data/MarketDataService.ts",
       "sha256": "5978810d51728dbd7c283660aabf3ade2e24229099af31510cdefff026b318dc",
       "suppress": [
@@ -580,13 +573,6 @@
     {
       "path": "frontend/src/store/chart/workspaceDomain.ts",
       "sha256": "68965102699e9aefc647d65207adbfa6570c63a78748cb08ca30515a40ccbbfc",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
-      "path": "frontend/src/store/chartSettingsModel.ts",
-      "sha256": "e6498f8758d584691cf388fe43f2e97e30f1283c209a512822a14074d0ce9e37",
       "suppress": [
         "line-target"
       ]

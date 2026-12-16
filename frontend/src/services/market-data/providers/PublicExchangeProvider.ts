@@ -83,46 +83,14 @@ export class PublicExchangeProvider implements MarketDataServiceBinding {
         return;
       }
 
-      try {
-        const quotes = await fetchPublicExchangeQuotes(this.name, symbols, signal);
-        const batch = [...quotes.values()];
-        if (batch.length > 0) {
-          this.emit({ type: "quotes", provider: this.name, quotes: batch });
-          received += batch.length;
-        }
-      } catch (error) {
-        lastError = error;
-      }
+      const quoteResult = await this.pollQuotes(symbols, signal);
+      received += quoteResult.received;
+      if (quoteResult.hasError) lastError = quoteResult.lastError;
 
       if (this.name !== "binance") {
-        const exchange = this.name;
-        const candleSubscriptions = [...this.subscriptions.entries()].flatMap(([symbol, byKey]) =>
-          [...byKey.values()]
-            .filter((sub) => sub.channels.includes("kline") && sub.timeframe)
-            .map((sub) => ({ symbol, timeframe: sub.timeframe! })),
-        );
-        const candleResults = await Promise.allSettled(
-          candleSubscriptions.map(async ({ symbol, timeframe }) => {
-            const meta = getMarketSymbol(symbol);
-            if (!meta || meta.provider !== exchange) return null;
-            const candles = await fetchPublicExchangeCandles(
-              exchange,
-              meta.providerSymbol,
-              timeframe,
-              1,
-              undefined,
-              signal,
-            );
-            const candle = candles.at(-1);
-            if (!candle) return null;
-            this.emit({ type: "candle", provider: exchange, symbol, timeframe, candle });
-            return candle;
-          }),
-        );
-        for (const result of candleResults) {
-          if (result.status === "fulfilled" && result.value) received += 1;
-          else if (result.status === "rejected") lastError = result.reason;
-        }
+        const candleResult = await this.pollCandles(this.name, signal);
+        received += candleResult.received;
+        if (candleResult.hasError) lastError = candleResult.lastError;
       }
 
       if (!this.active || signal.aborted) return;
@@ -148,6 +116,67 @@ export class PublicExchangeProvider implements MarketDataServiceBinding {
         }, POLL_INTERVAL_MS);
       }
     }
+  }
+
+  private async pollQuotes(
+    symbols: NonNullable<ReturnType<typeof getMarketSymbol>>[],
+    signal: AbortSignal,
+  ): Promise<{ received: number; hasError: boolean; lastError?: unknown }> {
+    let received = 0;
+    let lastError: unknown;
+    let hasError = false;
+    try {
+      const quotes = await fetchPublicExchangeQuotes(this.name, symbols, signal);
+      const batch = [...quotes.values()];
+      if (batch.length > 0) {
+        this.emit({ type: "quotes", provider: this.name, quotes: batch });
+        received += batch.length;
+      }
+    } catch (error) {
+      lastError = error;
+      hasError = true;
+    }
+    return { received, hasError, lastError };
+  }
+
+  private async pollCandles(
+    exchange: Exclude<PublicPollingExchange, "binance">,
+    signal: AbortSignal,
+  ): Promise<{ received: number; hasError: boolean; lastError?: unknown }> {
+    const candleSubscriptions = [...this.subscriptions.entries()].flatMap(([symbol, byKey]) =>
+      [...byKey.values()]
+        .filter((sub) => sub.channels.includes("kline") && sub.timeframe)
+        .map((sub) => ({ symbol, timeframe: sub.timeframe! })),
+    );
+    const candleResults = await Promise.allSettled(
+      candleSubscriptions.map(async ({ symbol, timeframe }) => {
+        const meta = getMarketSymbol(symbol);
+        if (!meta || meta.provider !== exchange) return null;
+        const candles = await fetchPublicExchangeCandles(
+          exchange,
+          meta.providerSymbol,
+          timeframe,
+          1,
+          undefined,
+          signal,
+        );
+        const candle = candles.at(-1);
+        if (!candle) return null;
+        this.emit({ type: "candle", provider: exchange, symbol, timeframe, candle });
+        return candle;
+      }),
+    );
+    let received = 0;
+    let lastError: unknown;
+    let hasError = false;
+    for (const result of candleResults) {
+      if (result.status === "fulfilled" && result.value) received += 1;
+      else if (result.status === "rejected") {
+        lastError = result.reason;
+        hasError = true;
+      }
+    }
+    return { received, hasError, lastError };
   }
 
   private emit(event: MarketDataEvent) {
