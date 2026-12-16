@@ -5,6 +5,20 @@ and [migration inventory](../behavior/frontend-migration-map.md). Preserve
 confirmed measurements, icons, axes and blue accent. Check both implementations
 before changing behavior to satisfy inherited tests. Review skipped files
 under the [exception policy](../../AGENTS.md#exception-review-before-commit-or-merge).
+### Retired and operational coverage
+
+The [Node skip inventory](../../tools/guardrails/retiredTests.json) names three
+retired Go Pine checks, six proxy checks and two Next development server
+checks. Missing dependencies remain visible as skips. Restoring the relevant
+source allows the original tests to run. New, duplicate, differently justified
+or pending Node cases fail verification. Review the inventory when retiring
+a dependency. Do not broaden it to silence a test failure.
+
+The 38 inherited browser specs use Playwright. Their interaction scenarios
+require verification through the authorized BrowserYDJ interface in this
+environment. Do not run the legacy MT5 operational spec against a live
+terminal. It requires a dedicated test account, worker and explicit scope.
+
 See [status](../../STATUS.md) for the verification dates and outstanding checks.
 
 ## Entry points
@@ -24,5 +38,19 @@ Run these commands from frontend under Ubuntu with Node 24.15 and installed depe
 - The inherited tests use tsx, a CommonJS package boundary for TypeScript fixtures and explicit .mjs modules. The test-only tsconfig maps Next request and response types to Web API fixtures. Firebase Admin calls fail closed. These checks do not verify a deployed Next service, Firebase signatures or live trading.
 - Missing retired Go and Next sources are reported as explicit skips. Their assertions remain available with the original sources. Vite and frontend Pine boundary checks run here.
 - Browser and operational API specs are separate from Node tests. They require their own environment and authorization.
+
+### Retired and operational coverage
+
+The [Node skip inventory](../../tools/guardrails/retiredTests.json) names three
+retired Go Pine checks, six proxy checks and two Next development server
+checks. Missing dependencies remain visible as skips. Restoring the relevant
+source allows the original tests to run. New, duplicate, differently justified
+or pending Node cases fail verification. Review the inventory when retiring
+a dependency. Do not broaden it to silence a test failure.
+
+The 38 inherited browser specs use Playwright. Their interaction scenarios
+require verification through the authorized BrowserYDJ interface in this
+environment. Do not run the legacy MT5 operational spec against a live
+terminal. It requires a dedicated test account, worker and explicit scope.
 
 See [status](../../STATUS.md) for current counts and outstanding verification.

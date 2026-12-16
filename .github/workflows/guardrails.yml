@@ -30,8 +30,12 @@ jobs:
       - name: Install pinned guardrail tools
         run: |
           npm ci
-          npm ci --prefix frontend --ignore-scripts
+          npm ci --prefix frontend
       - name: Run guardrail tests
         run: npm run test:guardrails
       - name: Check frontend and Rust sources
         run: npm run guardrails
+      - name: Build the production frontend
+        run: npm --prefix frontend run build
+      - name: Verify Vitest and inherited Node suites
+        run: npm --prefix frontend test

@@ -18,11 +18,27 @@ stylesheet into global theme and base rules (611), terminal controls (133)
 and responsive dialogs (387). Both entry points load them in original order.
 Keep the theme and shared base cascade together while reviewing future changes.
 
-The isolated P0 scan covers 1,238 product and test sources. It flags 193
+The original isolated P0 scan covers 1,238 product and test sources. It flags 193
 unchanged functions over 120 lines and 27 stale legacy entries for follow-up.
 The duplicate line ratio with test and locale directories included was 2.49%.
 See [guardrail instructions](AGENTS.md#running-the-checks) for local archive
 comparison and graph validation. These results exclude parallel working edits.
+
+## December 16 regression and exception audit
+
+Removed the 27 inactive legacy registrations without adding or renewing any.
+The checks reject future mismatches. CI now runs the frontend build, Vitest
+and the inherited Node suite after guardrails. Local verification on the
+isolated tree found 157 passing Vitest tests in 27 files and 1,733 Node tests
+in 328 files (1,722 passes and 11 skips). The Node reporter checks each skip
+against its original file, name and retired dependency. A new skip failed the
+negative control. A hosted Actions run has not been observed.
+
+BrowserYDJ in Edge displayed the empty production shell and the development
+ETHUSDT 15-minute series, price and time scales, watchlist and alert empty
+state. Interaction checks stopped after repeated transport errors in separate
+Edge sessions. No claim of pixel parity, full browser coverage or live API
+verification follows from these checks.
 
 ## Frontend work plan (December 13 snapshot)
 

@@ -10,7 +10,7 @@
     "test": "npm run test:preview && npm run test:inherited",
     "test:preview": "vitest run",
     "test:chart": "node --import tsx --test \"tests/{architecture,chart}/{chartPaneRuntime,indicatorLegendInteractions,multiChartParity,replaySelectionMirror,replayToolbarMount,chartLayoutGeometry,paneHistoryRetryPolicy,paneSeriesRetention}.test.ts\"",
-    "test:inherited": "TSX_TSCONFIG_PATH=tests/tsconfig.json node --import tsx --test \"tests/**/*.test.{ts,mjs}\"",
+    "test:inherited": "TSX_TSCONFIG_PATH=tests/tsconfig.json node --import tsx --test --test-reporter=../tools/guardrails/verifiedReporter.mjs \"tests/**/*.test.{ts,mjs}\"",
     "tauri": "tauri"
   },
   "dependencies": {

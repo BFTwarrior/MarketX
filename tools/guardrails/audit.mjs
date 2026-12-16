@@ -51,7 +51,7 @@ export function audit(root, sources, config, baseline, emit) {
   console.log("Functions: " + debt + " unchanged over limit, " + warnings + " in review range.");
   for (const item of baseline.entries) {
     if (hashes.get(item.path) !== item.sha256) {
-      emit(item.path, { severity: "warning", code: "stale-registration", message: "No exact match. No suppression applied." });
+      emit(item.path, { severity: "error", code: "stale-registration", message: "No exact match. No suppression applied." });
     }
   }
   for (const issue of archiveChecks(root, additions, config.duplication.archiveThreshold)) emit(issue.path, issue);

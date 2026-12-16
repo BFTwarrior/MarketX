@@ -1,0 +1,57 @@
+[
+  [
+    "architecture/pineIndicatorBoundary.test.ts",
+    "retired Go runtime exposes the indicator catalog and definition routes",
+    "Retired Go Pine runtime source tree is absent"
+  ],
+  [
+    "architecture/pineIndicatorBoundary.test.ts",
+    "retired Go catalog sources reach the same compiler",
+    "Retired Go Pine runtime source tree is absent"
+  ],
+  [
+    "architecture/pineIndicatorBoundary.test.ts",
+    "retired Go stateful runtime, work limits, and history metadata remain generic",
+    "Retired Go Pine runtime source tree is absent"
+  ],
+  [
+    "dev/proxy.test.mjs",
+    "upstream validation and generated destination matrix",
+    "Retired dev-api-proxy.mjs is absent"
+  ],
+  [
+    "dev/proxy.test.mjs",
+    "request-response-fidelity and explicit-local-override",
+    "Retired dev-api-proxy.mjs is absent"
+  ],
+  [
+    "dev/proxy.test.mjs",
+    "no-open-proxy: generated hostile paths, hosts, origins and connection tokens",
+    "Retired dev-api-proxy.mjs is absent"
+  ],
+  [
+    "dev/proxy.test.mjs",
+    "upstream-failure is bounded and never falls back",
+    "Retired dev-api-proxy.mjs is absent"
+  ],
+  [
+    "dev/proxy.test.mjs",
+    "websocket errors and Next HMR dispatch",
+    "Retired dev-api-proxy.mjs is absent"
+  ],
+  [
+    "dev/proxy.test.mjs",
+    "session-cookie-roundtrip: real browser refresh, websocket frames, path scoping and logout",
+    "Retired dev-api-proxy.mjs is absent"
+  ],
+  [
+    "dev/runtime.test.mjs",
+    "launcher refuses production mode and invalid configuration",
+    "Retired dev-server.mjs is absent"
+  ],
+  [
+    "dev/runtime.test.mjs",
+    "real Next page, frontend route, API forwarding and HMR websocket",
+    "Retired dev-server.mjs is absent"
+  ]
+]

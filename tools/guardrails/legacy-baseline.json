@@ -22,36 +22,8 @@
       ]
     },
     {
-      "path": "frontend/src/components/alerts/AlertCenter.tsx",
-      "sha256": "5a5ac056d320a902de92e36aa317f8a814c17310113bdecd4a5657f7423ecf25",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
-      "path": "frontend/src/components/alerts/CreateAlertDialog.tsx",
-      "sha256": "a14add77b712cc91aeb87e4fb9ab31a49520e5e499198c1be52210aa1a698838",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
       "path": "frontend/src/components/chart/AlertOverlay.tsx",
       "sha256": "2198703ce4c6a02ffa560f6f36d01abd21de8cb5bb0025dfa871c19e4af0bc0a",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
-      "path": "frontend/src/components/chart/ChartLayoutWorkspace.tsx",
-      "sha256": "6fb30e5072dd262936329bc0b1b80300e6026a5c580027613c52e6adb83cd59e",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
-      "path": "frontend/src/components/chart/chartTimeNavigation.ts",
-      "sha256": "0fd29d120cf9f096907bf1c0d24950b500f5de00d63f222cecc11b0697be9a36",
       "suppress": [
         "line-target"
       ]
@@ -85,24 +57,9 @@
       ]
     },
     {
-      "path": "frontend/src/components/chart/drawing/objectTree/ObjectTreePanel.tsx",
-      "sha256": "f27b6647b32d3ca93fefe209c9f582d0ff2df14873a0f36aa15b56e8586acc06",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
       "path": "frontend/src/components/chart/drawing/officialDrawingToolGlyphs.ts",
       "sha256": "7d1022200bc62a99d7b67f3a9c29ef42d29a9c7109d8c0ba447c107936e366d5",
       "suppress": [
-        "line-target"
-      ]
-    },
-    {
-      "path": "frontend/src/components/chart/drawing/persistence/drawingCodec.ts",
-      "sha256": "a3cb3cb367c2930b5d6ee2c87938798fbbc4404aba9d9a54b41c69b75157195a",
-      "suppress": [
-        "banned-term",
         "line-target"
       ]
     },
@@ -206,13 +163,6 @@
       ]
     },
     {
-      "path": "frontend/src/components/chart/PriceChart.tsx",
-      "sha256": "8685c20b30b6bd9429ac6ba2fa388c6e26501f0e558e7b3b3b7d09194dd78c69",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
       "path": "frontend/src/components/chart/runtime/useChartChartStyle.ts",
       "sha256": "cc681d4c27bfc59d0617f7c5b2ab5c6acb888c00fc61c279928d13d9c4eb089e",
       "suppress": [
@@ -222,13 +172,6 @@
     {
       "path": "frontend/src/components/chart/runtime/useChartIndicators.ts",
       "sha256": "8fb568ac4be303d77b4bab78e246c46175784185413a1d4d53f7946a42c6c3ad",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
-      "path": "frontend/src/components/chart/runtime/useChartInstance.ts",
-      "sha256": "b708347b15f9456a258ec082caae7e9fddb3bafc26f8969b4b35e522214485e8",
       "suppress": [
         "line-target"
       ]
@@ -299,13 +242,6 @@
     {
       "path": "frontend/src/components/toolbar/DrawingToolbar.tsx",
       "sha256": "1b8ecfee914524c366739605cce5c4f395294ad52dbd8d46b41086e055c101af",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
-      "path": "frontend/src/components/toolbar/EmojiPickerPopover.tsx",
-      "sha256": "a52ef798585eda8d2a051d433dcd6ed815f350daee73af5173554c4cb1df8563",
       "suppress": [
         "line-target"
       ]
@@ -460,20 +396,6 @@
       ]
     },
     {
-      "path": "frontend/src/components/watchlist/Watchlist.tsx",
-      "sha256": "e7b6e3db8e6c044365d555198d7ca374de7223bd21d82d14d05d5d2f3d313622",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
-      "path": "frontend/src/components/watchlist/watchlistRows.tsx",
-      "sha256": "06b54e01484ef6ddd316d0cb5cda81cb167c24b4b97a96c5a6c6507e63ba789f",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
       "path": "frontend/src/hooks/useAuthSession.ts",
       "sha256": "e845f188c1cebbe94e190774b61e1541ae4ba15693f8394cb1dd3609df9132e4",
       "suppress": [
@@ -492,48 +414,6 @@
       "sha256": "28801da1061bdaf3be766fd48a5db647453a2152029d09a55b91f3014ad3856c",
       "suppress": [
         "line-target"
-      ]
-    },
-    {
-      "path": "frontend/src/i18n/documentLocalization.ts",
-      "sha256": "fb38a3cb2a1609eb9e7ba6dccd85e82904edc8a434701dbefa9197453215f4e1",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/i18n/locales/en.ts",
-      "sha256": "3046256ed1ae091ca215e0809c4f78d34b9fe616756e6219eef178989d5410e2",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/i18n/locales/ja.ts",
-      "sha256": "2c5bb06b337e97db8f84d3e05e86d1fed9c0af088770e0fcd5e9200294f21473",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/i18n/locales/vi.ts",
-      "sha256": "e36454d0cfd52f60656c6dcbddf7e56fd72fe413ef65373f5b2d479f895468a9",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/i18n/locales/zh-TW.ts",
-      "sha256": "fbcb2c2a895f7801e0655ea88a10d16465e3b02f11a6c28f65595148b725aafb",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/i18n/locales/zh.ts",
-      "sha256": "df210bdd3597bd889ec4a11dca8c244d7ea68e3a660b25e735f1599a4db6bf6d",
-      "suppress": [
-        "banned-term"
       ]
     },
     {
@@ -656,13 +536,6 @@
       ]
     },
     {
-      "path": "frontend/src/services/market-data/symbols.ts",
-      "sha256": "08290b42eb8d39e4e3658f1996fb676f506eac77c5c8c3c02f94d30c5bbe2d07",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
       "path": "frontend/src/services/positionLotSizing.ts",
       "sha256": "8df011c9d491c4d375c7724ae19a6e258552328372c40da3eb5a0b0285cb5a34",
       "suppress": [
@@ -686,27 +559,6 @@
     {
       "path": "frontend/src/services/replay/replaySocket.ts",
       "sha256": "34ce7b26e1f2a1dd2122e56b9c134225261f16cdd54fabaaae93450382146496",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
-      "path": "frontend/src/store/alertModel.ts",
-      "sha256": "f9cbbf7b5f5e8f51571f05040eafe0333e8a5e149dd44efaebf1b5c76b2b051b",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/store/alertStore.ts",
-      "sha256": "324de7740d77d5905f766efb3b35ed00ebb2f467d49891455288a368c9fe4933",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
-      "path": "frontend/src/store/chart/drawingDomain.ts",
-      "sha256": "72addf90064d896da5c7ed16630401d67b36b9bd7e78dd3317365eb6cc868e21",
       "suppress": [
         "line-target"
       ]
@@ -768,13 +620,6 @@
       ]
     },
     {
-      "path": "frontend/src/store/replayLayoutStore.ts",
-      "sha256": "d0ef89c65973157b45f503358e05ca0fcaf205b446f122935d4ce3112d3474e9",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
       "path": "frontend/src/store/tradeStore.ts",
       "sha256": "2a7d279a27337a9b443f54c15b2b2c7dbc51e476cf65df0ace63f7a3dc1240f1",
       "suppress": [
@@ -821,13 +666,6 @@
       "sha256": "7634d511c49c05825e89e669833edd52a3d7e234127a0e6c0a9cc1f11738d684",
       "suppress": [
         "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/types/drawing.ts",
-      "sha256": "fa0975249ebf18c846d6fedca620a921c13e9dc56fb34b44dcd3dc16eefd5f82",
-      "suppress": [
-        "line-target"
       ]
     },
     {
@@ -886,13 +724,6 @@
       "suppress": [
         "banned-term",
         "line-target"
-      ]
-    },
-    {
-      "path": "frontend/tests/browser/chartSettingsDialog.spec.ts",
-      "sha256": "ecc984c1b59cba821f93fd36099f1cddb982c27b9924da342f91fa7ada8d808c",
-      "suppress": [
-        "banned-term"
       ]
     },
     {
@@ -1117,13 +948,6 @@
       ]
     },
     {
-      "path": "frontend/tests/chart/chartRuntimeInitialization.test.mjs",
-      "sha256": "8568e04d4d2f52bb87df6d5f7c7cfbe8051b71eda99bfb3e8b99b7a69bb6925b",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
       "path": "frontend/tests/chart/chartSettingsStore.test.ts",
       "sha256": "b1f85c3b6fad389f4b8279d8d111401fbf3d0a49e5ea30608b49bbf5e26f7620",
       "suppress": [
@@ -1154,13 +978,6 @@
     {
       "path": "frontend/tests/drawing/canvasRendererCache.test.ts",
       "sha256": "a4db189120a7fa4e3fce5772c163a67daf35daa3f014895e2a688fcf9ce8143b",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
-      "path": "frontend/tests/drawing/drawingCodec.test.ts",
-      "sha256": "5feb9c260f3b2b3b943def2d84d71f299c0a6c82aedb9641c3ace8bc1a14fd58",
       "suppress": [
         "line-target"
       ]
@@ -1238,13 +1055,6 @@
     {
       "path": "frontend/tests/ui/marketLensTestService.test.ts",
       "sha256": "f4b7cffaaed5472221d177985758b0197fd0d6940415e28c5edddf4644f1246f",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/tests/ui/playwrightPortGuard.test.mjs",
-      "sha256": "ae8efbde93fd4a0cadb36097365123310c7c3b1be7c1eb338a0a7134957f983b",
       "suppress": [
         "banned-term"
       ]
