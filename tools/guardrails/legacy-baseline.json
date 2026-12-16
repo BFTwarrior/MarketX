@@ -522,13 +522,6 @@
       ]
     },
     {
-      "path": "frontend/src/services/market-data/publicExchangeData.ts",
-      "sha256": "c4f214cdbf1977847ac9823a9e9fabac6c07e5ff316f3989731f721c684be38a",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
       "path": "frontend/src/services/positionLotSizing.ts",
       "sha256": "8df011c9d491c4d375c7724ae19a6e258552328372c40da3eb5a0b0285cb5a34",
       "suppress": [

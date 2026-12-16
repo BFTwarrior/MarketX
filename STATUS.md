@@ -12,7 +12,7 @@ checks for ratio locking, time zones and unsupported controls. Full regression
 and visual parity for these changes remain unconfirmed here.
 
 The [migration inventory](docs/behavior/frontend-migration-map.md) tracks
-11 old paths to reconcile. The December 16 size audit found eight matching
+11 historical path differences. Two market-data test paths now have new coverage. The December 16 size audit found eight matching
 legacy hard-limit exceptions. The P0 changes split the 1,133-line global
 stylesheet into global theme and base rules (611), terminal controls (133)
 and responsive dialogs (387). Both entry points load them in original order.
@@ -23,6 +23,15 @@ unchanged functions over 120 lines and 27 stale legacy entries for follow-up.
 The duplicate line ratio with test and locale directories included was 2.49%.
 See [guardrail instructions](AGENTS.md#running-the-checks) for local archive
 comparison and graph validation. These results exclude parallel working edits.
+
+## December 16 market-data acceptance
+
+Five offline reference checks exposed four gaps in Bitget history, turnover,
+instrument metadata and ranking cache reuse. All five pass after the fix.
+Five project cases in two additional Node files cover these behaviors and
+the exact 90-day boundary. Public exchange transport now lives separately
+and its previous file-length suppression was removed. No live venue,
+trading or MT5 acceptance is implied.
 
 ## December 16 frontend refactoring
 

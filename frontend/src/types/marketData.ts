@@ -86,6 +86,8 @@ export interface MarketSymbol {
   providerSymbol: string;
   /** Whether realtime streaming is available. */
   streamable?: boolean;
+  /** Bitget Reality tokens must not rank by underlying market turnover. */
+  realityToken?: boolean;
   /** Local user-defined public market-data connection. */
   sourceId?: string;
 }

@@ -1,116 +1,16 @@
 import type { MarketCandle, MarketQuote, MarketSymbol, Timeframe } from "@/types";
 import { TF_SECONDS } from "@/types";
-import { marketSymbolFromPublicSpot, type PublicSpotProvider } from "./symbols";
+import { marketSymbolFromPublicSpot } from "./symbols";
 
-export type PublicExchangeId = PublicSpotProvider;
+import {
+  API_BASE, BINANCE_INFO, asArray, asRecord, assertExchangeSuccess,
+  fetchJson, numberValue, stringValue, type JsonRecord, type PublicExchangeId,
+} from "./publicExchangeTransport";
 
-export interface PublicExchangeApiEntry {
-  category: "instruments" | "ticker" | "candles" | "orderbook" | "trades" | "derivatives";
-  path: string;
-  auth: "none";
-  integrated: boolean;
-}
+export { PUBLIC_EXCHANGE_API_CATALOG, type PublicExchangeApiEntry, type PublicExchangeId } from "./publicExchangeTransport";
 
-/** Public market-data endpoints only; account, order, and private endpoints are excluded. */
-export const PUBLIC_EXCHANGE_API_CATALOG: Readonly<Record<PublicExchangeId, readonly PublicExchangeApiEntry[]>> = {
-  binance: [
-    { category: "instruments", path: "GET /api/v3/exchangeInfo", auth: "none", integrated: true },
-    { category: "ticker", path: "GET /api/v3/ticker/24hr", auth: "none", integrated: true },
-    { category: "candles", path: "GET /api/v3/klines", auth: "none", integrated: true },
-    { category: "orderbook", path: "GET /api/v3/depth", auth: "none", integrated: false },
-    { category: "trades", path: "GET /api/v3/aggTrades", auth: "none", integrated: false },
-  ],
-  bybit: [
-    { category: "instruments", path: "GET /v5/market/instruments-info", auth: "none", integrated: true },
-    { category: "ticker", path: "GET /v5/market/tickers", auth: "none", integrated: true },
-    { category: "candles", path: "GET /v5/market/kline", auth: "none", integrated: true },
-    { category: "orderbook", path: "GET /v5/market/orderbook", auth: "none", integrated: false },
-    { category: "trades", path: "GET /v5/market/recent-trade", auth: "none", integrated: false },
-    { category: "derivatives", path: "GET /v5/market/funding/history · GET /v5/market/open-interest", auth: "none", integrated: false },
-  ],
-  okx: [
-    { category: "instruments", path: "GET /api/v5/public/instruments", auth: "none", integrated: true },
-    { category: "ticker", path: "GET /api/v5/market/ticker · GET /api/v5/market/tickers", auth: "none", integrated: true },
-    { category: "candles", path: "GET /api/v5/market/candles · GET /api/v5/market/history-candles", auth: "none", integrated: true },
-    { category: "orderbook", path: "GET /api/v5/market/books", auth: "none", integrated: false },
-    { category: "trades", path: "GET /api/v5/market/trades", auth: "none", integrated: false },
-    { category: "derivatives", path: "GET /api/v5/public/funding-rate · GET /api/v5/public/open-interest", auth: "none", integrated: false },
-  ],
-  bitget: [
-    { category: "instruments", path: "GET /api/v3/market/instruments", auth: "none", integrated: true },
-    { category: "ticker", path: "GET /api/v3/market/tickers", auth: "none", integrated: true },
-    { category: "candles", path: "GET /api/v3/market/candles · GET /api/v3/market/history-candles", auth: "none", integrated: true },
-    { category: "orderbook", path: "GET /api/v3/market/orderbook", auth: "none", integrated: false },
-    { category: "trades", path: "GET /api/v3/market/fills", auth: "none", integrated: false },
-  ],
-};
-
-const API_BASE: Record<Exclude<PublicExchangeId, "binance">, string> = {
-  bybit: "https://api.bybit.com",
-  okx: "https://www.okx.com",
-  bitget: "https://api.bitget.com",
-};
-const BINANCE_INFO = "https://data-api.binance.vision/api/v3/exchangeInfo";
-const DEFAULT_TIMEOUT_MS = 12_000;
-
-const EXCHANGE_PROVIDER_BY_HOST: Readonly<Record<string, PublicExchangeId>> = {
-  "data-api.binance.vision": "binance",
-  "api.bybit.com": "bybit",
-  "www.okx.com": "okx",
-  "api.bitget.com": "bitget",
-};
-
-function browserExchangeProxyUrl(rawUrl: string): string {
-  if (typeof window === "undefined") return rawUrl;
-  const upstream = new URL(rawUrl);
-  const provider = EXCHANGE_PROVIDER_BY_HOST[upstream.hostname.toLowerCase()];
-  if (!provider) return rawUrl;
-  const params = new URLSearchParams({ provider, path: upstream.pathname });
-  upstream.searchParams.forEach((value, key) => params.set(key, value));
-  return "/api/market-data/public-exchange?" + params.toString();
-}
 const CATALOG_ORDER: Record<string, number> = { USDT: 0, USDC: 1, BTC: 2, ETH: 3, EUR: 4 };
-
-type JsonRecord = Record<string, unknown>;
 type RawCandle = unknown[];
-
-function asRecord(value: unknown): JsonRecord | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as JsonRecord
-    : null;
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function stringValue(value: unknown): string {
-  return typeof value === "string" || typeof value === "number" ? String(value) : "";
-}
-
-function numberValue(value: unknown): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  const controller = new AbortController();
-  const timeout = setTimeout(
-    () => controller.abort(new DOMException("Public market-data request timed out", "TimeoutError")),
-    DEFAULT_TIMEOUT_MS,
-  );
-  const forwardAbort = () => controller.abort(signal?.reason);
-  signal?.addEventListener("abort", forwardAbort, { once: true });
-  if (signal?.aborted) forwardAbort();
-  try {
-    const response = await fetch(browserExchangeProxyUrl(url), { signal: controller.signal, cache: "no-store" });
-    if (!response.ok) throw new Error(`Public market-data request ${response.status}: ${url}`);
-    return await response.json() as unknown;
-  } finally {
-    clearTimeout(timeout);
-    signal?.removeEventListener("abort", forwardAbort);
-  }
-}
 
 function buildExchangeSymbols(provider: PublicExchangeId, payload: unknown): MarketSymbol[] {
   const root = asRecord(payload);
@@ -129,6 +29,7 @@ function buildExchangeSymbols(provider: PublicExchangeId, payload: unknown): Mar
     let quote = "";
     let tickSize: string | number = "0.01";
     let online = true;
+    let realityToken = false;
 
     if (provider === "binance") {
       providerSymbol = stringValue(row.symbol);
@@ -160,29 +61,17 @@ function buildExchangeSymbols(provider: PublicExchangeId, payload: unknown): Mar
         ? precision === 0 ? "1" : `0.${"0".repeat(precision - 1)}1`
         : "0.01";
       online = stringValue(row.category).toUpperCase() === "SPOT" && stringValue(row.status).toLowerCase() === "online";
+      realityToken = stringValue(row.isReality).toLowerCase() === "yes";
     }
 
     if (!online || !providerSymbol || !base || !quote) continue;
-    symbols.push(marketSymbolFromPublicSpot(provider, providerSymbol, base, quote, tickSize));
+    symbols.push(marketSymbolFromPublicSpot(provider, providerSymbol, base, quote, tickSize, realityToken));
   }
 
   return symbols.sort((left, right) =>
     (CATALOG_ORDER[left.quote ?? ""] ?? 99) - (CATALOG_ORDER[right.quote ?? ""] ?? 99) ||
     left.providerSymbol.localeCompare(right.providerSymbol),
   );
-}
-
-function assertExchangeSuccess(provider: PublicExchangeId, payload: unknown): void {
-  const root = asRecord(payload);
-  if (provider === "bybit" && numberValue(root?.retCode) !== 0) {
-    throw new Error(`Bybit public API: ${stringValue(root?.retMsg) || "request failed"}`);
-  }
-  if (provider === "okx" && stringValue(root?.code) !== "0") {
-    throw new Error(`OKX public API: ${stringValue(root?.msg) || "request failed"}`);
-  }
-  if (provider === "bitget" && stringValue(root?.code) !== "00000") {
-    throw new Error(`Bitget public API: ${stringValue(root?.msg) || "request failed"}`);
-  }
 }
 
 async function loadExchangeSymbols(provider: PublicExchangeId): Promise<MarketSymbol[]> {
@@ -241,13 +130,11 @@ function quoteFromRow(provider: PublicExchangeId, row: JsonRecord): RawQuote | n
   const high = numberValue(provider === "bybit" ? row.highPrice24h : provider === "okx" ? row.high24h : row.highPrice24h);
   const low = numberValue(provider === "bybit" ? row.lowPrice24h : provider === "okx" ? row.low24h : row.lowPrice24h);
   const volume = numberValue(provider === "okx" ? row.vol24h : row.volume24h);
-  const quoteVolume24h = numberValue(
-    provider === "binance"
-      ? row.quoteVolume
-      : provider === "okx"
-        ? row.volCcy24h
-        : row.turnover24h,
-  ) || volume * last;
+  const turnover = provider === "binance" ? row.quoteVolume
+    : provider === "okx" ? row.volCcy24h : row.turnover24h;
+  const quoteVolume24h = provider === "bitget" && row.platformTurnover24h != null
+    ? numberValue(row.platformTurnover24h)
+    : numberValue(turnover) || volume * last;
   const bid = numberValue(provider === "okx" ? row.bidPx : row.bid1Price || row.bidPrice);
   const ask = numberValue(provider === "okx" ? row.askPx : row.ask1Price || row.askPrice);
   const timestamp = numberValue(provider === "binance" ? row.closeTime : provider === "okx" || provider === "bitget" ? row.ts : 0) || Date.now();
@@ -456,11 +343,14 @@ export async function fetchPublicExchangeCandles(
   const accumulated: MarketCandle[] = [];
 
   while (remaining > 0) {
-    const pageSize = Math.min(remaining, maxPage);
     const historyAgeMs = provider === "okx" ? 2 * 24 * 60 * 60 * 1000 : 90 * 24 * 60 * 60 * 1000;
     const historyCutoffMs = Date.now() - historyAgeMs;
     const useHistory = (provider === "okx" || provider === "bitget") &&
-      cursorMs != null && cursorMs < historyCutoffMs;
+      cursorMs != null && cursorMs <= historyCutoffMs;
+    const pageSize = Math.min(
+      remaining,
+      provider === "bitget" && useHistory ? 100 : maxPage,
+    );
     const payload = await fetchJson(
       candlesUrl(provider, symbol, timeframe, pageSize, cursorMs, useHistory),
       signal,

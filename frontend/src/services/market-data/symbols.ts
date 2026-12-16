@@ -125,6 +125,7 @@ export function marketSymbolFromPublicSpot(
   baseHint?: string,
   quoteHint?: string,
   rawTickSize?: string | number,
+  realityToken = false,
 ): MarketSymbol {
   const providerSymbol = rawProviderSymbol.trim().toUpperCase();
   if (provider === "binance") {
@@ -161,6 +162,7 @@ export function marketSymbolFromPublicSpot(
 
   return {
     id: `${provider.toUpperCase()}:${providerSymbol}`,
+    ...(provider === "bitget" && realityToken ? { realityToken: true } : {}),
     name: `${base} / ${quote} · ${exchange}`,
     provider,
     assetClass: "crypto",

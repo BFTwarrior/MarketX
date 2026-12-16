@@ -20,6 +20,7 @@ const REQUEST_GAP_MS = 1_000;
 // Batch remainder updates to avoid repeatedly sorting the full watchlist during slow backfill.
 const PUBLISH_EVERY = 100;
 const PRIORITY_COUNT = 20;
+const RANKING_ALGORITHM_VERSION = 2;
 const EXCHANGES: readonly PublicExchangeId[] = ["binance", "okx", "bybit", "bitget"];
 const STABLE_QUOTES = new Set(["USD", "USDT", "USDC", "FDUSD", "BUSD", "TUSD", "DAI", "USDP", "USDE"]);
 
@@ -28,6 +29,7 @@ interface MonthlyVolumeCacheEntry {
   turnoverUsd?: number;
   updatedAt: number;
   retryAt?: number;
+  algorithmVersion?: number;
 }
 
 const memoryCache = new Map<string, MonthlyVolumeCacheEntry>();
@@ -158,12 +160,18 @@ function quoteTurnover(symbol: MarketSymbol, quotes: ReadonlyMap<string, MarketQ
   return quote?.quoteVolume24h ?? (quote ? quote.volume * quote.last : 0);
 }
 
+export function hasCurrentMonthlyVolumeRank(
+  entry: { algorithmVersion?: number; turnoverUsd?: number } | undefined,
+): boolean {
+  return entry?.algorithmVersion === RANKING_ALGORITHM_VERSION;
+}
+
 function isFresh(
   entry: MonthlyVolumeCacheEntry | undefined,
   priority: boolean,
   now: number,
 ): boolean {
-  if (!entry || entry.turnoverUsd === undefined || entry.updatedAt <= 0) return false;
+  if (!hasCurrentMonthlyVolumeRank(entry) || entry?.turnoverUsd === undefined || entry.updatedAt <= 0) return false;
   return now - entry.updatedAt < (priority ? TOP_TWENTY_CACHE_MS : REMAINDER_CACHE_MS);
 }
 
@@ -185,14 +193,16 @@ async function runRanking(inputSymbols: readonly MarketSymbol[], signal: AbortSi
   const symbols = inputSymbols.filter((symbol) =>
     EXCHANGES.includes(symbol.provider as PublicExchangeId),
   );
+  const rankableSymbols = symbols.filter((symbol) => !symbol.realityToken);
   if (symbols.length === 0 || signal.aborted) return;
 
   const cacheEntries = await readCache();
   const cache = new Map(cacheEntries.map((entry) => [entry.id, entry]));
   const now = Date.now();
   const initial: MonthlyVolumeCacheEntry[] = [];
+  const realityTokenIds = new Set(symbols.filter((symbol) => symbol.realityToken).map((symbol) => symbol.id));
   for (const entry of cacheEntries) {
-    if (entry.turnoverUsd !== undefined && now - entry.updatedAt < 30 * DAY_MS) {
+    if (!realityTokenIds.has(entry.id) && hasCurrentMonthlyVolumeRank(entry) && entry.turnoverUsd !== undefined && now - entry.updatedAt < 30 * DAY_MS) {
       initial.push(entry);
     }
   }
@@ -201,7 +211,7 @@ async function runRanking(inputSymbols: readonly MarketSymbol[], signal: AbortSi
   const byExchange = new Map<PublicExchangeId, MarketSymbol[]>(
     EXCHANGES.map((provider) => [
       provider,
-      symbols.filter((symbol) => symbol.provider === provider),
+      rankableSymbols.filter((symbol) => symbol.provider === provider),
     ]),
   );
   const quotesByExchange = new Map<PublicExchangeId, Map<string, MarketQuote>>();
@@ -232,7 +242,7 @@ async function runRanking(inputSymbols: readonly MarketSymbol[], signal: AbortSi
     const priorityIds = new Set(leaders.map((symbol) => symbol.id));
     const stalePriority = leaders.filter((symbol) => {
       const entry = cache.get(symbol.id);
-      return !(entry?.retryAt && entry.retryAt > Date.now()) &&
+      return !(hasCurrentMonthlyVolumeRank(entry) && entry?.retryAt && entry.retryAt > Date.now()) &&
         !isFresh(entry, true, Date.now());
     });
     const remainder = [...exchangeSymbols]
@@ -240,7 +250,7 @@ async function runRanking(inputSymbols: readonly MarketSymbol[], signal: AbortSi
       .sort((left, right) => quoteTurnover(right, quotes) - quoteTurnover(left, quotes))
       .filter((symbol) => {
         const entry = cache.get(symbol.id);
-        return !(entry?.retryAt && entry.retryAt > Date.now()) &&
+        return !(hasCurrentMonthlyVolumeRank(entry) && entry?.retryAt && entry.retryAt > Date.now()) &&
           !isFresh(entry, false, Date.now());
       });
     const usdRates = createUsdRates(provider, symbols, quotes);
@@ -277,6 +287,7 @@ async function runExchangeQueue(
         id: symbol.id,
         turnoverUsd: nativeTurnover * rate,
         updatedAt: Date.now(),
+        algorithmVersion: RANKING_ALGORITHM_VERSION,
       };
       cache.set(symbol.id, entry);
       await writeCache(entry);
@@ -284,11 +295,13 @@ async function runExchangeQueue(
     } catch {
       if (signal.aborted) return;
       const previous = cache.get(symbol.id);
+      const previousIsCurrent = hasCurrentMonthlyVolumeRank(previous);
       const failed: MonthlyVolumeCacheEntry = {
         id: symbol.id,
-        turnoverUsd: previous?.turnoverUsd,
-        updatedAt: previous?.updatedAt ?? 0,
+        turnoverUsd: previousIsCurrent ? previous?.turnoverUsd : undefined,
+        updatedAt: previousIsCurrent ? previous?.updatedAt ?? 0 : 0,
         retryAt: Date.now() + FAILED_RETRY_MS,
+        algorithmVersion: RANKING_ALGORITHM_VERSION,
       };
       cache.set(symbol.id, failed);
       await writeCache(failed);

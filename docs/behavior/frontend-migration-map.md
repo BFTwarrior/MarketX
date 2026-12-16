@@ -24,7 +24,7 @@ Do not restore the legacy proxy or backend.
 
 ### December 16 reconciliation against MarketX at f415ea3
 
-The 11 paths above remain absent under those names. Comparing the listed
+At f415ea3 all 11 paths were absent under those names. Comparing the listed
 reference files to a18f9762 with CR at line ends ignored found no content
 differences. Keep these distinctions when planning acceptance work.
 
@@ -33,7 +33,7 @@ differences. Keep these distinctions when planning acceptance work.
 | nativeTimeGrid and its test | MarketX uses time-scale marks. The three cases in components/chart/runtime/useChartPresentation.test.ts check grid ownership, style and viewport preservation. Do not layer the old bar-index grid on top. |
 | exchangeLogoAssets, its test and binance.svg | components/chart/ExchangeLogo.tsx draws Binance inline. Conflicting provider and exchange names, fallback branding and icon parity still need checks. |
 | publicExchangeUpstream | The old helper launches curl via Node. It belongs outside the frontend. The browser path in services/market-data/publicExchangeData.ts still expects a same-origin handler. No live proxy was verified. |
-| monthlyVolumeRanking and publicExchangeData tests | The current ranking cache lacks the old algorithm-version check. Bitget history requests share the ordinary 1,000 limit while the old test expects a cap of 100. Verify the history cap, Reality turnover and ranking invalidation before claiming parity. |
+| monthlyVolumeRanking and publicExchangeData tests | Four of five reference cases failed at f415ea3. After the follow-up fix all five passed offline. New tests at the two original paths check cache versions, Reality exclusion, venue turnover including zero and 100 versus 1,000 bar page limits. Live venue behavior remains unverified. |
 | Three watchlist tests | components/watchlist/watchlistProjection.test.ts covers section ordering, collapse, virtualization and quote sorting. Warm-cache reuse, linear membership checks, read-only bypass and exact provider lookup versus alias fallback still need dedicated coverage. |
 
 ## Runtime boundary

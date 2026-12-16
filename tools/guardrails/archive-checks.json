@@ -30,6 +30,7 @@
   "frontend/src/services/market-data/historicalDataNormalization.ts": "a69fbc2c077a25fed768ced94d06f918d545d485250b11817355475dffd1efcf",
   "frontend/src/services/market-data/historicalDataProviderClient.ts": "bf92fc421a8d75bf6b5282fad037f17ff77baabfeceac78466a903b605fc7376",
   "frontend/src/services/market-data/mt5MarketSymbol.ts": "c03e7e2b31b1eeaf11f7a534aea62dcdaee8214c17c41e057e4640fa133f2404",
+  "frontend/src/services/market-data/publicExchangeTransport.ts": "d486b55b7f9b83fc2e7dd2efe24ccc4456735e8450592c8ee85984b86675432b",
   "frontend/src/store/chart/drawingPreferencesDomain.ts": "5f98d15c573cd81553b4e72444b99fb872cf85e6c6a70a8d613f2245a06ec9d1",
   "frontend/src/store/chart/drawingSelectionDomain.ts": "992c269686071c23a73035e50f32bf026e7f376bd71231b87e8068ad01f5ecba",
   "frontend/src/store/chart/drawingTemplatesDomain.ts": "642ddd5b118f57d7740349d0fa781e7d5305e857131cc503994932d37c75cc30",
@@ -47,5 +48,7 @@
   "frontend/src/types/drawingPayload.ts": "3a6ee0375e87db3773bd24987edcbe606ad0f8df889dda6e31d4b656926de3d2",
   "frontend/tests/drawing/drawingMetadataCodec.test.ts": "5e081a442ef26ad99773f418faa6b342851f9ad08b6ae8c134530926b7c09eb3",
   "frontend/tests/drawing/drawingSnapshotCodec.test.ts": "c2cfd6ffe613449051cf22a5606788c0eedeecdac937245263ca7f98b3c74758",
-  "frontend/tests/drawing/legacyDrawingFixture.ts": "7ef2b52e0e460d3d7c9f99908b96355d09ca58953f01bbfc7acf1a6c37a99ce0"
+  "frontend/tests/drawing/legacyDrawingFixture.ts": "7ef2b52e0e460d3d7c9f99908b96355d09ca58953f01bbfc7acf1a6c37a99ce0",
+  "frontend/tests/market-data/monthlyVolumeRanking.test.ts": "79e389a5ff14f0ad8402096d0e34079f9618e9881f062da5aec64f8cc795a18c",
+  "frontend/tests/market-data/publicExchangeData.test.ts": "d2232b92f8358e132484c536129fec1f1c33943be32d7609ea54ce5336b1fdf7"
 }
