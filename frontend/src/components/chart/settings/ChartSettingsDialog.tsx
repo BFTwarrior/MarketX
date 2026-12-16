@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
+import { useAtomValue, useSetAtom } from "jotai";
+import { activeChartSlotAtom } from "@/store/replayLayoutStore";
+import { chartStatusPreviewAtom, dayChangeAvailableAtom } from "../chartStatus";
 import { settingsTimeZones } from "./settingsTimeZones";
 import type { IChartApi } from "lightweight-charts";
 import type { MarketQuote, MarketSymbol } from "@/types";
@@ -11,10 +14,26 @@ import { ChartSettingsDialogShell } from "./ChartSettingsDialogShell";
 import { ChartSettingsTabContent } from "./ChartSettingsTabContent";
 import { useChartSettingsDialogState } from "./useChartSettingsDialogState";
 
-export function ChartSettingsDialog({ chart, market, symbol, quote }: { chart?: IChartApi | null; market?: MarketSymbol; symbol: string; quote?: MarketQuote }) {
+type DialogProps = {
+  chart?: IChartApi | null;
+  market?: MarketSymbol;
+  symbol: string;
+  quote?: MarketQuote;
+};
+
+export function ChartSettingsDialog({ chart, market, symbol, quote }: DialogProps) {
   const { language } = useI18n();
   const copy = (text: string) => chartSettingsCopy(language, text);
   const state = useChartSettingsDialogState();
+  const slot = useAtomValue(activeChartSlotAtom);
+  const hasDayChange = useAtomValue(dayChangeAvailableAtom)[slot];
+  const preview = useSetAtom(chartStatusPreviewAtom);
+  useLayoutEffect(() => {
+    if (!state.open) return;
+    preview(state.draft);
+    return () => { preview(null); };
+  }, [preview, state.open, state.draft]);
+
   const timeZoneOptions = useMemo(
     () => state.open ? settingsTimeZones(language, state.draft.scales.timeZone) : [],
     [language, state.open, state.draft.scales.timeZone],
@@ -28,6 +47,7 @@ export function ChartSettingsDialog({ chart, market, symbol, quote }: { chart?: 
       content={(
         <ChartSettingsTabContent
           chart={chart}
+          hasDayChange={hasDayChange}
           quote={quote}
           kind={symbolSettingsKind(market, symbol)}
           activeTab={state.activeTab}

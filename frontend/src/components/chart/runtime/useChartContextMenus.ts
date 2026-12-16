@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useAtom } from "jotai";
 import type { Candle } from "@/types";
 import type { ChartSettings } from "@/store/chartSettingsModel";
 import type { ChartAxisMenuState } from "../ChartAxisContextMenu";
 import type { ContextMenuState } from "../ChartContextMenu";
+import { STATUS_MENU_EVENT } from "../chartStatus";
 import { hitChartCandle } from "../chartContextMenuModel";
 import { chartPriceScaleRawWidth } from "../chartPriceScaleSide";
 import { readPriceScaleWidth } from "../priceChartModel";
@@ -32,6 +33,7 @@ export function useChartContextMenus(options: UseChartContextMenusOptions) {
   const [candleVisibility, setCandleVisibility] = useAtom(candleVisibilityAtom);
   const seriesHidden = candleVisibility[slot] === false;
   const [axisMenu, setAxisMenu] = useState<ChartAxisMenuState | null>(null);
+  useStatusMenu(rt, candles, menu, setMenu, setAxisMenu);
 
   useEffect(() => {
     rt.candleSeries.current?.applyOptions({ visible: !seriesHidden });
@@ -108,4 +110,32 @@ export function useChartContextMenus(options: UseChartContextMenusOptions) {
     setAxisMenu,
     onContextMenu,
   };
+}
+
+// The HUD and plot are siblings. Keep menu events local to their shared pane.
+function useStatusMenu(
+  rt: ChartRuntimeRefs, candles: Candle[], menu: ContextMenuState | null,
+  setMenu: (menu: ContextMenuState) => void, setAxis: (axis: null) => void,
+) {
+  const onOpenChange = useRef<((open: boolean) => void) | null>(null);
+  useEffect(() => {
+    if (menu?.target === "series") return;
+    onOpenChange.current?.(false);
+    onOpenChange.current = null;
+  }, [menu]);
+  useEffect(() => {
+    const pane = rt.container.current?.closest(".chart-workspace");
+    const open = (event: Event) => {
+      const last = candles.at(-1);
+      if (!last || !(event instanceof CustomEvent)) return;
+      const { anchor, setMenuOpen } = event.detail;
+      onOpenChange.current = setMenuOpen;
+      setMenuOpen(true);
+      setAxis(null);
+      setMenu({ visible: true, target: "series", x: anchor.left, y: anchor.bottom,
+        price: last.close, time: last.time });
+    };
+    pane?.addEventListener(STATUS_MENU_EVENT, open);
+    return () => pane?.removeEventListener(STATUS_MENU_EVENT, open);
+  }, [rt.container, candles, setAxis, setMenu]);
 }

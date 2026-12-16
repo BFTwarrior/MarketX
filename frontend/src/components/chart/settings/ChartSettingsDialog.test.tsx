@@ -1,8 +1,12 @@
 import type { IChartApi } from "lightweight-charts";
 import type { MarketQuote } from "@/types";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { createStore, Provider } from "jotai";
+import { createStore, Provider, useAtomValue } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { activeChartSlotAtom, chartLayoutPresetAtom } from "@/store/replayLayoutStore";
+import { useChartRuntimeRefs } from "../runtime/chartRuntimeRefs";
+import { useChartContextMenus } from "../runtime/useChartContextMenus";
+import { ChartContextMenu } from "../ChartContextMenu";
 import { chartTimeZoneAtom } from "@/store/chartStore";
 import { settingsTimeZones } from "./settingsTimeZones";
 import { appLanguageAtom } from "@/store/localeStore";
@@ -112,6 +116,7 @@ it("blocks every unavailable control, including nested dropdowns and color trigg
   const { change } = open();
   expect(control("K线颜色基于前一收盘价").disabled).toBe(true);
   tab("状态行");
+  expect(control("最后一天变化值").disabled).toBe(true);
   expect(screen.getByRole("checkbox", { name: /买\/卖按钮/ }).matches(":disabled")).toBe(true);
   for (const name of ["交易", "警报", "事件"]) {
     tab(name);
@@ -172,7 +177,7 @@ it("applies status fields, price precision and previous-bar change to the render
   const { container } = render(
     <Provider store={store}>
       <ChartPaneHud symbol="BTCUSDT" exchange="Binance" timeframe="1m" precision={2}
-        candles={candles} last={candles[1]} buySellButtonsVisible={false} onTrade={vi.fn()} />
+        candles={candles} buySellButtonsVisible={false} onTrade={vi.fn()} />
     </Provider>,
   );
   const header = container.querySelector("[data-chart-pane-hud]")!;
@@ -183,7 +188,9 @@ it("applies status fields, price precision and previous-bar change to the render
   tab("状态行");
   for (const name of ["标识", "标题", "成交量"]) fireEvent.click(control(name));
   expect(screen.getByRole("button", { name: "标题显示" }).matches(":disabled")).toBe(true);
-  expect(header.textContent).toContain("BTCUSDT");
+  expect(header.textContent).not.toContain("BTCUSDT");
+  expect(header.textContent).toContain("成交量 321");
+  expect(store.get(chartSettingsAtom).status.titleVisible).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "确认" }));
   expect(header.textContent).not.toContain("BTCUSDT");
   expect(header.textContent).not.toContain("12.00");
@@ -246,4 +253,129 @@ it("keeps the Hong Kong caption in the trigger and escapes the list before the d
   fireEvent.keyDown(selected, { key: "Escape" });
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+it("links confirmed title, candle and last-day values independently to the hovered bar", () => {
+  const { store } = open();
+  const candles = [
+    { time: 86340, open: 10, high: 12, low: 9, close: 11, volume: 2 },
+    { time: 86400, open: 13, high: 14, low: 11, close: 12, volume: 239.27 },
+    { time: 86460, open: 10, high: 15, low: 8, close: 9, volume: 47 },
+  ];
+  const menu = vi.fn();
+  const hud = (time?: number) => (
+    <Provider store={store}>
+      <ChartPaneHud symbol="BTCUSDT.P" providerSymbol="BTCUSDT" description="Bitcoin" exchange="Binance"
+        timeframe="1m" precision={1} candles={candles} last={time ? candles[time - 1] : undefined} provider="binance"
+        buySellButtonsVisible={false} onTrade={vi.fn()} />
+    </Provider>
+  );
+  const { container, rerender } = render(hud(2));
+  const text = (key: string) => container.querySelector(`[data-hud-field="${key}"]`)?.textContent;
+  tab("状态行");
+  expect(control("最后一天变化值").disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "标题显示" }));
+  fireEvent.click(screen.getByRole("option", { name: "代码" }));
+  for (const name of ["成交量", "最后一天变化值", "背景"]) fireEvent.click(control(name));
+  expect(text("day")).toBe("−2.0 (−18.18%)");
+  expect(store.get(chartSettingsAtom).status.lastDayChangeVisible).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "确认" }));
+  expect(container.textContent).toContain("BTCUSDT.P·1·Binance");
+  expect(text("volume")).toBe("成交量 239.27");
+  expect(text("change")).toBe("+1.0 (+9.09%)");
+  expect(text("day")).toBe("−2.0 (−18.18%)");
+  rerender(hud(1));
+  expect(text("change")).toBeUndefined();
+  expect(text("day")).toBe("−2.0 (−18.18%)");
+  rerender(hud());
+  expect(text("open")).toBe("开=10.0");
+  expect(text("close")).toBe("收=9.0");
+  expect(text("change")).toBe("−3.0 (−25.00%)");
+  expect(text("volume")).toBe("成交量 47");
+  const more = within(container).getByRole("button", { name: "更多" });
+  container.className = "chart-workspace";
+  container.addEventListener("marketx:status-menu", menu);
+  fireEvent.click(more);
+  expect(menu).toHaveBeenCalledTimes(1);
+});
+
+it("previews status controls independently and restores them on cancel", () => {
+  const { store } = open();
+  const bars = [10, 11].map((close, time) => ({ time, open: 10, high: 11, low: 10, close, volume: 100 }));
+  const { container } = render(
+    <Provider store={store}>
+      <ChartPaneHud symbol="AAPL" exchange="NASDAQ" timeframe="1D" precision={2}
+        candles={bars} buySellButtonsVisible={false} onTrade={vi.fn()} />
+    </Provider>,
+  );
+  const header = container.querySelector<HTMLElement>("[data-chart-pane-hud]")!;
+  const before = header.textContent;
+  tab("状态行");
+  fireEvent.click(control("图表值"));
+  expect(header.textContent).not.toContain("开=");
+  expect(header.textContent).toContain("+1.00");
+  fireEvent.click(control("K线变化值"));
+  expect(header.textContent).not.toContain("+1.00");
+  fireEvent.click(control("背景"));
+  expect(header.style.backgroundColor).toBe("transparent");
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  expect(header.textContent).toBe(before);
+  expect(header.style.backgroundColor).not.toBe("transparent");
+});
+
+it("activates the focused pane before symbol and interval commands", () => {
+  const store = createStore();
+  store.set(appLanguageAtom, "zh");
+  store.set(chartLayoutPresetAtom, "two_horizontal");
+  const invoked: number[] = [];
+  const record = () => invoked.push(store.get(activeChartSlotAtom));
+  render(<Provider store={store}>
+    <button data-toolbar-control="symbol" onClick={record} />
+    <div data-toolbar-control="timeframes">
+      <button onClick={record}><span className="top-toolbar-caret-hover" /></button>
+    </div>
+    <section data-chart-slot="1">
+      <ChartPaneHud symbol="ETHUSDT" exchange="Binance" timeframe="15m" precision={2}
+        candles={[]} buySellButtonsVisible={false} onTrade={vi.fn()} />
+    </section>
+  </Provider>);
+  for (const name of ["变更品种", "变更周期"]) {
+    const button = screen.getByRole("button", { name });
+    fireEvent.focus(button);
+    fireEvent.click(button);
+  }
+  expect(invoked).toEqual([1, 1]);
+});
+
+function TestWorkspace() {
+  const rt = useChartRuntimeRefs();
+  const candles = [{ time: 1, open: 13, high: 14, low: 11, close: 12, volume: 22 }];
+  const chartSettings = useAtomValue(chartSettingsAtom);
+  const { menu, setMenu } = useChartContextMenus({ rt, candles, slot: 0, ready: true, chartSettings });
+  return <div className="chart-workspace">
+    <div ref={rt.container} />
+    <ChartPaneHud symbol="ETHUSDT" provider="binance" exchange="Binance" timeframe="15m" precision={1}
+      candles={candles} buySellButtonsVisible={false} onTrade={vi.fn()} />
+    {menu && <ChartContextMenu state={menu} symbol="ETHUSDT" candles={candles} precision={1}
+      onClose={() => setMenu(null)} onLockTime={vi.fn()} timeLockActive={false}
+      canManageDrawings={false} onTable={vi.fn()} onHide={vi.fn()} onAxis={vi.fn()} axisSide="right" />}
+    <ChartSettingsDialog symbol="ETHUSDT" />
+  </div>;
+}
+
+it("opens the series menu, previews edits from Settings, and cancels without writing", () => {
+  const store = createStore();
+  store.set(appLanguageAtom, "zh");
+  const { container } = render(<Provider store={store}><TestWorkspace /></Provider>);
+  const more = screen.getByRole("button", { name: "更多" });
+  fireEvent.click(more);
+  expect(more.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(document.querySelector('[data-chart-menu-action="settings"]')!);
+  expect(more.getAttribute("aria-expanded")).toBe("false");
+  tab("状态行");
+  expect(control("最后一天变化值").disabled).toBe(true);
+  fireEvent.click(control("标题"));
+  expect(container.querySelector("[data-chart-pane-hud]")?.textContent).not.toContain("ETHUSDT");
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  expect(container.querySelector("[data-chart-pane-hud]")?.textContent).toContain("ETHUSDT");
 });

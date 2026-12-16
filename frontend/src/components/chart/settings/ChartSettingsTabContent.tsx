@@ -34,6 +34,7 @@ type TabContentProps = {
   kind: SymbolSettingsKind;
   chart?: IChartApi | null;
   quote?: MarketQuote;
+  hasDayChange?: boolean;
   draft: ChartSettings;
   update: UpdateChartSettings;
   copy: SettingsCopy;
@@ -105,7 +106,7 @@ function SymbolSettingsTab({ draft, update, copy, timeZoneOptions, kind }: TabCo
   );
 }
 
-function StatusSettingsTab({ draft, update, copy }: TabContentProps) {
+function StatusSettingsTab({ draft, update, copy, hasDayChange }: TabContentProps) {
   return (
     <>
       <SettingsGroup title="商品" copy={copy}>
@@ -119,7 +120,7 @@ function StatusSettingsTab({ draft, update, copy }: TabContentProps) {
         <SettingsCheckbox label="图表值" checked={draft.status.valuesVisible} onChange={(value) => update("status", { valuesVisible: value })} copy={copy} />
         <SettingsCheckbox label="K线变化值" checked={draft.status.changeValuesVisible} onChange={(value) => update("status", { changeValuesVisible: value })} copy={copy} />
         <SettingsCheckbox label="成交量" checked={draft.status.volumeVisible} onChange={(value) => update("status", { volumeVisible: value })} copy={copy} />
-        <SettingsCheckbox disabled label="最后一天变化值" checked={false} onChange={(value) => update("status", { lastDayChangeVisible: value })} copy={copy} />
+        <SettingsCheckbox disabled={!hasDayChange} label="最后一天变化值" checked={!!hasDayChange && draft.status.lastDayChangeVisible} onChange={(value) => update("status", { lastDayChangeVisible: value })} copy={copy} />
 
         <SettingsCheckbox hint="图表上直接显示买入和卖出按钮" disabled label="买/卖按钮" checked={false} onChange={(value) => update("status", { buySellButtonsVisible: value })} copy={copy} />
         <div className={styles.inline}>
