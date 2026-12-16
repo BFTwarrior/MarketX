@@ -78,7 +78,8 @@ export function DataWindowPanel() {
   const action = visible ? t("objectTree.hide") : t("objectTree.show");
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-2 text-[14px] text-ink tabular-nums" data-data-window>
+    <div className="min-h-0 flex-1 overflow-y-auto pb-2 text-[14px] text-ink tabular-nums" data-data-window
+      style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif' }}>
       <div className="border-b border-terminal-border px-4 py-2.5">
         <div className="flex h-[26px] items-center justify-between">
           <span>{t("dataWindow.date")}</span>
@@ -95,7 +96,7 @@ export function DataWindowPanel() {
       </div>
       <div className="group mt-1.5 px-4 pb-1 hover:bg-terminal-hover has-[:focus-visible]:bg-terminal-hover">
         <div className={cn("flex h-[38px] items-center gap-2", !visible && "text-[#b8b8b8] dark:text-ink-faint")} data-data-window-instrument>
-          <SeriesGlyph />
+          <span className="-translate-y-0.5"><SeriesGlyph /></span>
           <span className="min-w-0 flex-1 truncate font-medium">
             <span {...tooltip.triggerProps}>{title}</span>
             {tooltip.tooltipNode}

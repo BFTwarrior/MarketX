@@ -68,6 +68,7 @@ export type DrawingAction =
 export function useDrawingActions(
   drawing: Drawing | null,
   onAfter?: () => void,
+  includeSync = true,
 ): DrawingAction[] {
   const duplicate = useSetAtom(duplicateDrawingAtom);
   const toFront = useSetAtom(bringToFrontAtom);
@@ -75,10 +76,7 @@ export function useDrawingActions(
   const setEditing = useSetAtom(setEditingDrawingAtom);
   const updateDrawing = useSetAtom(updateDrawingAtom);
   const timeframe = useAtomValue(timeframeAtom);
-  const drawings = useAtomValue(drawingsAtom);
-  const layoutId = useAtomValue(drawingLayoutIdAtom);
-  const chartId = useAtomValue(drawingChartIdAtom);
-  const symbol = useAtomValue(symbolAtom);
+  const syncActions = useSyncActions(includeSync ? drawing : null, onAfter);
   const bulk = useDrawingBulkActions();
   const setDrawingAlert = useSetAtom(setDrawingAlertDrawingIdAtom);
 
@@ -111,31 +109,6 @@ export function useDrawingActions(
       },
     }),
   );
-  const syncTargets = drawing.group
-    ? drawings.filter((candidate) => candidate.group?.id === drawing.group?.id)
-    : [drawing];
-  const syncIcons = {
-    "chart-only": <Monitor size={14} className="text-ink-muted" />,
-    "layout-symbol": <PanelsTopLeft size={14} className="text-ink-muted" />,
-    global: <Globe2 size={14} className="text-ink-muted" />,
-  };
-  const syncActions: DrawingAction[] = DRAWING_SYNC_MODE_OPTIONS.map((option) => ({
-    icon: syncIcons[option.id],
-    label: `${drawingSyncMode(drawing) === option.id ? "✓ " : ""}${option.label}`,
-    onClick: () => {
-      const binding = drawingSyncBinding(option.id, { symbol, layoutId, chartId });
-      drawingCommandManager.execute(new BatchPropertyChangeCommand(
-        updateDrawing,
-        syncTargets.map((candidate) => ({
-          id: candidate.id,
-          newProps: { sync: binding },
-          oldProps: { sync: candidate.sync },
-        })),
-        "Change Drawing Sync",
-      ));
-      onAfter?.();
-    },
-  }));
   const alertActions: DrawingAction[] = drawingAlertTargets(drawing).length > 0
     ? [{
         icon: <Bell size={14} className="text-ink-muted" />,
@@ -185,7 +158,6 @@ export function useDrawingActions(
     ...intervalActions,
     { divider: true },
     ...syncActions,
-    { divider: true },
     {
       icon: <ChevronUp size={14} className="text-ink-muted" />,
       label: "Bring to Front",
@@ -204,4 +176,39 @@ export function useDrawingActions(
       danger: true,
     },
   ];
+}
+
+function useSyncActions(drawing: Drawing | null, onAfter?: () => void): DrawingAction[] {
+  const updateDrawing = useSetAtom(updateDrawingAtom);
+  const drawings = useAtomValue(drawingsAtom);
+  const layoutId = useAtomValue(drawingLayoutIdAtom);
+  const chartId = useAtomValue(drawingChartIdAtom);
+  const symbol = useAtomValue(symbolAtom);
+  if (!drawing) return [];
+  const syncTargets = drawing.group
+    ? drawings.filter((candidate) => candidate.group?.id === drawing.group?.id)
+    : [drawing];
+  const syncIcons = {
+    "chart-only": <Monitor size={14} className="text-ink-muted" />,
+    "layout-symbol": <PanelsTopLeft size={14} className="text-ink-muted" />,
+    global: <Globe2 size={14} className="text-ink-muted" />,
+  };
+  const syncActions: DrawingAction[] = DRAWING_SYNC_MODE_OPTIONS.map((option) => ({
+    icon: syncIcons[option.id],
+    label: `${drawingSyncMode(drawing) === option.id ? "✓ " : ""}${option.label}`,
+    onClick: () => {
+      const binding = drawingSyncBinding(option.id, { symbol, layoutId, chartId });
+      drawingCommandManager.execute(new BatchPropertyChangeCommand(
+        updateDrawing,
+        syncTargets.map((candidate) => ({
+          id: candidate.id,
+          newProps: { sync: binding },
+          oldProps: { sync: candidate.sync },
+        })),
+        "Change Drawing Sync",
+      ));
+      onAfter?.();
+    },
+  }));
+  return [...syncActions, { divider: true }];
 }

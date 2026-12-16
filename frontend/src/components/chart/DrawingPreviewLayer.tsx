@@ -13,6 +13,7 @@ import {
   drawingTimeToCoordinate,
   resolveCandleBarIntervalSeconds,
 } from "./drawing/coordinates/drawingCoordinates";
+import { createPriceUnderlay } from "./drawing/renderer/priceUnderlay";
 import { renderDrawing, type Projector } from "./drawing/drawingRenderer";
 import { isDrawingVisibleAtTimeframe } from "./drawing/visibility/drawingIntervalVisibility";
 import {
@@ -107,11 +108,17 @@ export function DrawingPreviewLayer({
       },
     };
 
-    for (const drawing of visibleDrawings) {
+    const underlay = createPriceUnderlay(ctx.chart, projector.toX, projector.toY);
+    const front = underlay.update({
+      drawings: visibleDrawings, drawingsHidden: false, selectedDrawingId: null,
+      hoveredId: null, draggingId: null, livePoints: null, barIntervalSeconds, marketContext: projector.market,
+    });
+    for (const drawing of front.drawings) {
       graphics.save();
       renderDrawing(graphics, drawing, projector, false);
       graphics.restore();
     }
+    return underlay.destroy;
   }, [bridgeSymbolInfo, catalog, ctx, symbol, timeZone, timeframe, visibleDrawings]);
 
   return (

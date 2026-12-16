@@ -5,6 +5,7 @@ import type { RefObject } from "react";
 import { getDefaultStore } from "jotai";
 import { candlesAtom } from "@/store/chartStore";
 import { getDrawingToolManifestEntry } from "@/types/drawingToolManifest";
+import { createPriceUnderlay } from "./renderer/priceUnderlay";
 import { createRenderLoop } from "./renderer/CanvasRenderer";
 import { subscribeChartRender } from "../chartRenderSync";
 import { EMPTY_SELECTED_DRAWING_IDS } from "./drawingLayerGeometry";
@@ -26,7 +27,7 @@ import type { Drawing } from "@/types";
  *
  * Extracted from `DrawingLayer.tsx`. The data is read through refs (`stateRef`,
  * `livePointsRef`, …) so the loop never restarts when a drawing changes; only
- * `!!ctx` gates it.
+ * chart replacement restarts the loop.
  */
 
 export type DrawingRenderLoopDeps = {
@@ -75,6 +76,7 @@ export function useDrawingRenderLoop(deps: DrawingRenderLoopDeps) {
 
   useEffect(() => {
     if (!ctx) return;
+    const underlay = createPriceUnderlay(ctx.chart, toX, toY);
     const loop = createRenderLoop({
       canvasRef,
       toX,
@@ -89,7 +91,7 @@ export function useDrawingRenderLoop(deps: DrawingRenderLoopDeps) {
                 : drawing,
             )
           : legacyDrawings;
-        return {
+        return underlay.update({
           drawings: renderDrawings,
           axisHighlightDrawings: stateRef.current.visibleDrawings,
           drawingsHidden: stateRef.current.drawingsHidden,
@@ -119,7 +121,7 @@ export function useDrawingRenderLoop(deps: DrawingRenderLoopDeps) {
           barIntervalSeconds: stateRef.current.barIntervalSeconds,
           marketContext: stateRef.current.marketContext,
           language: stateRef.current.language,
-        };
+        });
       },
       onVersionChange: (cb) => {
         const c = ctxRef.current?.chart;
@@ -165,7 +167,8 @@ export function useDrawingRenderLoop(deps: DrawingRenderLoopDeps) {
       unsubPrice();
       unsubscribeNativePaint();
       loop.destroy();
+      underlay.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!ctx]);
+  }, [ctx?.chart]);
 }

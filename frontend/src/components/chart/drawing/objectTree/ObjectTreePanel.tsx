@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { backendSessionAtom } from "@/store/authStore";
 import { activeChartSlotAtom, candleVisibilityAtom, chartLayoutPresetAtom, chartPanesAtom, visibleChartSlots } from "@/store/replayLayoutStore";
@@ -15,7 +15,7 @@ import {
   selectedDrawingIdsAtom,
   setSelectedDrawingIdsAtom,
   updateDrawingAtom,
-  duplicateDrawingAtom,
+  addDrawingAtom, removeDrawingAtom,
   drawingLayoutIdAtom,
   drawingChartIdAtom,
   symbolAtom,
@@ -25,9 +25,9 @@ import type { Drawing } from "@/types";
 import { cn } from "@/utils/cn";
 import { DataWindowPanel } from "./DataWindowPanel";
 import { DrawingObjectRows } from "./DrawingObjectRows";
+import { GroupSettings } from "./GroupSettings";
 import { ObjectTreeToolbar } from "./ObjectTreeToolbar";
-import { buildDrawingObjectTree, reorderDrawingObjectTree } from "./drawingObjectTree";
-import { canGroupDrawingsBySyncMode } from "../persistence/drawingSyncScope";
+import { useTreeLayers } from "./useTreeLayers";
 import {
   formatObjectTreeChartTitle,
   formatObjectTreeTimeframeLabel,
@@ -36,7 +36,7 @@ import type { RenameTarget } from "./objectTreeTypes";
 import { useObjectTreeCommands } from "./useObjectTreeCommands";
 import { useDrawingBulkActions } from "../bulk/useDrawingBulkActions";
 import { reportFrontendError } from "@/services/feedback/errorReporter";
-import { drawingClipboard } from "../history/ClipboardManager";
+import { drawingClipboard, preparePastedDrawings } from "../history/ClipboardManager";
 
 type ObjectTreeTab = "tree" | "dataWindow";
 
@@ -53,7 +53,8 @@ function useTreeState() {
   const selected = useAtomValue(selectedDrawingIdsAtom);
   const setSelected = useSetAtom(setSelectedDrawingIdsAtom);
   const updateDrawing = useSetAtom(updateDrawingAtom);
-  const duplicateDrawing = useSetAtom(duplicateDrawingAtom);
+  const add = useSetAtom(addDrawingAtom);
+  const remove = useSetAtom(removeDrawingAtom);
   const layoutId = useAtomValue(drawingLayoutIdAtom);
   const chartId = useAtomValue(drawingChartIdAtom);
   const symbol = useAtomValue(symbolAtom);
@@ -61,7 +62,8 @@ function useTreeState() {
   const bulk = useDrawingBulkActions();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [rename, setRename] = useState<RenameTarget | null>(null);
-  const tree = useMemo(() => buildDrawingObjectTree(drawings), [drawings]);
+  const layers = useTreeLayers(drawings, selected, JSON.stringify([layoutId, chartId, symbol]));
+  const tree = layers.tree;
   const marketMeta = useMarketSymbol(symbol);
   const timeframeLabel = formatObjectTreeTimeframeLabel(
     timeframeShortLabel(timeframe, language),
@@ -71,15 +73,14 @@ function useTreeState() {
   const chartTitle = formatObjectTreeChartTitle(symbol || "—", timeframeLabel, marketMeta?.exchange);
   const commands = useObjectTreeCommands({
     drawings,
-    selected,
     updateDrawing,
     symbol,
     layoutId,
     chartId,
-    translate: t,
+    renameFolder: layers.rename,
   });
   const selectedDrawings = drawings.filter((drawing) => selected.has(drawing.id));
-  const canUngroup = selectedDrawings.some((drawing) => Boolean(drawing.group));
+  const canUngroup = !!layers.active || selectedDrawings.some((drawing) => Boolean(drawing.group));
   const canTransfer = !backendSession && canTransferDrawings(selectedDrawings, symbol, layoutId, chartId);
   const visibleSlots = visibleChartSlots(preset);
   const targets = panes.filter((pane) => pane.id !== chartId && visibleSlots.includes(pane.slot)).map((pane) => ({
@@ -96,9 +97,26 @@ function useTreeState() {
     setCollapsed(next);
   };
   const commitRename = () => commands.commitRename(rename, setRename);
-  const cloneSelected = () => {
-    const drawingId = selectedDrawings[0]?.id;
-    if (drawingId) duplicateDrawing(drawingId);
+  const insert = (items: Drawing[]) => {
+    const copies = preparePastedDrawings(items, { symbol, layoutId, chartId });
+    if (!copies.length) return;
+    const top = Math.max(0, ...drawings.map(d => d.zIndex ?? 0));
+    copies.sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)).forEach((d, i) => { d.zIndex = top + i + 1; });
+    drawingCommandManager.execute({
+      label: "Insert Drawings",
+      execute() { copies.forEach(d => add(d)); setSelected(copies.map(d => d.id)); },
+      undo() { copies.forEach(d => remove(d.id)); setSelected(selected); },
+    });
+  };
+  const cloneSelected = () => insert(selectedDrawings);
+  const paste = async () => {
+    try {
+      const items = await drawingClipboard.readOriginals();
+      if (store.get(symbolAtom) === symbol && store.get(drawingChartIdAtom) === chartId &&
+          store.get(drawingLayoutIdAtom) === layoutId) insert(items);
+    } catch (error) {
+      reportFrontendError(error, { title: t("chartParity.pasteFailed"), logPrefix: "Drawing paste" });
+    }
   };
   const transferSelected = (mode: TransferMode, targetId: string) => {
     try {
@@ -114,11 +132,11 @@ function useTreeState() {
     });
   };
 
-  const groupIds = tree.filter(node => node.kind === "group").map(node => node.id);
+  const groupIds = layers.groups.map(node => node.id);
   const groupsCollapsed = groupIds.length > 0 && groupIds.every(id => collapsed.has(id));
   const toggleGroups = groupIds.length ? () => setCollapsed(new Set(groupsCollapsed ? [] : groupIds)) : undefined;
   return {
-    tree, drawings, selectedDrawings, canUngroup, commands, cloneSelected, copySelected, targets,
+    layers, tree, drawings, selectedDrawings, canUngroup, commands, cloneSelected, copySelected, paste, targets,
     transferSelected, bulk, layoutId, chartId, symbol, selected, setSelected, collapsed, toggleCollapsed,
     rename, setRename, drawingToolName, commitRename, candlesVisible, setCandleVisibility,
     activeChartSlot, chartTitle, description: marketMeta?.name, groupsCollapsed, toggleGroups,
@@ -128,7 +146,7 @@ function useTreeState() {
 export function ObjectTreePanel() {
   const [activeTab, setActiveTab] = useState<ObjectTreeTab>("tree");
   const {
-    tree, drawings, selectedDrawings, canUngroup, commands, cloneSelected, copySelected, targets,
+    layers, tree, selectedDrawings, canUngroup, commands, cloneSelected, copySelected, paste, targets,
     transferSelected, bulk, layoutId, chartId, symbol, selected, setSelected, collapsed, toggleCollapsed,
     rename, setRename, drawingToolName, commitRename, candlesVisible, setCandleVisibility,
     activeChartSlot, chartTitle, description, groupsCollapsed, toggleGroups,
@@ -141,25 +159,23 @@ export function ObjectTreePanel() {
         <DataWindowPanel />
       ) : (
         <>
+          {layers.settings && <GroupSettings key={layers.settings.id} group={layers.settings}
+            apply={patch => layers.apply(layers.settings!.drawings, patch)}
+            close={() => layers.setSettings(undefined)}
+            rename={() => {
+              setRename({ kind: "group", id: layers.settings!.id, value: layers.settings!.name });
+              layers.setSettings(undefined);
+            }} />}
           <ObjectTreeToolbar
             groupsCollapsed={groupsCollapsed}
             onToggleGroups={toggleGroups}
-            canGroup={canGroupDrawingsBySyncMode(selectedDrawings)}
-            canUngroup={canUngroup}
+            canGroup={layers.canGroup}
             selectedCount={selectedDrawings.length}
-            canCopy={typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function"}
-            drawingCount={drawings.length}
-            onGroup={commands.groupSelected}
+            onGroup={() => layers.groupSelected()}
             onClone={cloneSelected}
-            onCopy={copySelected}
-            targets={targets}
-            onTransfer={transferSelected}
-            onLock={bulk.toggleLock}
-            onHide={bulk.toggleVisibility}
-            onDelete={bulk.remove}
-            onUngroup={commands.ungroupSelected}
           />
           <DrawingObjectRows
+            actions={{ copySelected, paste, targets, transferSelected, canUngroup }}
             key={JSON.stringify([layoutId, chartId, symbol])}
             tree={tree}
             selected={selected}
@@ -170,9 +186,10 @@ export function ObjectTreePanel() {
             setRename={setRename}
             drawingToolName={drawingToolName}
             onCommitRename={commitRename}
-            onMoveNode={commands.moveNode}
-            onMoveNodeTo={commands.moveNodeTo}
-            canMoveNode={(id, direction) => reorderDrawingObjectTree(drawings, id, direction).size > 0}
+            layers={layers}
+            onMoveNode={layers.step}
+            onMoveNodeTo={layers.move}
+            canMoveNode={layers.canMove}
             onSetSyncMode={commands.setSyncMode}
             onToggleLock={bulk.toggleLock}
             onToggleVisibility={bulk.toggleVisibility}

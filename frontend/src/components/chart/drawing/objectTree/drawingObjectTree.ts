@@ -4,16 +4,6 @@ import { uid } from "../../../../utils/id";
 
 export const MAX_DRAWING_OBJECT_NAME_LENGTH = 120;
 
-export type DrawingObjectTreeNode =
-  | { kind: "drawing"; drawing: Drawing }
-  | {
-      kind: "group";
-      id: string;
-      name: string;
-      drawings: Drawing[];
-      zIndex: number;
-    };
-
 export function normalizeDrawingObjectName(value: string): string | undefined {
   const normalized = value.trim().slice(0, MAX_DRAWING_OBJECT_NAME_LENGTH);
   return normalized || undefined;
@@ -33,121 +23,163 @@ export function drawingObjectLabel(
     : englishName;
 }
 
-/** Builds the visible stacking tree, highest layer first. */
-export function buildDrawingObjectTree(
-  drawings: readonly Drawing[],
-): DrawingObjectTreeNode[] {
-  const groups = new Map<string, Extract<DrawingObjectTreeNode, { kind: "group" }>>();
-  const nodes: DrawingObjectTreeNode[] = [];
+export const SERIES_NODE = "__price_series__";
+export type Folder = { id: string; name: string; parent?: string; zIndex: number; aboveSeries?: boolean };
+export type GroupNode = Folder & { kind: "group"; drawings: Drawing[]; children: DrawingObjectTreeNode[] };
+export type DrawingObjectTreeNode = { kind: "drawing"; drawing: Drawing } | GroupNode;
+export type Layer = DrawingObjectTreeNode | typeof SERIES_NODE;
+export type Drop = { target: string; side: "before" | "after" | "inside" };
+export type TreeChange = { folders: Folder[]; order: Map<string, Pick<Drawing, "zIndex" | "aboveSeries" | "group">> };
+
+export function layerId(node: Layer): string {
+  if (node === SERIES_NODE) return node;
+  return node.kind === "group" ? node.id : node.drawing.id;
+}
+
+export function flatten(tree: readonly DrawingObjectTreeNode[]): DrawingObjectTreeNode[] {
+  return tree.flatMap(node => node.kind === "group" ? [node, ...flatten(node.children)] : [node]);
+}
+
+function rank(node: DrawingObjectTreeNode) {
+  return node.kind === "drawing" ? node.drawing : node;
+}
+
+// Folders have their own identities, including when no drawing points to them.
+// Import older member-only groups without creating placeholder drawings.
+export function buildDrawingObjectTree(drawings: readonly Drawing[], folders: readonly Folder[] = []) {
+  const groups = new Map<string, GroupNode>();
+  const roots: DrawingObjectTreeNode[] = [];
+  function ensure(folder: Folder) {
+    if (!groups.has(folder.id)) groups.set(folder.id, { ...folder, kind: "group", children: [], drawings: [] });
+    return groups.get(folder.id)!;
+  }
+  for (const folder of folders) ensure(folder);
   for (const drawing of drawings) {
-    if (!drawing.group) {
-      nodes.push({ kind: "drawing", drawing });
-      continue;
-    }
-    const existing = groups.get(drawing.group.id);
-    if (existing) {
-      existing.drawings.push(drawing);
-      existing.zIndex = Math.max(existing.zIndex, drawing.zIndex ?? 0);
-    } else {
-      const group: Extract<DrawingObjectTreeNode, { kind: "group" }> = {
-        kind: "group",
-        id: drawing.group.id,
-        name: drawing.group.name,
-        drawings: [drawing],
-        zIndex: drawing.zIndex ?? 0,
-      };
-      groups.set(group.id, group);
-      nodes.push(group);
-    }
+    const group = drawing.group && ensure({ ...drawing.group, zIndex: drawing.zIndex ?? 0, aboveSeries: drawing.aboveSeries });
+    (group ? group.children : roots).push({ kind: "drawing", drawing });
   }
   for (const group of groups.values()) {
-    group.drawings.sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0));
+    const parent = group.parent && groups.get(group.parent);
+    const seen = new Set([group.id]);
+    let ancestor = parent;
+    while (ancestor && !seen.has(ancestor.id)) {
+      seen.add(ancestor.id);
+      ancestor = ancestor.parent && groups.get(ancestor.parent);
+    }
+    if (parent && !ancestor && seen.size <= 32) parent.children.push(group);
+    else roots.push(group);
   }
-  return nodes.sort((a, b) => {
-    const az = a.kind === "drawing" ? (a.drawing.zIndex ?? 0) : a.zIndex;
-    const bz = b.kind === "drawing" ? (b.drawing.zIndex ?? 0) : b.zIndex;
-    return bz - az;
-  });
+  function prepare(nodes: DrawingObjectTreeNode[]) {
+    for (const node of nodes) {
+      if (node.kind !== "group") continue;
+      prepare(node.children);
+      node.drawings = nodesDrawings(node.children);
+      if (node.drawings.length) {
+        node.zIndex = node.drawings[0].zIndex ?? 0;
+        node.aboveSeries = node.drawings[0].aboveSeries;
+      }
+    }
+    nodes.sort((a, b) => Number(!!rank(b).aboveSeries) - Number(!!rank(a).aboveSeries)
+      || (rank(b).zIndex ?? 0) - (rank(a).zIndex ?? 0));
+  }
+  prepare(roots);
+  return roots;
 }
 
-export function createDrawingGroup(
-  drawings: readonly Drawing[],
-  name = "Group",
-): NonNullable<Drawing["group"]> {
-  const used = new Set(drawings.map((drawing) => drawing.group?.name).filter(Boolean));
-  const base = normalizeDrawingObjectName(name) ?? "Group";
-  let candidate = base;
-  let suffix = 2;
-  while (used.has(candidate)) candidate = `${base} ${suffix++}`;
-  return { id: uid("group"), name: candidate };
+export function nodesDrawings(nodes: readonly DrawingObjectTreeNode[]) {
+  return nodes.flatMap(node => node.kind === "group" ? node.drawings : [node.drawing]);
 }
 
-/** Produces contiguous z-indices after moving a tree node one slot. */
-export function reorderDrawingObjectTree(
-  drawings: readonly Drawing[],
-  nodeId: string,
-  direction: "up" | "down",
-): Map<string, number> {
-  const tree = buildDrawingObjectTree(drawings);
-  const index = tree.findIndex((node) =>
-    node.kind === "group" ? node.id === nodeId : node.drawing.id === nodeId,
-  );
-  if (index >= 0) {
-    const target = direction === "up" ? index - 1 : index + 1;
-    if (target < 0 || target >= tree.length) return new Map();
-    [tree[index], tree[target]] = [tree[target], tree[index]];
-  } else {
-    const group = tree.find(
-      (node): node is Extract<DrawingObjectTreeNode, { kind: "group" }> =>
-        node.kind === "group" && node.drawings.some((drawing) => drawing.id === nodeId),
-    );
-    if (!group) return new Map();
-    const memberIndex = group.drawings.findIndex((drawing) => drawing.id === nodeId);
-    const target = direction === "up" ? memberIndex - 1 : memberIndex + 1;
-    if (target < 0 || target >= group.drawings.length) return new Map();
-    [group.drawings[memberIndex], group.drawings[target]] = [
-      group.drawings[target],
-      group.drawings[memberIndex],
-    ];
-  }
-  const ordered = tree.flatMap((node) =>
-    node.kind === "group" ? node.drawings : [node.drawing],
-  );
-  const zIndices = new Map<string, number>();
-  ordered.forEach((drawing, orderedIndex) => {
-    zIndices.set(drawing.id, ordered.length - orderedIndex);
-  });
-  return zIndices;
+export function treeLayers(tree: readonly DrawingObjectTreeNode[]): Layer[] {
+  return [...tree.filter(node => rank(node).aboveSeries), SERIES_NODE, ...tree.filter(node => !rank(node).aboveSeries)];
 }
 
-/** Produces contiguous z-indices after dropping a node before a sibling. */
-export function reorderDrawingObjectTreeTo(
-  drawings: readonly Drawing[],
-  nodeId: string,
-  targetId: string,
-): Map<string, number> {
-  const tree = buildDrawingObjectTree(drawings);
-  const topLevelIndex = (id: string) => tree.findIndex((node) =>
-    node.kind === "group" ? node.id === id : node.drawing.id === id,
-  );
-  const sourceTopLevel = topLevelIndex(nodeId);
-  const targetTopLevel = topLevelIndex(targetId);
-  if (sourceTopLevel >= 0 && targetTopLevel >= 0 && sourceTopLevel !== targetTopLevel) {
-    const [source] = tree.splice(sourceTopLevel, 1);
-    tree.splice(targetTopLevel > sourceTopLevel ? targetTopLevel - 1 : targetTopLevel, 0, source);
-  } else {
-    const group = tree.find((node): node is Extract<DrawingObjectTreeNode, { kind: "group" }> =>
-      node.kind === "group" && node.drawings.some((drawing) => drawing.id === nodeId),
-    );
-    if (!group || !group.drawings.some((drawing) => drawing.id === targetId)) return new Map();
-    const sourceIndex = group.drawings.findIndex((drawing) => drawing.id === nodeId);
-    const targetIndex = group.drawings.findIndex((drawing) => drawing.id === targetId);
-    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return new Map();
-    const [source] = group.drawings.splice(sourceIndex, 1);
-    group.drawings.splice(targetIndex > sourceIndex ? targetIndex - 1 : targetIndex, 0, source);
+function locate(nodes: Layer[], id: string, parent?: GroupNode): { nodes: Layer[]; index: number; parent?: GroupNode } | undefined {
+  for (const [index, node] of nodes.entries()) {
+    if (layerId(node) === id) return { nodes, index, parent };
+    if (node !== SERIES_NODE && node.kind === "group") {
+      const found = locate(node.children, id, node);
+      if (found) return found;
+    }
   }
-  const ordered = tree.flatMap((node) => node.kind === "group" ? node.drawings : [node.drawing]);
-  const zIndices = new Map<string, number>();
-  ordered.forEach((drawing, orderedIndex) => zIndices.set(drawing.id, ordered.length - orderedIndex));
-  return zIndices;
+}
+
+export function serializeLayers(layers: Layer[]): TreeChange {
+  const order: TreeChange["order"] = new Map();
+  const folders: Folder[] = [];
+  let aboveSeries = true;
+  let zIndex = 0;
+  function visit(items: Layer[], parent?: GroupNode) {
+    for (const item of items) {
+      if (item === SERIES_NODE) aboveSeries = false;
+      else if (item.kind === "group") {
+        folders.push({ id: item.id, name: item.name, parent: parent?.id, zIndex, aboveSeries });
+        visit(item.children, item);
+        if (!item.children.length) zIndex--;
+      } else {
+        const group = parent && { id: parent.id, name: parent.name };
+        order.set(item.drawing.id, { group, zIndex: zIndex--, aboveSeries });
+      }
+    }
+  }
+  visit(layers);
+  for (const value of order.values()) value.zIndex = value.zIndex! - zIndex;
+  for (const folder of folders) folder.zIndex -= zIndex;
+  return { order, folders };
+}
+
+export function moveLayer(layers: Layer[], id: string, drop: Drop): TreeChange | undefined {
+  if (drop.target === id) return;
+  const source = locate(layers, id);
+  if (!source) return;
+  const [moving] = source.nodes.splice(source.index, 1);
+  // Looking up the destination after removal also rules out descendant cycles.
+  const destination = locate(layers, drop.target);
+  if (!destination) return;
+  const target = destination.nodes[destination.index];
+  const inside = drop.side === "inside";
+  if (inside && (target === SERIES_NODE || target.kind !== "group")) return;
+  const parent = inside && target !== SERIES_NODE && target.kind === "group" ? target : destination.parent;
+  if (parent && moving === SERIES_NODE) return;
+  const siblings: Layer[] = parent?.children ?? layers;
+  const index = inside ? siblings.length : destination.index + Number(drop.side === "after");
+  if (siblings === source.nodes && index === source.index) return;
+  siblings.splice(index, 0, moving);
+  return serializeLayers(layers);
+}
+
+export function neighbor(layers: Layer[], id: string, direction: "up" | "down"): Drop | undefined {
+  const source = locate(layers, id);
+  if (!source) return;
+  const other = source.nodes[source.index + (direction === "up" ? -1 : 1)];
+  if (other) return { target: layerId(other), side: direction === "up" ? "before" : "after" };
+}
+
+export function wrapSelection(layers: Layer[], selected: ReadonlySet<string>, activeGroup?: string) {
+  const ids = activeGroup ? new Set([activeGroup]) : selected;
+  const first = [...ids].map(id => locate(layers, id)).find(Boolean);
+  if (!first) return;
+  const children = first.nodes.filter((node): node is DrawingObjectTreeNode => node !== SERIES_NODE && ids.has(layerId(node)));
+  if (!children.length || children.length !== ids.size) return;
+  const names = new Set(serializeLayers(layers).folders.map(folder => folder.name));
+  let number = 1;
+  while (names.has("Group " + number)) number++;
+  const id = uid("group");
+  const group: GroupNode = { kind: "group", id, name: "Group " + number, children, drawings: nodesDrawings(children), zIndex: 0 };
+  const position = first.nodes.indexOf(children[0]);
+  const others = first.nodes.filter(node => !ids.has(layerId(node)));
+  others.splice(position, 0, group);
+  first.nodes.splice(0, first.nodes.length, ...others);
+  return { change: serializeLayers(layers), id };
+}
+
+export function editFolder(layers: Layer[], id: string, action: "remove" | "unwrap" | "rename", name?: string) {
+  const found = locate(layers, id);
+  if (!found) return;
+  const node = found.nodes[found.index];
+  if (node === SERIES_NODE || node.kind !== "group") return;
+  if (action === "rename" && name) node.name = name;
+  else if (action === "unwrap") found.nodes.splice(found.index, 1, ...node.children);
+  else if (action === "remove") found.nodes.splice(found.index, 1);
+  return serializeLayers(layers);
 }

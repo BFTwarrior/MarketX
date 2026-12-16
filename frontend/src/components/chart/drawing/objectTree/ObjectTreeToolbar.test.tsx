@@ -1,137 +1,65 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ComponentProps } from "react";
 import { appLanguageAtom } from "@/store/localeStore";
-import type { AppLanguage } from "@/i18n/localization";
+import { drawingsAtom, symbolAtom } from "@/store/chartStore";
+import { drawingCommandManager } from "../history/CommandManager";
 import { ObjectTreeToolbar } from "./ObjectTreeToolbar";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  drawingCommandManager.clear();
+  window.localStorage.clear();
+});
 
-function setup(language: AppLanguage = "zh", overrides: Partial<ComponentProps<typeof ObjectTreeToolbar>> = {}) {
+function setup(count: number) {
   const store = createStore();
-  store.set(appLanguageAtom, language);
-  const props: ComponentProps<typeof ObjectTreeToolbar> = {
-    canGroup: true,
-    canUngroup: true,
-    canCopy: true,
-    selectedCount: 1,
-    drawingCount: 1,
-    targets: [
-      { id: "chart-2", label: "Target chart", disabled: false },
-      { id: "chart-3", label: "Unavailable chart", disabled: true },
-    ],
-    onGroup: vi.fn(),
-    onClone: vi.fn(),
-    onCopy: vi.fn(),
-    onTransfer: vi.fn(),
-    onLock: vi.fn(),
-    onHide: vi.fn(),
-    onDelete: vi.fn(),
-    onUngroup: vi.fn(),
-    ...overrides,
-  };
-  const view = render(<Provider store={store}><ObjectTreeToolbar {...props} /></Provider>);
-  return { ...view, props };
+  store.set(appLanguageAtom, "zh");
+  store.set(symbolAtom, "BINANCE:BTCUSDT.P");
+  store.set(drawingsAtom, [{
+    id: "test", sync: { mode: "global", symbol: "BINANCE:BTCUSDT.P" }, name: "Trend 1", tool: "trendline", points: [{ price: 4, time: 42 }, { price: 5, time: 43 }],
+    color: "#2962ff", lineWidth: 1, updatedAt: Date.UTC(2026, 11, 12),
+  }]);
+  const clone = vi.fn();
+  const group = vi.fn();
+  render(<Provider store={store}>
+    <ObjectTreeToolbar canGroup={!!count} selectedCount={count} onClone={clone} onGroup={group} />
+  </Provider>);
+  return { store, clone, group };
 }
 
-describe("ObjectTreeToolbar", () => {
-  it("keeps menus mutually exclusive and closes on outside pointer and Escape", () => {
-    setup();
-    const copy = screen.getByRole("button", { name: "复制" });
-    const move = screen.getByRole("button", { name: "移动到图表" });
-    const manage = screen.getByRole("button", { name: "管理布局绘图" });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
-    fireEvent.click(copy);
-    expect(copy.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("button", { name: "Target chart" })).toBeTruthy();
-
-    fireEvent.click(move);
-    expect(copy.getAttribute("aria-expanded")).toBe("false");
-    expect(move.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getAllByRole("button", { name: "Target chart" })).toHaveLength(1);
-
-    fireEvent.click(manage);
-    expect(move.getAttribute("aria-expanded")).toBe("false");
-    expect(manage.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.queryByRole("button", { name: "Target chart" })).toBeNull();
-    expect(screen.getByRole("button", { name: "锁定所选项" })).toBeTruthy();
-
-    fireEvent.pointerDown(document.body);
-    expect(manage.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(copy);
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(copy.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(move);
-    fireEvent.click(move);
-    expect(move.getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("closes after actions while preserving callbacks and disabled targets", () => {
-    const { props } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "复制" }));
-    const unavailable = screen.getByRole("button", { name: "Unavailable chart" }) as HTMLButtonElement;
-    expect(unavailable.disabled).toBe(true);
-    expect(unavailable.className).toContain("disabled:text-ink-faint");
-    expect(unavailable.className).toContain("h-8");
-    expect(unavailable.className).toContain("text-sm");
-    fireEvent.click(unavailable);
-    expect(props.onTransfer).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Target chart" }));
-    expect(props.onTransfer).toHaveBeenCalledWith("copy", "chart-2");
-    expect(screen.queryByRole("button", { name: "Target chart" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "移动到图表" }));
-    fireEvent.click(screen.getByRole("button", { name: "Target chart" }));
-    expect(props.onTransfer).toHaveBeenCalledWith("move", "chart-2");
-    expect(screen.queryByRole("button", { name: "Target chart" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "复制" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "复制" })[1]);
-    expect(props.onCopy).toHaveBeenCalledOnce();
-    expect(screen.getAllByRole("button", { name: "复制" })).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "管理布局绘图" }));
-    fireEvent.click(screen.getByRole("button", { name: "锁定所选项" }));
-    expect(props.onLock).toHaveBeenCalledWith({ kind: "selected" });
-    expect(screen.queryByRole("button", { name: "锁定所选项" })).toBeNull();
-  });
-
-  it("uses 38px controls, 8px outer padding and a right-aligned theme-aware popup", () => {
-    const { container } = setup();
-    const toolbar = container.firstElementChild as HTMLElement;
-    expect(toolbar.className).toContain("px-2");
-    for (const button of Array.from(toolbar.querySelectorAll("button"))) {
-      expect(button.className).toContain("h-[38px]");
-      expect(button.className).toContain("w-[38px]");
-    }
-    fireEvent.click(screen.getByRole("button", { name: "移动到图表" }));
-    const popup = screen.getByRole("button", { name: "Target chart" }).parentElement as HTMLElement;
-    expect(popup.className).toContain("right-2");
-    expect(popup.className).toContain("max-w-[calc(100vw-16px)]");
-    expect(popup.className).toContain("bg-terminal-panel-2");
-    expect(popup.className).toContain("border-terminal-border");
-  });
-
-  it.each([
-    ["en", "Move to chart"],
-    ["zh", "移动到图表"],
-    ["zh-TW", "移動到圖表"],
-    ["ja", "チャートに移動"],
-    ["vi", "Chuyển đến biểu đồ"],
-    ["ko", "차트로 이동"],
-  ] as const)("localizes the move title for %s", (language, label) => {
-    setup(language);
-    expect(screen.getByRole("button", { name: label })).toBeTruthy();
-  });
-
-  it("keeps unavailable operations disabled", () => {
-    const { props } = setup("zh", { selectedCount: 0, drawingCount: 0, canGroup: false, canUngroup: false, canCopy: false });
+describe("Object tree toolbar", () => {
+  it.each([0, 1, 2])("keeps four buttons with %i drawings selected", count => {
+    const { clone, group } = setup(count);
+    const controls = screen.getAllByRole("button");
+    expect(controls).toHaveLength(4);
+    for (const item of controls) expect(item.className).toContain("w-[38px]");
     expect(screen.queryByRole("button", { name: "移动到图表" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "管理布局绘图" }));
-    const lock = screen.getByRole("button", { name: "锁定所选项" }) as HTMLButtonElement;
-    expect(lock.disabled).toBe(true);
-    fireEvent.click(lock);
-    expect(props.onLock).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "复制" })).toBeNull();
+    click("创建组");
+    click("克隆");
+    expect(clone).toHaveBeenCalledTimes(Number(!!count));
+    expect(group).toHaveBeenCalledTimes(Number(!!count));
+    expect(controls[2].hasAttribute("disabled")).toBe(true);
+  });
+
+  it("opens the layout dialog and filters real drawings by scope", () => {
+    const { store } = setup(0);
+    click("管理布局绘图");
+    const dialog = screen.getByRole("dialog");
+    expect(screen.getByRole("button", { name: "已在布局内同步" }).getAttribute("aria-pressed")).toBe("true");
+    click("未同步");
+    expect(screen.getByText("目前还没有未同步的绘图")).toBeTruthy();
+    click("全局同步");
+    click(/^BINANCE:BTCUSDT.P/);
+    expect(screen.getByText(/Trend 1/, { selector: "span" })).toBeTruthy();
+    click("删除 Trend 1");
+    expect(store.get(drawingsAtom)).toHaveLength(0);
+    act(() => { drawingCommandManager.undo(); });
+    expect(store.get(drawingsAtom)).toHaveLength(1);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

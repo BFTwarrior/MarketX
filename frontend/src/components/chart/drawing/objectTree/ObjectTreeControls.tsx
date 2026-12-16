@@ -63,7 +63,8 @@ export function SeriesGlyph() {
   return <ChartStyleGlyph style={settings.symbol.style} />;
 }
 
-export function SeriesEye({ visible, label, tooltip, onToggle }: {
+export function SeriesEye({ visible, label, tooltip, onToggle, disabled }: {
+  disabled?: boolean;
   visible: boolean;
   label: string;
   tooltip: string;
@@ -75,6 +76,7 @@ export function SeriesEye({ visible, label, tooltip, onToggle }: {
       compact
       label={label}
       tooltip={tooltip}
+      disabled={disabled}
       aria-pressed={!visible}
       onClick={onToggle}
       className={cn(
@@ -88,11 +90,13 @@ export function SeriesEye({ visible, label, tooltip, onToggle }: {
 }
 
 export function MenuAction({
-  label,
+  label, icon, shortcut,
   onClick,
   disabled = false,
 }: {
   label: string;
+  icon?: ReactNode;
+  shortcut?: string;
   onClick: () => void;
   disabled?: boolean;
 }) {
@@ -104,9 +108,12 @@ export function MenuAction({
         event.stopPropagation();
         onClick();
       }}
-      className="h-8 w-full rounded-sm px-2 text-left text-sm text-ink hover:bg-terminal-hover disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
+      aria-label={label}
+      className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm whitespace-nowrap text-ink hover:bg-terminal-hover disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
     >
+      <span className="grid size-5 shrink-0 place-items-center [&>svg]:size-5 [&>svg]:stroke-[1.3]">{icon}</span>
       {label}
+      {shortcut && <span className="ml-auto pl-2 text-xs text-ink-muted">{shortcut}</span>}
     </button>
   );
 }

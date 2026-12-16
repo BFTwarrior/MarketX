@@ -171,6 +171,8 @@ export interface BaseDrawing
   opacity?: number;
   /** Stacking order; higher renders on top. */
   zIndex?: number;
+  /** Objects above the instrument in the object tree paint over its candles. */
+  aboveSeries?: boolean;
   locked?: boolean;
   visible?: boolean;
   /** Per-interval visibility. Undefined preserves historical all-interval behavior. */

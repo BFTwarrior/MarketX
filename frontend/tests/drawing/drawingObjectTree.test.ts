@@ -5,8 +5,7 @@ import {
   buildDrawingObjectTree,
   drawingObjectLabel,
   normalizeDrawingObjectName,
-  reorderDrawingObjectTree,
-  reorderDrawingObjectTreeTo,
+  moveLayer, treeLayers, wrapSelection, SERIES_NODE,
 } from "../../src/components/chart/drawing/objectTree/drawingObjectTree";
 import {
   findPreviousDataWindowCandle,
@@ -49,27 +48,33 @@ test("object labels normalize custom names and fall back to manifest labels", ()
   assert.equal(drawingObjectLabel({ tool: "trendline" }), "Trendline");
 });
 
-test("reordering a group moves all members as a contiguous layer block", () => {
+test("moving a group or sibling uses the marked gap, including last place", () => {
   const group = { id: "group-1", name: "Analysis" };
-  const drawings = [drawing("top", 5), drawing("a", 4, group), drawing("b", 2, group), drawing("bottom", 1)];
-  const moved = reorderDrawingObjectTree(drawings, "group-1", "up");
-  assert.equal(moved.get("a"), 4);
-  assert.equal(moved.get("b"), 3);
-  assert.equal(moved.get("top"), 2);
-  assert.equal(moved.get("bottom"), 1);
-  assert.deepEqual(reorderDrawingObjectTree(drawings, "top", "up"), new Map());
-
-  const memberMoved = reorderDrawingObjectTree(drawings, "a", "down");
-  assert.ok(memberMoved.get("b")! > memberMoved.get("a")!);
-  assert.ok(memberMoved.get("a")! > memberMoved.get("bottom")!);
+  const rows = [drawing("top", 5), drawing("a", 4, group), drawing("b", 2, group), drawing("bottom", 1)];
+  const layers = () => treeLayers(buildDrawingObjectTree(rows));
+  const move = (source: string, target: string, side: "before" | "after") =>
+    [...moveLayer(layers(), source, { target, side })!.order.keys()];
+  assert.deepEqual(move("group-1", "top", "before"), ["a", "b", "top", "bottom"]);
+  assert.deepEqual(move("top", "group-1", "after"), ["a", "b", "top", "bottom"]);
+  assert.deepEqual(move("top", "bottom", "after"), ["a", "b", "bottom", "top"]);
+  assert.deepEqual(move("a", "b", "after"), ["top", "b", "a", "bottom"]);
+  assert.deepEqual(move("bottom", "top", "before"), ["bottom", "top", "a", "b"]);
+  assert.equal(moveLayer(layers(), "group-1", { target: "a", side: "after" }), undefined);
+  assert.equal(moveLayer(layers(), SERIES_NODE, { target: "a", side: "before" }), undefined);
 });
 
-test("dropping a node reorders it before the requested sibling", () => {
-  const drawings = [drawing("top", 3), drawing("middle", 2), drawing("bottom", 1)];
-  const moved = reorderDrawingObjectTreeTo(drawings, "bottom", "top");
-  assert.equal(moved.get("bottom"), 3);
-  assert.equal(moved.get("top"), 2);
-  assert.equal(moved.get("middle"), 1);
+test("nested empty folders round trip, accept drops and cannot contain an ancestor", () => {
+  const layers = treeLayers(buildDrawingObjectTree([drawing("a", 1)]));
+  const inner = wrapSelection(layers, new Set(["a"]))!;
+  const outer = wrapSelection(layers, new Set(), inner.id)!;
+  const out = moveLayer(layers, "a", { target: outer.id, side: "before" })!;
+  assert.equal(out.order.get("a")?.group, undefined);
+  assert.equal(out.folders.length, 2);
+  const reload = () => treeLayers(buildDrawingObjectTree([{ ...drawing("a", 1), ...out.order.get("a") }], out.folders));
+  assert.equal(moveLayer(reload(), outer.id, { target: inner.id, side: "inside" }), undefined);
+  const back = moveLayer(reload(), "a", { target: inner.id, side: "inside" })!;
+  assert.equal(back.order.get("a")?.group?.name, "Group 1");
+  assert.equal(back.folders.find(f => f.id === inner.id)?.parent, outer.id);
 });
 
 test("chart and data window titles include ticker, venue, and timeframe in their measured order", () => {

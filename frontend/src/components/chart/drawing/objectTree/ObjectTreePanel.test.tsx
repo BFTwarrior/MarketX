@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Drawing } from "@/types";
 import {
   drawingsAtom,
@@ -18,9 +18,18 @@ import { drawingCommandManager } from "../history/CommandManager";
 import { ChartPaneHud } from "../../ChartPaneHud";
 import { ObjectTreePanel } from "./ObjectTreePanel";
 
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    disconnect() {}
+  });
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
+  drawingCommandManager.clear();
 });
 
 function sampleDrawing(id: string): Drawing {
@@ -51,29 +60,6 @@ describe("ObjectTreePanel", () => {
     expect(screen.getByRole("button", { name: "隐藏 BTCUSDT · Binance, 1天" })).toBeTruthy();
     act(() => { store.set(activeChartSlotAtom, 1); });
     expect(screen.getByRole("button", { name: "显示 K 线 BTCUSDT · Binance, 1天" })).toBeTruthy();
-  });
-
-  it("animates sibling displacement and commits a dropped drawing order", () => {
-    const store = createStore();
-    const top = { ...sampleDrawing("top"), zIndex: 2 };
-    const bottom = { ...sampleDrawing("bottom"), zIndex: 1 };
-    store.set(appLanguageAtom, "zh");
-    store.set(drawingsAtom, [top, bottom]);
-    render(<Provider store={store}><ObjectTreePanel /></Provider>);
-
-    const source = document.querySelector("[data-object-id='bottom']") as HTMLElement;
-    const target = document.querySelector("[data-object-id='top']") as HTMLElement;
-    const dataTransfer = {
-      effectAllowed: "",
-      dropEffect: "",
-      setData: vi.fn(),
-      getData: vi.fn(() => "bottom"),
-    };
-    fireEvent.dragStart(source, { dataTransfer });
-    fireEvent.dragOver(target, { dataTransfer });
-    expect(target.style.transform).toBe("translateY(38px)");
-    fireEvent.drop(target, { dataTransfer });
-    expect(store.get(drawingsAtom).find((drawing) => drawing.id === "bottom")?.zIndex).toBe(2);
   });
 
   it("shares the active pane visibility across tabs and the chart legend", () => {
@@ -150,6 +136,7 @@ describe("ObjectTreePanel selection and grouping", () => {
     fireEvent.click(document.querySelector("[data-object-id='line-1']") as HTMLElement);
     expect(store.get(selectedDrawingIdsAtom).has(drawing.id)).toBe(true);
     expect((screen.getByRole("button", { name: "克隆" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.contextMenu(document.querySelector("[data-object-id]")!);
     expect((screen.getByRole("button", { name: "复制" }) as HTMLButtonElement).disabled).toBe(true);
     expect(document.querySelector("[data-object-id='line-1']")?.classList.contains("h-[38px]")).toBe(true);
   });
@@ -187,7 +174,7 @@ describe("ObjectTreePanel selection and grouping", () => {
     expect(document.querySelector("[data-object-id='line-1']")).toBeTruthy();
 
     store.set(setSelectedDrawingIdsAtom, [first.id]);
-    fireEvent.click(document.querySelector("[data-object-id='line-1'] button[aria-label='更多']") as HTMLElement);
+    fireEvent.contextMenu(document.querySelector("[data-object-id='line-1']") as HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "重命名" }));
     const input = screen.getByRole("textbox", { name: "重命名绘图" });
     fireEvent.change(input, { target: { value: "Breakout" } });
@@ -227,20 +214,20 @@ describe("ObjectTreePanel selection and grouping", () => {
     store.set(drawingsAtom, [drawing]);
     store.set(setSelectedDrawingIdsAtom, [drawing.id]);
     render(<Provider store={store}><ObjectTreePanel /></Provider>);
+    fireEvent.contextMenu(document.querySelector("[data-object-id]")!);
     fireEvent.click(screen.getByRole("button", { name: "复制" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "复制" })[1]);
     expect(JSON.parse(writeText.mock.calls[0][0])[0].id).toBe(drawing.id);
   });
 });
 
 describe("ObjectTreePanel transfers and tab navigation", () => {
-  it("disables moves at the ends of the drawing tree", () => {
+  it("allows moving above the instrument but disables moving past the bottom", () => {
     const store = createStore();
     store.set(appLanguageAtom, "zh");
     store.set(drawingsAtom, [sampleDrawing("only")]);
     render(<Provider store={store}><ObjectTreePanel /></Provider>);
-    fireEvent.click(document.querySelector("[data-object-id=only] button[aria-label=更多]") as HTMLElement);
-    expect((screen.getByRole("button", { name: "上移" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.contextMenu(document.querySelector("[data-object-id=only]") as HTMLElement);
+    expect((screen.getByRole("button", { name: "上移" }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("button", { name: "下移" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -263,6 +250,7 @@ describe("ObjectTreePanel transfers and tab navigation", () => {
     drawingCommandManager.clear();
     render(<Provider store={store}><ObjectTreePanel /></Provider>);
 
+    fireEvent.contextMenu(document.querySelector("[data-object-id]")!);
     fireEvent.click(screen.getByRole("button", { name: "复制" }));
     const target = screen.getByRole("button", { name: "图表 2" });
     expect(target.classList.contains("h-8")).toBe(true);
@@ -272,6 +260,7 @@ describe("ObjectTreePanel transfers and tab navigation", () => {
     act(() => { drawingCommandManager.undo(); });
     expect(getCachedDrawingsForContext({ symbol, layoutId: "layout", chartId: "chart-2" })).toHaveLength(0);
 
+    fireEvent.contextMenu(document.querySelector("[data-object-id]")!);
     fireEvent.click(screen.getByRole("button", { name: "移动到图表" }));
     fireEvent.click(screen.getByRole("button", { name: "图表 2" }));
     expect(store.get(drawingsAtom)).toHaveLength(0);
@@ -287,8 +276,8 @@ describe("ObjectTreePanel transfers and tab navigation", () => {
     store.set(appLanguageAtom, "zh");
     store.set(drawingsAtom, [sampleDrawing("old"), { ...sampleDrawing("new"), updatedAt: Date.UTC(2026, 11, 12, 12) }]);
     render(<Provider store={store}><ObjectTreePanel /></Provider>);
-    expect(document.querySelector("[data-object-id=old] [data-object-updated-at]")?.textContent).toBe("—");
-    expect(document.querySelector("[data-object-id=new] [data-object-updated-at]")?.textContent).toContain("2026");
+    expect(document.querySelector("[data-object-id=old] [data-object-updated-at]")?.getAttribute("data-object-updated-at")).toBe("—");
+    expect(document.querySelector("[data-object-id=new] [data-object-updated-at]")?.getAttribute("data-object-updated-at")).toContain("2026");
   });
 
   it("switches to the data window without rendering the object-tree toolbar", () => {
@@ -324,4 +313,195 @@ describe("ObjectTreePanel transfers and tab navigation", () => {
     fireEvent.keyDown(row("a"), { key: "Enter" });
     expect([...store.get(selectedDrawingIdsAtom)]).toEqual(["a"]);
   });
+});
+
+function setup(grouped = false) {
+  const store = createStore();
+  const group = grouped ? { id: "folder", name: "Group" } : undefined;
+  store.set(drawingsAtom, ["a", "b", "c"].map((id, i) => ({
+    ...sampleDrawing(id), zIndex: 3 - i, group: i < 2 ? group : undefined,
+  })));
+  render(<Provider store={store}><ObjectTreePanel /></Provider>);
+  const row = (id: string) => document.querySelector<HTMLElement>(`[data-tree-node="${id}"]`)!;
+  const list = document.querySelector<HTMLElement>("[data-tree-list]")!;
+  const rect = (top: number, height: number) => () => new DOMRect(50, top, 300, height);
+  list.getBoundingClientRect = rect(50, 400);
+  list.setPointerCapture = vi.fn();
+  row("__price_series__").getBoundingClientRect = rect(62, 38);
+  if (grouped) row("folder").getBoundingClientRect = rect(100, 114);
+  ["a", "b", "c"].forEach((id, i) => {
+    row(id).getBoundingClientRect = rect((grouped ? 138 : 100) + i * 38, 38);
+  });
+  const at = (y: number, x = 110) => ({ clientX: x, clientY: y, button: 0, pointerId: 3, isPrimary: true });
+  const order = () => Array.from(document.querySelectorAll<HTMLElement>("[data-object-id]"), item => item.dataset.objectId);
+  return { row, list, at, order };
+}
+
+describe("Object tree pointer sorting", () => {
+  it("keeps rows stationary and commits the indicated gap in either direction", () => {
+    const { row, list, at, order } = setup();
+    fireEvent.pointerDown(row("a"), at(119));
+    fireEvent.pointerMove(list, at(157));
+    expect(row("a").getAttribute("data-dragging")).toBe("true");
+    expect(row("a").style.transform).toBe("");
+    expect(row("b").style.transform).toBe("");
+    expect(list.querySelector("[data-drop-line]")).toBeTruthy();
+    expect(row("a").draggable).toBe(false);
+    const ghost = document.querySelector<HTMLElement>("[data-tree-ghost]")!;
+    expect(ghost.style.opacity).toBe("0.5");
+    expect(ghost.style.pointerEvents).toBe("none");
+    expect(ghost.style.transform).toContain("110px, 157px");
+    expect(ghost.querySelector("button")).toBeNull();
+    expect(ghost.textContent).toBe(row("a").textContent);
+    fireEvent.pointerUp(list, at(157));
+    expect(document.querySelector("[data-tree-ghost]")).toBeNull();
+    expect(order()).toEqual(["b", "a", "c"]);
+    expect(row("a").style.transform).toBe("");
+    act(() => { drawingCommandManager.undo(); });
+    expect(order()).toEqual(["a", "b", "c"]);
+    fireEvent.pointerDown(row("c"), at(195));
+    fireEvent.pointerMove(list, at(115));
+    expect(list.querySelector("[data-drop-line]")).toBeTruthy();
+    fireEvent.pointerUp(list, at(115));
+    expect(order()).toEqual(["c", "a", "b"]);
+  });
+
+  it.each([["a", 119, 77], ["__price_series__", 81, 119]] as const)(
+    "moves %s across the instrument boundary and undoes it",
+    (id, start, end) => {
+      const { row, list, at } = setup();
+      const ids = () => Array.from(list.children, child => child.getAttribute("data-tree-node"));
+      fireEvent.pointerDown(row(id), at(start));
+      fireEvent.pointerMove(list, at(end));
+      fireEvent.pointerUp(list, at(end));
+      expect(ids()).toEqual(["a", "__price_series__", "b", "c"]);
+      act(() => { drawingCommandManager.undo(); });
+      expect(ids()).toEqual(["__price_series__", "a", "b", "c"]);
+      act(() => { drawingCommandManager.redo(); });
+      expect(ids()).toEqual(["a", "__price_series__", "b", "c"]);
+    },
+  );
+
+  it.each(["outside", "cancel", "escape", "return", "lost"])("cancels without committing on %s", mode => {
+    const { row, list, at, order } = setup();
+    fireEvent.pointerDown(row("a"), at(119));
+    fireEvent.pointerMove(list, at(193));
+    if (mode === "escape") fireEvent.keyDown(document, { key: "Escape" });
+    if (mode === "cancel") fireEvent.pointerCancel(list, at(193));
+    if (mode === "lost") fireEvent.lostPointerCapture(list, at(193));
+    if (mode === "return") fireEvent.pointerMove(list, at(119));
+    fireEvent.pointerUp(list, at(mode === "return" ? 119 : 193, mode === "outside" ? 10 : 110));
+    expect(order()).toEqual(["a", "b", "c"]);
+    expect(document.querySelector("[data-dragging]")).toBeNull();
+    expect(document.querySelector("[data-tree-ghost]")).toBeNull();
+    expect(row("b").style.transform).toBe("");
+  });
+
+  it("moves an expanded group as a block and keeps its members scoped", () => {
+    const { row, list, at, order } = setup(true);
+    fireEvent.pointerDown(row("a"), at(157));
+    fireEvent.pointerMove(list, at(195));
+    fireEvent.pointerUp(list, at(195));
+    expect(document.querySelector("[data-tree-ghost]")).toBeNull();
+    expect(order()).toEqual(["b", "a", "c"]);
+    fireEvent.pointerDown(row("folder").firstElementChild!, at(119));
+    fireEvent.pointerMove(list, at(233));
+    expect(row("c").style.transform).toBe("");
+    expect(list.querySelector("[data-drop-line]")).toBeTruthy();
+    fireEvent.pointerUp(list, at(233));
+    expect(order()).toEqual(["c", "b", "a"]);
+  });
+
+  it("excludes the series from Shift selection without changing candle visibility", () => {
+    const { row, list } = setup();
+    fireEvent.click(row("a"));
+    fireEvent.keyDown(window, { key: "Shift", shiftKey: true });
+    const series = row("__price_series__");
+    expect(series.getAttribute("aria-disabled")).toBe("true");
+    const eye = series.querySelector("button")!;
+    expect(eye.disabled).toBe(true);
+    fireEvent.click(eye, { shiftKey: true });
+    expect(eye.getAttribute("aria-pressed")).toBe("false");
+    expect(fireEvent.mouseDown(row("c"), { shiftKey: true })).toBe(false);
+    fireEvent.click(series, { shiftKey: true });
+    expect(row("a").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(row("c"), { shiftKey: true });
+    expect(list.querySelectorAll('[data-selected="true"]')).toHaveLength(3);
+    fireEvent.keyUp(window, { key: "Shift" });
+    expect(eye.disabled).toBe(false);
+    expect(row("a").classList.contains("outline-none")).toBe(true);
+    expect(row("c").classList.contains("outline-none")).toBe(true);
+    expect(series.getAttribute("aria-disabled")).toBe("false");
+    expect(series.querySelector("button")?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("leaves action buttons and click jitter alone", () => {
+    const { row, list, at, order } = setup();
+    fireEvent.pointerDown(row("a").querySelector("button")!, at(119));
+    fireEvent.pointerMove(list, at(195));
+    fireEvent.pointerUp(list, at(195));
+    fireEvent.pointerDown(row("a"), at(119));
+    fireEvent.pointerMove(list, at(121));
+    fireEvent.pointerUp(list, at(121));
+    expect(list.setPointerCapture).not.toHaveBeenCalled();
+    expect(order()).toEqual(["a", "b", "c"]);
+  });
+});
+
+it("keeps empty nested folders after extracting the last item, undo, redo and reload", () => {
+  const store = createStore();
+  store.set(appLanguageAtom, "zh");
+  store.set(drawingsAtom, [sampleDrawing("solo")]);
+  store.set(setSelectedDrawingIdsAtom, ["solo"]);
+  const view = render(<Provider store={store}><ObjectTreePanel /></Provider>);
+  const group = screen.getByRole("button", { name: "创建组" });
+  fireEvent.click(group);
+  fireEvent.click(group);
+  const list = document.querySelector<HTMLElement>("[data-tree-list]")!;
+  const folders = () => document.querySelectorAll("[data-object-group]");
+  expect(folders()).toHaveLength(2);
+  list.getBoundingClientRect = () => new DOMRect(50, 50, 300, 400);
+  list.setPointerCapture = vi.fn();
+  list.querySelectorAll<HTMLElement>("[data-tree-node]").forEach((row, i) => {
+    row.getBoundingClientRect = () => new DOMRect(50, 62 + i * 38, 300, 38);
+  });
+  const at = (clientY: number) => ({ clientX: 90, clientY, button: 0, pointerId: 3, isPrimary: true });
+  const solo = () => document.querySelector<HTMLElement>('[data-tree-node="solo"]')!;
+  fireEvent.pointerDown(solo(), at(195));
+  fireEvent.pointerMove(list, at(95));
+  fireEvent.pointerUp(list, at(95));
+  expect(solo().dataset.depth).toBe("0");
+  expect(folders()).toHaveLength(2);
+  act(() => { drawingCommandManager.undo(); });
+  expect(solo().dataset.depth).toBe("2");
+  act(() => { drawingCommandManager.redo(); });
+  expect(solo().dataset.depth).toBe("0");
+  view.unmount();
+  const [key] = localStore.keysByPrefix("marketx.tree.v1.");
+  expect(key).toBeDefined();
+  const reloaded = createStore();
+  reloaded.set(drawingsAtom, store.get(drawingsAtom));
+  render(<Provider store={reloaded}><ObjectTreePanel /></Provider>);
+  expect(folders()).toHaveLength(2);
+  expect(folders()[0].contains(folders()[1])).toBe(true);
+  expect(folders()[0].contains(solo())).toBe(false);
+  act(() => { reloaded.set(symbolAtom, "BINANCE:OTHER"); });
+  expect(folders()).toHaveLength(0);
+});
+
+it("scopes sync to the clicked child, and only applies it to siblings from the folder menu", () => {
+  const store = createStore();
+  store.set(appLanguageAtom, "zh");
+  const group = { id: "folder", name: "Levels" };
+  store.set(drawingsAtom, ["left", "right"].map(id => ({ ...sampleDrawing(id), group })));
+  render(<Provider store={store}><ObjectTreePanel /></Provider>);
+  const modes = () => store.get(drawingsAtom).map(d => d.sync?.mode);
+  fireEvent.contextMenu(document.querySelector('[data-object-id="right"]')!);
+  fireEvent.click(screen.getByRole("button", { name: "全局同步" }));
+  expect(modes()).toEqual([undefined, "global"]);
+  fireEvent.contextMenu(screen.getByText("Levels"));
+  fireEvent.click(screen.getByRole("button", { name: "同步到所有图表" }));
+  expect(modes()).toEqual(["layout-symbol", "layout-symbol"]);
+  act(() => { drawingCommandManager.undo(); });
+  expect(modes()).toEqual([undefined, "global"]);
 });
