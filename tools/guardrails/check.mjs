@@ -1,3 +1,4 @@
+import { duplicateScanPaths, ignoredPreviewFiles } from "./revision.mjs";
 import { audit } from "./audit.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -48,7 +49,10 @@ function reportFinding(relativePath, item) {
 const existingRoots = config.source.roots
   .map((root) => resolve(repoRoot, root))
   .filter((root) => existsSync(root));
-const sourceFiles = existingRoots.flatMap(collectSourceFiles);
+const candidates = existingRoots.flatMap(collectSourceFiles);
+const localPreview = ignoredPreviewFiles(repoRoot, candidates.map(toRepoPath));
+const sourceFiles = candidates.filter(path => !localPreview.has(toRepoPath(path)));
+if (localPreview.size) console.log("Private untracked preview files:", localPreview.size);
 let errorCount = 0;
 let warningCount = 0;
 
@@ -92,7 +96,7 @@ if (sourceFiles.length > 0) {
     try {
       result = spawnSync(
         jscpdPath,
-        ["--config", temporaryConfig, ...existingRoots.map((root) => relative(repoRoot, root))],
+        ["--config", temporaryConfig, "--no-gitignore", ...duplicateScanPaths(sources.keys())],
         { cwd: repoRoot, stdio: "inherit", shell: process.platform === "win32" },
       );
     } finally {

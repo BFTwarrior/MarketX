@@ -21,23 +21,7 @@ import { WatchlistListMenuRow, WatchlistMenuRow } from "./watchlistRows";
 import { WATCHLIST_COPY } from "./watchlistDetailsCopy";
 import { matchesOpenListShortcut } from "./watchlistView";
 
-export function WatchlistTitleMenu({
-  activeId,
-  lists,
-  language,
-  name,
-  symbolCount,
-  sectionCount,
-  readOnly,
-  shared,
-  onSelectList,
-  onRemoveList,
-  onRename,
-  onAddSection,
-  onClear,
-  onCopy,
-  onCreate,
-}: {
+interface TitleMenuProps {
   activeId: string;
   lists: WatchlistList[];
   language: AppLanguage;
@@ -53,7 +37,10 @@ export function WatchlistTitleMenu({
   onClear: () => void;
   onCopy: () => void;
   onCreate: () => void;
-}) {
+}
+
+export function WatchlistTitleMenu(props: TitleMenuProps) {
+  const { language, name } = props;
   const copy = WATCHLIST_COPY[language];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuOpenRef = useRef(false);
@@ -101,114 +88,155 @@ export function WatchlistTitleMenu({
       {(close) => (
         <div className="py-1">
           {showListPicker ? (
-            <>
-              <div className="flex h-8 items-center px-1">
-                <WatchlistMenuRow
-                  icon={<ChevronLeft size={15} />}
-                  label={copy.back}
-                  onClick={() => setShowListPicker(false)}
-                />
-                <span className="ml-auto pr-3 text-2xs text-ink-faint">{copy.openListShortcut}</span>
-              </div>
-              <div className="max-h-72 overflow-y-auto py-1">
-                {lists.map((list) => (
-                  <WatchlistListMenuRow
-                    key={list.id}
-                    active={list.id === activeId}
-                    canRemove={!list.builtIn && lists.length > 1}
-                    list={list}
-                    displayName={getWatchlistDisplayName(list, language)}
-                    removeLabel={copy.removeList.replace("{name}", getWatchlistDisplayName(list, language))}
-                    onSelect={() => {
-                      onSelectList(list.id);
-                      setShowListPicker(false);
-                      close();
-                    }}
-                    onRemove={() => onRemoveList(list.id)}
-                  />
-                ))}
-              </div>
-            </>
+            <ListPicker
+              {...props}
+              close={close}
+              back={() => setShowListPicker(false)}
+            />
           ) : (
-            <>
-              <WatchlistMenuRow
-                icon={<Share2 size={15} />}
-                label={shared ? copy.stopSharing : copy.shareList}
-                disabled
-                onClick={() => undefined}
-              />
-              <WatchlistMenuRow
-                icon={<BellPlus size={15} />}
-                label={copy.alertList}
-                disabled
-                onClick={() => undefined}
-              />
-              <WatchlistMenuRow
-                icon={<Copy size={15} />}
-                label={copy.makeCopy}
-                onClick={() => {
-                  onCopy();
-                  close();
-                }}
-              />
-              {!readOnly && (
-                <>
-                  <WatchlistMenuRow
-                    icon={<Pencil size={15} />}
-                    label={translate(language, "watchlist.menu.rename")}
-                    onClick={() => {
-                      close();
-                      onRename();
-                    }}
-                  />
-                  <WatchlistMenuRow
-                    icon={<Plus size={15} />}
-                    label={translate(language, "watchlist.menu.addSection")}
-                    onClick={() => {
-                      onAddSection();
-                      close();
-                    }}
-                  >
-                    <span className="ml-auto text-2xs text-ink-faint">
-                      {sectionCount + 1}
-                    </span>
-                  </WatchlistMenuRow>
-                  <WatchlistMenuRow
-                    icon={<Eraser size={15} />}
-                    label={translate(language, "watchlist.menu.clearList")}
-                    disabled={symbolCount === 0}
-                    onClick={() => {
-                      onClear();
-                      close();
-                    }}
-                  />
-                </>
-              )}
-              <WatchlistMenuRow
-                icon={<Plus size={15} />}
-                label={translate(language, "watchlist.menu.createNew")}
-                onClick={() => {
-                  close();
-                  onCreate();
-                }}
-              />
-              <WatchlistMenuRow
-                icon={<Upload size={15} />}
-                label={copy.uploadList}
-                disabled
-                onClick={() => undefined}
-              />
-              <WatchlistMenuRow
-                icon={<FolderOpen size={15} />}
-                label={copy.openList}
-                onClick={() => setShowListPicker(true)}
-              >
-                <span className="ml-auto text-2xs text-ink-faint">{copy.openListShortcut}</span>
-              </WatchlistMenuRow>
-            </>
+            <ListActions
+              {...props}
+              close={close}
+              openPicker={() => setShowListPicker(true)}
+            />
           )}
         </div>
       )}
     </Dropdown>
+  );
+}
+
+interface ListActionsProps extends TitleMenuProps {
+  close: () => void;
+  openPicker: () => void;
+}
+
+function ListActions({
+  language, shared, readOnly, symbolCount, sectionCount, onCopy, onRename,
+  onAddSection, onClear, onCreate, close, openPicker,
+}: ListActionsProps) {
+  const copy = WATCHLIST_COPY[language];
+  return (
+    <>
+      <SharingActions language={language} shared={shared} />
+      <WatchlistMenuRow
+        icon={<Copy size={15} />}
+        label={copy.makeCopy}
+        onClick={() => {
+          onCopy();
+          close();
+        }}
+      />
+      {!readOnly && (
+        <>
+          <WatchlistMenuRow
+            icon={<Pencil size={15} />}
+            label={translate(language, "watchlist.menu.rename")}
+            onClick={() => {
+              close();
+              onRename();
+            }}
+          />
+          <WatchlistMenuRow
+            icon={<Plus size={15} />}
+            label={translate(language, "watchlist.menu.addSection")}
+            onClick={() => {
+              onAddSection();
+              close();
+            }}
+          >
+            <span className="ml-auto text-2xs text-ink-faint">
+              {sectionCount + 1}
+            </span>
+          </WatchlistMenuRow>
+          <WatchlistMenuRow
+            icon={<Eraser size={15} />}
+            label={translate(language, "watchlist.menu.clearList")}
+            disabled={symbolCount === 0}
+            onClick={() => {
+              onClear();
+              close();
+            }}
+          />
+        </>
+      )}
+      <WatchlistMenuRow
+        icon={<Plus size={15} />}
+        label={translate(language, "watchlist.menu.createNew")}
+        onClick={() => {
+          close();
+          onCreate();
+        }}
+      />
+      <WatchlistMenuRow
+        icon={<Upload size={15} />}
+        label={copy.uploadList}
+        disabled
+        onClick={() => undefined}
+      />
+      <WatchlistMenuRow
+        icon={<FolderOpen size={15} />}
+        label={copy.openList}
+        onClick={openPicker}
+      >
+        <span className="ml-auto text-2xs text-ink-faint">{copy.openListShortcut}</span>
+      </WatchlistMenuRow>
+    </>
+  );
+}
+
+function ListPicker({
+  language, lists, activeId, onSelectList, onRemoveList, close, back,
+}: TitleMenuProps & { close: () => void; back: () => void }) {
+  const copy = WATCHLIST_COPY[language];
+  return (
+    <>
+      <div className="flex h-8 items-center px-1">
+        <WatchlistMenuRow
+          icon={<ChevronLeft size={15} />}
+          label={copy.back}
+          onClick={back}
+        />
+        <span className="ml-auto pr-3 text-2xs text-ink-faint">{copy.openListShortcut}</span>
+      </div>
+      <div className="max-h-72 overflow-y-auto py-1">
+        {lists.map((list) => (
+          <WatchlistListMenuRow
+            key={list.id}
+            active={list.id === activeId}
+            canRemove={!list.builtIn && lists.length > 1}
+            list={list}
+            displayName={getWatchlistDisplayName(list, language)}
+            removeLabel={copy.removeList.replace("{name}", getWatchlistDisplayName(list, language))}
+            onSelect={() => {
+              onSelectList(list.id);
+              back();
+              close();
+            }}
+            onRemove={() => onRemoveList(list.id)}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function SharingActions({ language, shared }: Pick<TitleMenuProps, "language" | "shared">) {
+  const copy = WATCHLIST_COPY[language];
+  return (
+    <>
+      <WatchlistMenuRow
+        icon={<Share2 size={15} />}
+        label={shared ? copy.stopSharing : copy.shareList}
+        disabled
+        onClick={() => undefined}
+      />
+      <WatchlistMenuRow
+        icon={<BellPlus size={15} />}
+        label={copy.alertList}
+        disabled
+        onClick={() => undefined}
+      />
+    </>
   );
 }

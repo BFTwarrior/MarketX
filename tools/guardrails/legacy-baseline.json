@@ -620,13 +620,6 @@
       ]
     },
     {
-      "path": "frontend/src/store/watchlistStore.ts",
-      "sha256": "d9f16d8b2507b554dc1228d75725ac45b23b11d20a014657108cc300ce92a96f",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
       "path": "frontend/src/testing/marketLensTestApi.ts",
       "sha256": "2546bf1e56c666a6e5afbdd3e067a2d2c1e316e1eeb8ef974ee9496a144ff35f",
       "suppress": [

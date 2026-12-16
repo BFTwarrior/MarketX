@@ -12,18 +12,19 @@ function archiveChecks(root, additions, threshold) {
   const digests = Object.fromEntries([...additions].map(([path, source]) => [path, sha256(source)]));
   // Hosted PRs have no access to the owner's private checkout. Require reviewable
   // evidence for the exact public content. Local checks always repeat the scan.
-  if (process.env.GITHUB_ACTIONS === "true") {
-    return Object.keys(digests).filter(path => evidence[path] !== digests[path]).map(path => ({
-      path, severity: "error", code: "archive-evidence", message: "Run the local archive scan and review its evidence.",
-    }));
-  }
-  const issues = compareArchive(additions, threshold);
-  if (!issues.length && process.argv.includes("--record-archive")) {
+  const hosted = process.env.GITHUB_ACTIONS === "true";
+  const issues = hosted ? [] : compareArchive(additions, threshold);
+  if (!hosted && !issues.length && process.argv.includes("--record-archive")) {
     writeFileSync(file, JSON.stringify(digests, null, 2) + "\n");
+    return [];
   }
-  if (!issues.length && !process.argv.includes("--record-archive") &&
-      Object.keys(digests).some(path => evidence[path] !== digests[path])) {
-    throw Error("Record the verified archive scan with npm run guardrails -- --record-archive before indexing");
+  for (const path of Object.keys(digests)) {
+    if (evidence[path] !== digests[path]) {
+      issues.push({
+        path, severity: "error", code: "archive-evidence",
+        message: "Run the local archive scan and review its evidence.",
+      });
+    }
   }
   return issues;
 }

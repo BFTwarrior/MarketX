@@ -36,22 +36,6 @@ export function WatchlistSettingsMenu({
   onDisplayToggle,
 }: WatchlistSettingsMenuProps) {
   const copy = WATCHLIST_COPY[language];
-  const groupOptions: Array<{ value: WatchlistGroupBy; label: string; disabled?: boolean }> = [
-    { value: "none", label: copy.groupNone },
-    { value: "custom", label: copy.groupCustom },
-    { value: "currency", label: copy.groupCurrency },
-    { value: "assetClass", label: copy.groupAssetType },
-    { value: "sector", label: copy.groupSector, disabled: true },
-    { value: "exchange", label: copy.groupExchange },
-  ];
-  const columnOptions: Array<{ value: WatchlistColumn; label: string; disabled?: boolean }> = [
-    { value: "last", label: copy.columnLast },
-    { value: "change", label: copy.columnChange },
-    { value: "changePct", label: copy.columnChangePct },
-    { value: "volume", label: copy.columnVolume },
-    { value: "extendedHours", label: copy.columnExtendedHours, disabled: true },
-  ];
-
   return (
     <Dropdown
       align="right"
@@ -106,70 +90,14 @@ export function WatchlistSettingsMenu({
               />
             </span>
           </button>
-          <SectionTitle>{copy.grouping}</SectionTitle>
-          <div role="radiogroup" aria-label={copy.grouping}>
-            {groupOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={groupBy === option.value}
-                disabled={option.disabled}
-                onClick={() => onGroupByChange(option.value)}
-                className={cn(
-                  "flex min-h-8 w-full items-center rounded-md px-2 py-1 text-left text-[14px] text-ink",
-                  "disabled:cursor-default disabled:text-ink-faint",
-                  groupBy === option.value
-                    ? "bg-[#222222] text-white dark:bg-[#464646]"
-                    : "enabled:hover:bg-terminal-hover",
-                )}
-              >
-                <span className="min-w-0 truncate">{option.label}</span>
-              </button>
-            ))}
-          </div>
-          <SectionTitle>{copy.columns}</SectionTitle>
-          {columnOptions.map((option) => (
-            <CheckboxRow
-              key={option.value}
-              label={option.label}
-              checked={columns.includes(option.value)}
-              disabled={option.disabled}
-              onClick={() => onColumnToggle(option.value)}
-            />
-          ))}
-          <SectionTitle>{copy.display}</SectionTitle>
-          <CheckboxRow
-            label={copy.displayLogo}
-            checked={display.logo}
-            onClick={() => onDisplayToggle("logo")}
+          <GroupAndColumnOptions
+            language={language}
+            groupBy={groupBy}
+            columns={columns}
+            onGroupByChange={onGroupByChange}
+            onColumnToggle={onColumnToggle}
           />
-          <div role="radiogroup" aria-label={copy.display}>
-            {(["symbol", "name"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={display[option]}
-                onClick={() => onDisplayToggle(option)}
-                className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[14px] text-ink hover:bg-terminal-hover"
-              >
-                <span
-                  className={cn(
-                    "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-current",
-                    display[option] && "border-transparent bg-[#222222] dark:bg-[#464646]",
-                  )}
-                >
-                  {display[option] && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                  )}
-                </span>
-                <span className="min-w-0 truncate">
-                  {option === "symbol" ? copy.displaySymbol : copy.displayName}
-                </span>
-              </button>
-            ))}
-          </div>
+          <DisplayOptions language={language} display={display} onDisplayToggle={onDisplayToggle} />
         </div>
       )}
     </Dropdown>
@@ -215,5 +143,107 @@ function CheckboxRow({
       </span>
       <span className="min-w-0 truncate">{label}</span>
     </button>
+  );
+}
+
+function GroupAndColumnOptions({
+  language, groupBy, columns, onGroupByChange, onColumnToggle,
+}: Pick<WatchlistSettingsMenuProps,
+  "language" | "groupBy" | "columns" | "onGroupByChange" | "onColumnToggle"
+>) {
+  const copy = WATCHLIST_COPY[language];
+  const groupOptions: Array<{ value: WatchlistGroupBy; label: string; disabled?: boolean }> = [
+    { value: "none", label: copy.groupNone },
+    { value: "custom", label: copy.groupCustom },
+    { value: "currency", label: copy.groupCurrency },
+    { value: "assetClass", label: copy.groupAssetType },
+    { value: "sector", label: copy.groupSector, disabled: true },
+    { value: "exchange", label: copy.groupExchange },
+  ];
+  const columnOptions: Array<{ value: WatchlistColumn; label: string; disabled?: boolean }> = [
+    { value: "last", label: copy.columnLast },
+    { value: "change", label: copy.columnChange },
+    { value: "changePct", label: copy.columnChangePct },
+    { value: "volume", label: copy.columnVolume },
+    { value: "extendedHours", label: copy.columnExtendedHours, disabled: true },
+  ];
+
+  return (
+    <>
+      <SectionTitle>{copy.grouping}</SectionTitle>
+      <div role="radiogroup" aria-label={copy.grouping}>
+        {groupOptions.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={groupBy === option.value}
+            disabled={option.disabled}
+            onClick={() => onGroupByChange(option.value)}
+            className={cn(
+              "flex min-h-8 w-full items-center rounded-md px-2 py-1 text-left text-[14px] text-ink",
+              "disabled:cursor-default disabled:text-ink-faint",
+              groupBy === option.value
+                ? "bg-[#222222] text-white dark:bg-[#464646]"
+                : "enabled:hover:bg-terminal-hover",
+            )}
+          >
+            <span className="min-w-0 truncate">{option.label}</span>
+          </button>
+        ))}
+      </div>
+      <SectionTitle>{copy.columns}</SectionTitle>
+      {columnOptions.map((option) => (
+        <CheckboxRow
+          key={option.value}
+          label={option.label}
+          checked={columns.includes(option.value)}
+          disabled={option.disabled}
+          onClick={() => onColumnToggle(option.value)}
+        />
+      ))}
+    </>
+  );
+}
+
+function DisplayOptions({
+  language, display, onDisplayToggle,
+}: Pick<WatchlistSettingsMenuProps, "language" | "display" | "onDisplayToggle">) {
+  const copy = WATCHLIST_COPY[language];
+  return (
+    <>
+      <SectionTitle>{copy.display}</SectionTitle>
+      <CheckboxRow
+        label={copy.displayLogo}
+        checked={display.logo}
+        onClick={() => onDisplayToggle("logo")}
+      />
+      <div role="radiogroup" aria-label={copy.display}>
+        {(["symbol", "name"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={display[option]}
+            onClick={() => onDisplayToggle(option)}
+            className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[14px] text-ink hover:bg-terminal-hover"
+          >
+            <span
+              className={cn(
+                "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-current",
+                display[option] && "border-transparent bg-[#222222] dark:bg-[#464646]",
+              )}
+            >
+              {display[option] && (
+                <span className="h-1.5 w-1.5 rounded-full bg-white" />
+              )}
+            </span>
+            <span className="min-w-0 truncate">
+              {option === "symbol" ? copy.displaySymbol : copy.displayName}
+            </span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }

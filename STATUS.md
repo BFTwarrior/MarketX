@@ -2,6 +2,20 @@
 
 Updated 2026-12-16. The current milestone covers the owner-authored X frontend, the Edge preview and frontend tests. Native Tauri integration, Rust services, execution and persistence remain outside this work.
 
+## December 16 watchlist and guardrail repair
+
+On top of `4ceb5db`, the isolated watchlist refactor removes the 837-line
+store registration and preserves the public exports. Seven historical hard
+limits remain registered. The scanner reports 11 file targets, 186 unchanged
+functions above 120 lines and 128 review-range functions. The production
+build passed, as did 164 Vitest and 1,727 Node cases. Eleven retired cases
+were skipped. These totals exclude simultaneous uncommitted feature edits.
+
+The private preview boundary applies only to Git-ignored, untracked files in
+`frontend/src/local-preview/`. Tracked files and other untracked source files
+remain subject to checks. Missing archive evidence is reported per path so
+graph mismatches remain visible in the same run.
+
 ## Changes since the December 13 verification
 
 Through `eb4908b`, the local branch includes chart context menus and symbol

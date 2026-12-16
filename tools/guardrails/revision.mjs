@@ -110,3 +110,34 @@ export function compareArchive(additions, threshold, archive = process.env.MARKE
     message: "Token similarity " + (100 * item.best).toFixed(2) + "% requires owner review.",
   }));
 }
+
+const privatePreview = "frontend/src/local-preview/";
+
+export function previewExclusions(files, ignored) {
+  const local = new Set(ignored);
+  return new Set(files.filter(path => path.startsWith(privatePreview) && local.has(path)));
+}
+
+export function ignoredPreviewFiles(root, files) {
+  if (!files.some(path => path.startsWith(privatePreview))) return new Set();
+  const ignored = git(root, [
+    "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", privatePreview,
+  ]).toString().split("\0");
+  return previewExclusions(files, ignored);
+}
+
+// Give jscpd literal paths, never globs derived from private filenames. Keep
+// whole directories together except on the walk down to the private root.
+export function duplicateScanPaths(files) {
+  const paths = new Set();
+  for (const file of files) {
+    const parts = file.split("/");
+    let path = parts[0];
+    for (const part of parts.slice(1)) {
+      if (!privatePreview.startsWith(path + "/") || path + "/" === privatePreview) break;
+      path += "/" + part;
+    }
+    paths.add(path + "/" === privatePreview ? file : path);
+  }
+  return [...paths];
+}
