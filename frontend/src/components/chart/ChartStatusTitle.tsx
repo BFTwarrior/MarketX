@@ -1,4 +1,5 @@
 "use client";
+import { EyeOff } from "lucide-react";
 import type { MouseEventHandler, ReactNode } from "react";
 import { useHoverTooltip } from "@/components/ui/Tooltip";
 import { SymbolLogo } from "@/components/watchlist/SymbolLogo";
@@ -67,25 +68,30 @@ function Session({ session, provider, replay, language }: TitleProps) {
 }
 
 export function ChartStatusTitle(props: TitleProps) {
-  const { language, symbol, providerSymbol, description, exchange, provider, timeframe, status, menuOpen, openMenu } = props;
+  const { restoreSeries, language, symbol, providerSymbol, description, exchange, provider, timeframe, status, menuOpen, openMenu } = props;
   const zh = language.startsWith("zh");
   const venue = exchange || provider ? cleanExchangeName(exchange, provider) : "";
   const name = hudTitle(symbol, providerSymbol, description, status.titleMode);
   const venueTip = venue === "Binance" && zh ? "币安" : exchange || venue;
   return (
-    <div data-chart-ui className={styles.title} data-menu={menuOpen || undefined}>
-      <Control tip={zh ? "变更品种" : "Change symbol"} action={() => openToolbar("symbol")}>
+    <div data-chart-ui className={styles.title} style={restoreSeries ? { color: "#b8b8b8", maxWidth: "100%" } : undefined} data-menu={menuOpen || undefined}>
+      {(status.titleVisible || status.logoVisible) && <Control tip={zh ? "变更品种" : "Change symbol"} action={() => openToolbar("symbol")}>
         {status.logoVisible && <SymbolLogo key={symbol} id={symbol} size={18} />}
         {status.titleVisible && <span className={styles.name}>{name}</span>}
-      </Control>
+      </Control>}
       {status.titleVisible && <>
         <span>·</span>
         <Control tip={zh ? "变更周期" : "Change interval"} action={() => openToolbar("interval-menu")}>
           {hudInterval(timeframe, language)}
         </Control>
         {venue && <><span>·</span><Control tip={venueTip}>{venue}</Control></>}
-        <Session {...props} />
+        {restoreSeries
+          ? <span className={styles.flag} aria-hidden="true" style={{ display: "block", position: "static", marginInline: 6 }} />
+          : <Session {...props} />}
       </>}
+      {restoreSeries && <Control tip={translate(language, "chartParity.show")} action={restoreSeries}>
+        <EyeOff size={18} strokeWidth={1.4} className="text-ink" />
+      </Control>}
       <span className={styles.more}>
         <Control tip={translate(language, "watchlist.action.more")} expanded={!!menuOpen}
           action={openMenu && ((event) => openMenu(event.currentTarget.getBoundingClientRect()))}>

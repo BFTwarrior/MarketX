@@ -40,7 +40,7 @@ describe("ObjectTreeToolbar", () => {
     setup();
     const copy = screen.getByRole("button", { name: "复制" });
     const move = screen.getByRole("button", { name: "移动到图表" });
-    const manage = screen.getByRole("button", { name: "管理所有绘图" });
+    const manage = screen.getByRole("button", { name: "管理布局绘图" });
 
     fireEvent.click(copy);
     expect(copy.getAttribute("aria-expanded")).toBe("true");
@@ -91,7 +91,7 @@ describe("ObjectTreeToolbar", () => {
     expect(props.onCopy).toHaveBeenCalledOnce();
     expect(screen.getAllByRole("button", { name: "复制" })).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "管理所有绘图" }));
+    fireEvent.click(screen.getByRole("button", { name: "管理布局绘图" }));
     fireEvent.click(screen.getByRole("button", { name: "锁定所选项" }));
     expect(props.onLock).toHaveBeenCalledWith({ kind: "selected" });
     expect(screen.queryByRole("button", { name: "锁定所选项" })).toBeNull();
@@ -127,8 +127,8 @@ describe("ObjectTreeToolbar", () => {
 
   it("keeps unavailable operations disabled", () => {
     const { props } = setup("zh", { selectedCount: 0, drawingCount: 0, canGroup: false, canUngroup: false, canCopy: false });
-    expect((screen.getByRole("button", { name: "移动到图表" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "管理所有绘图" }));
+    expect(screen.queryByRole("button", { name: "移动到图表" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "管理布局绘图" }));
     const lock = screen.getByRole("button", { name: "锁定所选项" }) as HTMLButtonElement;
     expect(lock.disabled).toBe(true);
     fireEvent.click(lock);

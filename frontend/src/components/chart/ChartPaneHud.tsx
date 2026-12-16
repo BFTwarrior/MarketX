@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState, useMemo, type CSSProperties } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { activateChartPaneAtom } from "@/store/chartPaneCommands";
-import { activeChartSlotAtom } from "@/store/replayLayoutStore";
+import { activeChartSlotAtom, candleVisibilityAtom } from "@/store/replayLayoutStore";
 import { setEditingDrawingAtom, setEditingIndicatorAtom } from "@/store/chartStore";
 import { appLanguageAtom } from "@/store/localeStore";
 import { chartSettingsAtom } from "@/store/chartSettingsStore";
@@ -21,6 +21,7 @@ import type { Candle, MarketSessionState } from "@/types";
 
 export type StatusLineContext = {
   session?: MarketSessionState;
+  restoreSeries?: () => void;
   replay?: boolean;
   menuOpen?: boolean;
   openMenu?: (anchor: DOMRect) => void;
@@ -80,7 +81,11 @@ function usePaneStatus({ candles, timeframe, provider, symbol, quote }: HudProps
       new CustomEvent(STATUS_MENU_EVENT, { detail: { anchor, setMenuOpen } }),
     );
   }
-  return { ref, daily, activateOnFocus, context: { session, replay, menuOpen, openMenu } };
+  const visibility = useAtomValue(candleVisibilityAtom);
+  const setVisibility = useSetAtom(candleVisibilityAtom);
+  const restoreSeries = slot != null && visibility[slot] === false
+    ? () => setVisibility(state => ({ ...state, [slot]: true })) : undefined;
+  return { ref, daily, activateOnFocus, context: { session, replay, menuOpen, openMenu, restoreSeries } };
 }
 
 export function ChartPaneHud(props: HudProps) {
@@ -95,7 +100,7 @@ export function ChartPaneHud(props: HudProps) {
   const index = barIndex(candles, last?.time);
   const bars = useMemo(() => symbol.style === "heikinAshi" ? heikinAshi([...candles]) : candles,
     [candles, symbol.style]);
-  const legend = bars[index];
+  const legend = context.restoreSeries ? undefined : bars[index];
   const volume = candles[index]?.volume;
   const previous = bars[index - 1]?.close;
   const line = ["line", "lineWithMarkers", "stepLine", "area", "baseline", "columns"].includes(symbol.style);
@@ -119,7 +124,7 @@ export function ChartPaneHud(props: HudProps) {
           : "transparent",
       } as CSSProperties}
     >
-      {(status.titleVisible || status.logoVisible) && (
+      {(status.titleVisible || status.logoVisible || context.restoreSeries) && (
         <ChartStatusTitle {...props} {...context} status={status} language={language} openMenu={legend && context.openMenu} />
       )}
       {legend && status.valuesVisible && (line ? (
@@ -140,7 +145,7 @@ export function ChartPaneHud(props: HudProps) {
           <span style={{ color: barColor }}>{hudVolume(volume)}</span>
         </span>
       )}
-      {status.lastDayChangeVisible && daily && (
+      {!context.restoreSeries && status.lastDayChangeVisible && daily && (
         <span data-hud-field="day" style={{ color: color(daily.price >= daily.previous) }}>
           {formatDelta(daily.price, daily.previous, precision)}
         </span>

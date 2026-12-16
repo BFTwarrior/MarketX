@@ -9,7 +9,7 @@ import { canTransferDrawings, createChartDrawingTransfer, type TransferMode } fr
 import { useI18n } from "@/hooks/useI18n";
 import { useHoverTooltip } from "@/components/ui/Tooltip";
 import { timeframeShortLabel } from "@/components/toolbar/timeframeSelectorModel";
-import { getMarketSymbol } from "@/services/market-data/symbols";
+import { useMarketSymbol } from "@/store/marketSymbolStore";
 import {
   drawingsAtom,
   selectedDrawingIdsAtom,
@@ -40,7 +40,7 @@ import { drawingClipboard } from "../history/ClipboardManager";
 
 type ObjectTreeTab = "tree" | "dataWindow";
 
-export function ObjectTreePanel() {
+function useTreeState() {
   const { t, language, drawingToolName } = useI18n();
   const store = useStore();
   const drawings = useAtomValue(drawingsAtom);
@@ -59,11 +59,10 @@ export function ObjectTreePanel() {
   const symbol = useAtomValue(symbolAtom);
   const timeframe = useAtomValue(timeframeAtom);
   const bulk = useDrawingBulkActions();
-  const [activeTab, setActiveTab] = useState<ObjectTreeTab>("tree");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [rename, setRename] = useState<RenameTarget | null>(null);
   const tree = useMemo(() => buildDrawingObjectTree(drawings), [drawings]);
-  const marketMeta = symbol ? getMarketSymbol(symbol) : undefined;
+  const marketMeta = useMarketSymbol(symbol);
   const timeframeLabel = formatObjectTreeTimeframeLabel(
     timeframeShortLabel(timeframe, language),
     timeframe,
@@ -115,6 +114,25 @@ export function ObjectTreePanel() {
     });
   };
 
+  const groupIds = tree.filter(node => node.kind === "group").map(node => node.id);
+  const groupsCollapsed = groupIds.length > 0 && groupIds.every(id => collapsed.has(id));
+  const toggleGroups = groupIds.length ? () => setCollapsed(new Set(groupsCollapsed ? [] : groupIds)) : undefined;
+  return {
+    tree, drawings, selectedDrawings, canUngroup, commands, cloneSelected, copySelected, targets,
+    transferSelected, bulk, layoutId, chartId, symbol, selected, setSelected, collapsed, toggleCollapsed,
+    rename, setRename, drawingToolName, commitRename, candlesVisible, setCandleVisibility,
+    activeChartSlot, chartTitle, description: marketMeta?.name, groupsCollapsed, toggleGroups,
+  };
+}
+
+export function ObjectTreePanel() {
+  const [activeTab, setActiveTab] = useState<ObjectTreeTab>("tree");
+  const {
+    tree, drawings, selectedDrawings, canUngroup, commands, cloneSelected, copySelected, targets,
+    transferSelected, bulk, layoutId, chartId, symbol, selected, setSelected, collapsed, toggleCollapsed,
+    rename, setRename, drawingToolName, commitRename, candlesVisible, setCandleVisibility,
+    activeChartSlot, chartTitle, description, groupsCollapsed, toggleGroups,
+  } = useTreeState();
   return (
     <div className="flex h-full min-h-0 flex-col bg-terminal-panel" data-object-tree>
       <ObjectTreeTabs activeTab={activeTab} onSelect={setActiveTab} />
@@ -124,6 +142,8 @@ export function ObjectTreePanel() {
       ) : (
         <>
           <ObjectTreeToolbar
+            groupsCollapsed={groupsCollapsed}
+            onToggleGroups={toggleGroups}
             canGroup={canGroupDrawingsBySyncMode(selectedDrawings)}
             canUngroup={canUngroup}
             selectedCount={selectedDrawings.length}
@@ -163,7 +183,7 @@ export function ObjectTreePanel() {
               [activeChartSlot]: !candlesVisible,
             }))}
             chartTitle={chartTitle}
-            emptyLabel={t("objectTree.empty")}
+            chartLabel={<ChartLabel title={chartTitle} description={description} />}
           />
         </>
       )}
@@ -171,6 +191,14 @@ export function ObjectTreePanel() {
   );
 }
 
+
+function ChartLabel({ title, description }: { title: string; description?: string }) {
+  const tooltip = useHoverTooltip({ text: description ?? title, placement: "top" });
+  return <span {...tooltip.triggerProps} onMouseEnter={event => {
+    const label = event.currentTarget.parentElement;
+    if (label && label.scrollWidth > label.clientWidth) tooltip.triggerProps.onMouseEnter(event);
+  }}>{title}{tooltip.tooltipNode}</span>;
+}
 
 function ObjectTreeTabs({
   activeTab,
@@ -180,32 +208,30 @@ function ObjectTreeTabs({
   onSelect: (tab: ObjectTreeTab) => void;
 }) {
   const { t } = useI18n();
-  const tooltip = useHoverTooltip({
-    text: t("rightRail.objectsAndData"),
-    placement: "bottom",
-  });
-
   return (
     <div className="shrink-0 px-4 pt-3 pb-0.5" data-object-tree-tabs>
       <div
         role="tablist"
         aria-label={t("rightRail.objectsAndData")}
         className="flex h-[34px] items-center gap-[3px] rounded-lg bg-[#f2f2f2] p-[3px] dark:bg-terminal-panel-2"
-        onMouseEnter={tooltip.triggerProps.onMouseEnter}
-        onMouseLeave={tooltip.triggerProps.onMouseLeave}
-        onFocus={tooltip.triggerProps.onFocus}
-        onBlur={tooltip.triggerProps.onBlur}
-        onPointerDown={tooltip.triggerProps.onPointerDown}
+        onKeyDown={(event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const first = event.key === "Home" || (event.key !== "End" && activeTab === "dataWindow");
+          onSelect(first ? "tree" : "dataWindow");
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[first ? 0 : 1].focus();
+        }}
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "tree"}
+          tabIndex={activeTab === "tree" ? 0 : -1}
           data-object-tree-tab="tree"
           onClick={() => onSelect("tree")}
           className={cn(
             "h-7 min-w-0 flex-1 rounded-[5px] text-[14px] leading-[18px] font-medium transition-colors",
-            activeTab === "tree" ? "bg-terminal-panel text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+            activeTab === "tree" ? "bg-terminal-panel text-ink shadow-xs" : "text-ink hover:bg-terminal-panel/50",
           )}
         >
           {t("objectTree.tab.tree")}
@@ -214,17 +240,17 @@ function ObjectTreeTabs({
           type="button"
           role="tab"
           aria-selected={activeTab === "dataWindow"}
+          tabIndex={activeTab === "dataWindow" ? 0 : -1}
           data-object-tree-tab="dataWindow"
           onClick={() => onSelect("dataWindow")}
           className={cn(
             "h-7 min-w-0 flex-1 rounded-[5px] text-[14px] leading-[18px] font-medium transition-colors",
-            activeTab === "dataWindow" ? "bg-terminal-panel text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+            activeTab === "dataWindow" ? "bg-terminal-panel text-ink shadow-xs" : "text-ink hover:bg-terminal-panel/50",
           )}
         >
           {t("objectTree.tab.dataWindow")}
         </button>
       </div>
-      {tooltip.tooltipNode}
     </div>
   );
 }

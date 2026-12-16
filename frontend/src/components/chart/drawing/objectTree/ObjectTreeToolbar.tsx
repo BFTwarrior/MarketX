@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { AppLanguage } from "@/i18n/localization";
-import { Copy, MoreHorizontal, MoveRight } from "lucide-react";
+import { Copy, MoveRight } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
 import type { DrawingBulkScope } from "../bulk/drawingBulkOperations";
 import type { TransferMode } from "./chartDrawingTransfer";
@@ -11,6 +11,8 @@ import { MenuAction, TreeButton } from "./ObjectTreeControls";
 
 interface ObjectTreeToolbarProps {
   canGroup: boolean;
+  groupsCollapsed?: boolean;
+  onToggleGroups?: () => void;
   canUngroup: boolean;
   canCopy: boolean;
   selectedCount: number;
@@ -43,6 +45,10 @@ export function ObjectTreeToolbar(props: ObjectTreeToolbarProps) {
 
   useEffect(() => {
     if (!openMenu) return;
+    if (openMenu !== "manage" && !props.selectedCount) {
+      setOpenMenu(null);
+      return;
+    }
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -60,7 +66,7 @@ export function ObjectTreeToolbar(props: ObjectTreeToolbarProps) {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [openMenu]);
+  }, [openMenu, props.selectedCount]);
 
   const toggleMenu = (menu: TransferMode | "manage") => {
     setOpenMenu((current) => current === menu ? null : menu);
@@ -82,18 +88,29 @@ export function ObjectTreeToolbar(props: ObjectTreeToolbarProps) {
         >
           <CloneDrawingIcon />
         </TreeButton>
-        <div>
-          <TreeButton label={t("drawingToolbar.copy")} disabled={selectedDisabled || (!props.canCopy && !props.targets.some((target) => !target.disabled))} aria-expanded={openMenu === "copy"} onClick={() => toggleMenu("copy")}>
-            <Copy size={18} />
-          </TreeButton>
-          {openMenu === "copy" && <TransferMenu mode="copy" targets={props.targets} onTransfer={props.onTransfer} onClose={closeMenu} menuRef={menuRef} clipboardLabel={t("drawingToolbar.copy")} clipboardDisabled={!props.canCopy} onCopy={props.onCopy} />}
-        </div>
-        <div>
-          <TreeButton label={moveToChartLabels[language]} disabled={selectedDisabled || !props.targets.some((target) => !target.disabled)} aria-expanded={openMenu === "move"} onClick={() => toggleMenu("move")}>
-            <MoveRight size={18} />
-          </TreeButton>
-          {openMenu === "move" && <TransferMenu mode="move" targets={props.targets} onTransfer={props.onTransfer} onClose={closeMenu} menuRef={menuRef} />}
-        </div>
+        <TreeButton
+          label={t(props.groupsCollapsed ? "objectTree.expandGroup" : "objectTree.collapseGroup")}
+          disabled={!props.onToggleGroups}
+          onClick={() => { closeMenu(); props.onToggleGroups?.(); }}
+        >
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="m14 5 7.5 6.5h-15L14 5Zm0 18-7.5-6.5h15L14 23Z" strokeLinejoin="round" />
+          </svg>
+        </TreeButton>
+        {!selectedDisabled && <>
+          <div>
+            <TreeButton label={t("drawingToolbar.copy")} disabled={(!props.canCopy && !props.targets.some((target) => !target.disabled))} aria-expanded={openMenu === "copy"} onClick={() => toggleMenu("copy")}>
+              <Copy size={18} />
+            </TreeButton>
+            {openMenu === "copy" && <TransferMenu mode="copy" targets={props.targets} onTransfer={props.onTransfer} onClose={closeMenu} menuRef={menuRef} clipboardLabel={t("drawingToolbar.copy")} clipboardDisabled={!props.canCopy} onCopy={props.onCopy} />}
+          </div>
+          <div>
+            <TreeButton label={moveToChartLabels[language]} disabled={!props.targets.some((target) => !target.disabled)} aria-expanded={openMenu === "move"} onClick={() => toggleMenu("move")}>
+              <MoveRight size={18} />
+            </TreeButton>
+            {openMenu === "move" && <TransferMenu mode="move" targets={props.targets} onTransfer={props.onTransfer} onClose={closeMenu} menuRef={menuRef} />}
+          </div>
+        </>}
       </div>
 
       <div>
@@ -102,7 +119,9 @@ export function ObjectTreeToolbar(props: ObjectTreeToolbarProps) {
           aria-expanded={openMenu === "manage"}
           onClick={() => toggleMenu("manage")}
         >
-          <MoreHorizontal size={18} />
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M11 21.5H4.5v-16H10l2 2h9.5v3h-17M14 24l-1-1 1-3 8-8 2 2-8 8-3 1M13 16l8 8m-9-9 3 1-2 2-1-3Zm7 7 4-4" />
+          </svg>
         </TreeButton>
         {openMenu === "manage" && (
           <div ref={menuRef} className="popover-panel absolute right-2 top-full z-50 w-48 max-w-[calc(100vw-16px)] rounded-sm border border-terminal-border bg-terminal-panel-2 p-1 shadow-xl">
@@ -155,16 +174,16 @@ function runSimpleMenuAction(action: () => void, close: () => void) {
 
 function CloneDrawingIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M8 8h11v12H8zM5 16H4V4h12v1" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M13.5 11v6M10.5 14h6" stroke="currentColor" strokeWidth="1.6" />
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" aria-hidden="true">
+      <rect x="9.5" y="5.5" width="13" height="13" rx="1" />
+      <path d="M8 9.5H6.5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V20" />
     </svg>
   );
 }
 
 function TvFolderPlusIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
       <path
         fill="currentColor"
         fillRule="evenodd"

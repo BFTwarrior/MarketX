@@ -14,7 +14,7 @@ import type { DrawingBulkScope } from "../bulk/drawingBulkOperations";
 import type { RenameTarget } from "./objectTreeTypes";
 import { drawingObjectLabel } from "./drawingObjectTree";
 import { drawingSyncMode, DRAWING_SYNC_MODE_OPTIONS } from "../persistence/drawingSyncScope";
-import { MenuAction, TreeButton } from "./ObjectTreeControls";
+import { MenuAction, SeriesEye, SeriesGlyph, TreeButton } from "./ObjectTreeControls";
 import { cn } from "@/utils/cn";
 
 interface DrawingObjectRowsProps {
@@ -35,7 +35,7 @@ interface DrawingObjectRowsProps {
   onToggleVisibility: (scope: DrawingBulkScope) => void;
   onRemove: (scope: DrawingBulkScope) => void;
   chartTitle: string;
-  emptyLabel: string;
+  chartLabel: React.ReactNode;
   candlesVisible: boolean;
   onToggleCandles: () => void;
 }
@@ -151,20 +151,24 @@ export function DrawingObjectRows(props: DrawingObjectRowsProps) {
       }}
     >
       {menu && <DrawingContextMenu state={menu} onClose={() => setMenu(null)} />}
-      <div className="group flex h-[38px] items-center gap-2 px-4 text-[14px] font-medium text-ink">
-        <span className="flex w-[34px] shrink-0 items-center"><TvCandlesIcon /></span>
-        <span className="min-w-0 flex-1 truncate">{props.chartTitle}</span>
-        <TreeButton compact label={`${props.candlesVisible ? t("chartParity.hide") : t("chartParity.show")} ${props.chartTitle}`} onClick={props.onToggleCandles}>
-          {props.candlesVisible ? <Eye size={14} /> : <EyeOff size={14} />}
-        </TreeButton>
+      <div className={cn(
+        "group flex h-[38px] items-center gap-[7px] pl-[23px] pr-2 text-[14px] font-medium hover:bg-terminal-hover has-[:focus-visible]:bg-terminal-hover",
+        "text-ink",
+      )}>
+        <SeriesGlyph />
+        <span className={cn("min-w-0 flex-1 truncate", !props.candlesVisible && "text-[#b8b8b8] dark:text-ink-faint")}>
+          {props.chartLabel}
+        </span>
+        <SeriesEye
+          visible={props.candlesVisible}
+          label={`${props.candlesVisible ? t("chartParity.hide") : t("chartParity.show")} ${props.chartTitle}`}
+          tooltip={props.candlesVisible ? t("objectTree.hide") : t("objectTree.show")}
+          onToggle={props.onToggleCandles}
+        />
       </div>
-      {props.tree.length === 0 ? (
-        <div className="px-4 py-6 text-center text-xs text-ink-faint">{props.emptyLabel}</div>
-      ) : (
-        props.tree.map((node) => (
-          <DrawingTreeNode key={node.kind === "group" ? node.id : node.drawing.id} node={node} props={rows} translate={t} />
-        ))
-      )}
+      {props.tree.map((node) => (
+        <DrawingTreeNode key={node.kind === "group" ? node.id : node.drawing.id} node={node} props={rows} translate={t} />
+      ))}
     </div>
   );
 }
@@ -435,15 +439,4 @@ function selectWithKeyboard(event: KeyboardEvent, props: RowProps, members: Draw
     event.preventDefault();
     props.select(members, event);
   }
-}
-
-function TvCandlesIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 28 28" fill="currentColor" className="shrink-0 text-ink-muted" aria-hidden="true">
-      <path d="M17 11v6h3v-6h-3zm-.5-1h4a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-.5.5h-4a.5.5 0 0 1-.5-.5v-7a.5.5 0 0 1 .5-.5z" />
-      <path d="M18 7h1v3.5h-1zm0 10.5h1V21h-1z" />
-      <path d="M9 8v12h3V8H9zm-.5-1h4a.5.5 0 0 1 .5.5v13a.5.5 0 0 1-.5.5h-4a.5.5 0 0 1-.5-.5v-13a.5.5 0 0 1 .5-.5z" />
-      <path d="M10 4h1v3.5h-1zm0 16.5h1V24h-1z" />
-    </svg>
-  );
 }

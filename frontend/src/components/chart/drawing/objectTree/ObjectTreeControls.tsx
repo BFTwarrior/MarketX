@@ -1,6 +1,12 @@
 "use client";
 
 import type { ReactNode, ButtonHTMLAttributes } from "react";
+import { useAtomValue } from "jotai";
+import { Eye, EyeOff } from "lucide-react";
+import { ChartStyleGlyph } from "@/components/toolbar/ChartStyleGlyph";
+import { chartSettingsAtom } from "@/store/chartSettingsStore";
+import { chartStatusPreviewAtom } from "../../chartStatus";
+import { cn } from "@/utils/cn";
 import { useHoverTooltip } from "@/components/ui/Tooltip";
 
 export function TreeButton({
@@ -8,15 +14,18 @@ export function TreeButton({
   children,
   onClick,
   compact = false,
+  tooltip,
+  className,
   ...props
 }: {
   label: string;
   children: ReactNode;
   compact?: boolean;
+  tooltip?: string;
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { open, tooltipNode, triggerProps } = useHoverTooltip({
-    text: label,
-    placement: "bottom",
+  const { tooltipNode, triggerProps } = useHoverTooltip({
+    text: tooltip ?? label,
+    placement: "top",
     disabled: Boolean(props.disabled),
   });
 
@@ -24,7 +33,6 @@ export function TreeButton({
     <>
       <button
         type="button"
-        title={open ? undefined : label}
         aria-label={label}
         onClick={(event) => {
           event.stopPropagation();
@@ -35,13 +43,47 @@ export function TreeButton({
         onFocus={triggerProps.onFocus}
         onBlur={triggerProps.onBlur}
         onPointerDown={triggerProps.onPointerDown}
-        className={`flex items-center justify-center text-ink-muted enabled:hover:bg-terminal-hover enabled:hover:text-ink disabled:cursor-default disabled:text-ink-faint ${compact ? "h-6 w-6" : "h-[38px] w-[38px]"}`}
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-md enabled:hover:text-ink disabled:cursor-default disabled:text-[#b2b2b2] dark:disabled:text-ink-faint",
+          compact ? "h-6 w-6 text-ink-muted enabled:hover:bg-terminal-hover" : "h-[38px] w-[38px] text-ink enabled:hover:bg-terminal-hover",
+          className,
+        )}
         {...props}
       >
         {children}
       </button>
       {tooltipNode}
     </>
+  );
+}
+
+export function SeriesGlyph() {
+  const saved = useAtomValue(chartSettingsAtom);
+  const settings = useAtomValue(chartStatusPreviewAtom) ?? saved;
+  return <ChartStyleGlyph style={settings.symbol.style} />;
+}
+
+export function SeriesEye({ visible, label, tooltip, onToggle }: {
+  visible: boolean;
+  label: string;
+  tooltip: string;
+  onToggle: () => void;
+}) {
+  const Icon = visible ? Eye : EyeOff;
+  return (
+    <TreeButton
+      compact
+      label={label}
+      tooltip={tooltip}
+      aria-pressed={!visible}
+      onClick={onToggle}
+      className={cn(
+        "h-[22px] w-[22px] rounded enabled:hover:bg-black/10 dark:enabled:hover:bg-white/15",
+        visible && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+      )}
+    >
+      <Icon size={18} strokeWidth={1.35} />
+    </TreeButton>
   );
 }
 

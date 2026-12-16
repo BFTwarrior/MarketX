@@ -15,6 +15,7 @@ import { drawingChartIdAtom, drawingLayoutIdAtom, getCachedDrawingsForContext } 
 import { localStore } from "@/services/storage";
 import { drawingsKey } from "@/store/chart/chartKernel";
 import { drawingCommandManager } from "../history/CommandManager";
+import { ChartPaneHud } from "../../ChartPaneHud";
 import { ObjectTreePanel } from "./ObjectTreePanel";
 
 afterEach(() => {
@@ -75,6 +76,39 @@ describe("ObjectTreePanel", () => {
     expect(store.get(drawingsAtom).find((drawing) => drawing.id === "bottom")?.zIndex).toBe(2);
   });
 
+  it("shares the active pane visibility across tabs and the chart legend", () => {
+    const store = createStore();
+    store.set(appLanguageAtom, "zh");
+    store.set(drawingsAtom, []);
+    const bar = { time: 60, open: 10, high: 12, low: 9, close: 11, volume: 100 };
+    render(<Provider store={store}>
+      <ChartPaneHud symbol="ETHUSDT" exchange="Binance" timeframe="15m" precision={2}
+        candles={[bar]} last={bar} buySellButtonsVisible={false} onTrade={() => {}} />
+      <ObjectTreePanel />
+    </Provider>);
+    expect(document.querySelector('[data-hud-field="close"]')).toBeTruthy();
+    expect(screen.queryByText("此图表上暂无绘图")).toBeNull();
+    expect(screen.queryByRole("button", { name: "复制" })).toBeNull();
+    const tree = screen.getByRole("tab", { name: "对象树" });
+    fireEvent.keyDown(tree, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "数据窗口" }));
+    const slot = store.get(activeChartSlotAtom);
+    fireEvent.click(screen.getByRole("button", { name: "隐藏" }));
+    fireEvent.click(tree);
+    fireEvent.click(screen.getByRole("tab", { name: "数据窗口" }));
+    expect(screen.getByRole("button", { name: "显示" })).toBeTruthy();
+    expect(store.get(candleVisibilityAtom)[slot]).toBe(false);
+    expect(document.querySelector('[data-hud-field="close"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "显示 K 线" }));
+    expect(document.querySelector('[data-hud-field="close"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "隐藏" }));
+    act(() => { store.set(activeChartSlotAtom, 1); });
+    expect(screen.getByRole("button", { name: "隐藏" })).toBeTruthy();
+    act(() => { store.set(activeChartSlotAtom, slot); });
+    fireEvent.click(screen.getByRole("button", { name: "显示" }));
+    expect(store.get(candleVisibilityAtom)[slot]).toBe(true);
+  });
+
   it("uses measured tabs and keeps selection actions disabled without selected drawings", () => {
     const store = createStore();
     store.set(appLanguageAtom, "zh");
@@ -92,11 +126,13 @@ describe("ObjectTreePanel", () => {
     expect(screen.getByRole("tab", { name: "对象树" }).classList.contains("h-7")).toBe(true);
     expect(screen.getByRole("tab", { name: "数据窗口" }).classList.contains("text-[14px]")).toBe(true);
 
-    for (const label of ["创建组", "克隆", "复制"]) {
+    for (const label of ["创建组", "克隆", "折叠分组"]) {
       expect(screen.getByRole("button", { name: label }).hasAttribute("disabled")).toBe(true);
     }
   });
+});
 
+describe("ObjectTreePanel selection and grouping", () => {
   it("selects drawings and disables copy when the clipboard is unavailable", () => {
     const store = createStore();
     const drawing = sampleDrawing("line-1");
@@ -138,10 +174,17 @@ describe("ObjectTreePanel", () => {
     expect(store.get(drawingsAtom)).toHaveLength(3);
     expect(store.get(drawingsAtom).some((drawing) => drawing.id === first.id)).toBe(true);
 
-    store.set(setSelectedDrawingIdsAtom, [first.id, second.id]);
+    act(() => { store.set(setSelectedDrawingIdsAtom, [first.id, second.id]); });
+    expect((screen.getByRole("button", { name: "创建组" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "创建组" }));
     expect(store.get(drawingsAtom).find((drawing) => drawing.id === first.id)?.group?.id)
       .toBe(store.get(drawingsAtom).find((drawing) => drawing.id === second.id)?.group?.id);
+    expect(document.querySelector("[data-object-group] [data-object-id='line-1']")).toBeTruthy();
+    const toggleGroups = document.querySelector<HTMLButtonElement>('[data-object-tree] button[aria-label="折叠分组"]')!;
+    fireEvent.click(toggleGroups);
+    expect(document.querySelector("[data-object-id='line-1']")).toBeNull();
+    fireEvent.click(toggleGroups);
+    expect(document.querySelector("[data-object-id='line-1']")).toBeTruthy();
 
     store.set(setSelectedDrawingIdsAtom, [first.id]);
     fireEvent.click(document.querySelector("[data-object-id='line-1'] button[aria-label='更多']") as HTMLElement);
@@ -188,7 +231,9 @@ describe("ObjectTreePanel", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "复制" })[1]);
     expect(JSON.parse(writeText.mock.calls[0][0])[0].id).toBe(drawing.id);
   });
+});
 
+describe("ObjectTreePanel transfers and tab navigation", () => {
   it("disables moves at the ends of the drawing tree", () => {
     const store = createStore();
     store.set(appLanguageAtom, "zh");

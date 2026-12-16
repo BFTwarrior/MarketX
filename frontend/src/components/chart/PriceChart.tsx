@@ -3,7 +3,6 @@ import { useMemo, useRef, useState } from "react";
 import type { IChartApi } from "lightweight-charts";
 import type { Candle, IndicatorConfig, LoadMoreHistoryResult, Timeframe } from "@/types";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useI18n } from "@/hooks/useI18n";
 import {
   symbolAtom,
   timeframeAtom,
@@ -78,16 +77,9 @@ export interface PriceChartProps {
   decorationsVisible?: boolean;
 }
 
-/**
- * Main candlestick chart. Plots the supplied (replay-aware) candles, overlays
- * non-pane indicators, reports the crosshair, and exposes an imperative
- * ChartContext so overlay layers (drawings, SMC) can convert price/time to
- * pixel coordinates and repaint in lock-step with pan/zoom.
- */
-export function PriceChart({
+function useChartInputs({
   candles,
   indicatorsOverride,
-  children,
   onLoadMoreHistory,
   onReady,
   timeZone,
@@ -99,7 +91,6 @@ export function PriceChart({
   registerAsMain = true,
   decorationsVisible = true,
 }: PriceChartProps) {
-  const { t: translate } = useI18n();
   const rt = useChartRuntimeRefs();
   const interactiveRef = useRef(interactive);
   interactiveRef.current = interactive;
@@ -117,14 +108,6 @@ export function PriceChart({
   const crosshair = useAtomValue(crosshairAtom);
 
   const setCrosshair = useSetAtom(setCrosshairAtom);
-  const updateIndicator = useSetAtom(updateIndicatorAtom);
-  const removeIndicator = useSetAtom(removeIndicatorAtom);
-  const setEditingIndicator = useSetAtom(setEditingIndicatorAtom);
-  const loadPineScript = useSetAtom(loadPineScriptAtom);
-  const setPineEditorScriptId = useSetAtom(pineEditorScriptIdAtom);
-  const setPineEditorTitle = useSetAtom(pineEditorTitleAtom);
-  const setPineEditorSource = useSetAtom(pineEditorSourceAtom);
-  const showRightPanelTab = useSetAtom(showRightPanelTabAtom);
   const saveContextSettings = useSetAtom(saveChartSettingsAtom);
 
   const symbol = symbolOverride ?? storedSymbol;
@@ -180,6 +163,25 @@ export function PriceChart({
     chartSettings.status.buySellButtonsVisible &&
     chartSettings.trading.buySellButtonsVisible;
 
+  return {
+    rt, interactiveRef, activeDrawingTool, chartValueTooltipEnabled, theme, gridVisible, chartSettings,
+    appLanguage, storedSymbol, comparisonSymbols, crosshair, setCrosshair, saveContextSettings, symbol,
+    timeframe, marketSeriesKey, marketSymbol, indicators, replaySessionId, replayActive, replayPlaying,
+    replaySpeed, indicatorRuntimeContext, lockedTime, setLockedTime, ready, setReady, version, setVersion,
+    indicatorViewport, setIndicatorViewport, priceMarker, setPriceMarker, countdown, lastQuote, precision,
+    optimizationDecision, mainPriceScaleSide, tradeButtonsVisible, candles, onLoadMoreHistory, onReady,
+    timeZone, replayTrackSlot, interactive, localGestures, registerAsMain, decorationsVisible,
+  };
+}
+
+function useChartRuntime(inputs: ReturnType<typeof useChartInputs>) {
+  const {
+    rt, interactiveRef, activeDrawingTool, theme, gridVisible, chartSettings, appLanguage, comparisonSymbols,
+    setCrosshair, symbol, timeframe, marketSeriesKey, marketSymbol, replaySessionId, replayActive,
+    replayPlaying, replaySpeed, lockedTime, ready, setReady, setVersion, setIndicatorViewport, precision,
+    candles, onLoadMoreHistory, onReady, timeZone, replayTrackSlot, interactive, localGestures,
+    registerAsMain, decorationsVisible,
+  } = inputs;
   const { writeTimeScaleWhitespace, readRenderedCandle, scheduleVersionBump } = useChartViewportSync({
     rt,
     candles,
@@ -248,10 +250,12 @@ export function PriceChart({
     timeframe,
     writeTimeScaleWhitespace,
   });
+  const menus = useChartContextMenus({ rt, ready, candles, chartSettings, slot: replayTrackSlot });
   useChartChartStyle(rt, {
     ready,
     candles,
-    style: chartSettings.symbol.style,
+    // Unmount the secondary price overlay too when the main candle series is hidden.
+    style: menus.seriesHidden ? "candles" : chartSettings.symbol.style,
     theme,
     upColor: chartSettings.symbol.body.up,
     downColor: chartSettings.symbol.body.down,
@@ -261,6 +265,23 @@ export function PriceChart({
   });
   useChartComparisons(rt, { ready, comparisons: comparisonSymbols, symbol, timeframe });
 
+  return { menus, readRenderedCandle };
+}
+
+function usePlotIndicators(inputs: ReturnType<typeof useChartInputs>) {
+  const {
+    rt, ready, theme, chartSettings, indicators, candles, indicatorRuntimeContext, mainPriceScaleSide,
+    indicatorViewport, optimizationDecision, crosshair, precision, setVersion, version, lastQuote,
+    countdown, setPriceMarker,
+  } = inputs;
+  const updateIndicator = useSetAtom(updateIndicatorAtom);
+  const removeIndicator = useSetAtom(removeIndicatorAtom);
+  const setEditingIndicator = useSetAtom(setEditingIndicatorAtom);
+  const loadPineScript = useSetAtom(loadPineScriptAtom);
+  const setPineEditorScriptId = useSetAtom(pineEditorScriptIdAtom);
+  const setPineEditorTitle = useSetAtom(pineEditorTitleAtom);
+  const setPineEditorSource = useSetAtom(pineEditorSourceAtom);
+  const showRightPanelTab = useSetAtom(showRightPanelTabAtom);
   const {
     paneIndicators,
     overlayLegendIndicators,
@@ -322,8 +343,34 @@ export function PriceChart({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indicatorMagnetPoints, ready, candles, version]);
 
-  const { menu, setMenu, tableOpen, setTableOpen, seriesHidden, setSeriesHidden, axisMenu, setAxisMenu, onContextMenu } =
-    useChartContextMenus({ rt, ready, candles, chartSettings, slot: replayTrackSlot });
+  return {
+    ctx, overlayLegendIndicators, toggleIndicatorVisibility, openIndicatorSettings, openIndicatorSource,
+    removeIndicator, overlayLegendValueText, paneIndicators, paneLegendLayout, paneLayoutSignature,
+    paneLegendValueText, indicatorLabels, indicatorDashboards,
+  };
+}
+
+/**
+ * Main candlestick chart. Plots the supplied (replay-aware) candles, overlays
+ * non-pane indicators, reports the crosshair, and exposes an imperative
+ * ChartContext so overlay layers (drawings, SMC) can convert price/time to
+ * pixel coordinates and repaint in lock-step with pan/zoom.
+ */
+export function PriceChart(props: PriceChartProps) {
+  const inputs = useChartInputs(props);
+  const {
+    rt, ready, lockedTime, timeframe, timeZone, appLanguage, theme, candles, symbol, precision,
+    chartValueTooltipEnabled, activeDrawingTool, tradeButtonsVisible, priceMarker, storedSymbol, marketSymbol,
+    chartSettings, saveContextSettings, setLockedTime, lastQuote, interactive, decorationsVisible,
+  } = inputs;
+  const { children } = props;
+  const { menus, readRenderedCandle } = useChartRuntime(inputs);
+  const { menu, setMenu, tableOpen, setTableOpen, seriesHidden, setSeriesHidden, axisMenu, setAxisMenu, onContextMenu } = menus;
+  const {
+    ctx, overlayLegendIndicators, toggleIndicatorVisibility, openIndicatorSettings, openIndicatorSource,
+    removeIndicator, overlayLegendValueText, paneIndicators, paneLegendLayout, paneLayoutSignature,
+    paneLegendValueText, indicatorLabels, indicatorDashboards,
+  } = usePlotIndicators(inputs);
 
   return (
     <div
@@ -340,11 +387,6 @@ export function PriceChart({
       />
       {ready && lockedTime !== null && rt.chart.current && rt.container.current && (
         <ChartLockedTimeLine chart={rt.chart.current} container={rt.container.current} time={lockedTime} timeframe={timeframe} timeZone={timeZone} language={appLanguage} theme={theme} />
-      )}
-      {seriesHidden && (
-        <button type="button" data-chart-ui className="absolute left-3 top-9 z-50 rounded bg-terminal-panel px-2 py-1 text-xs text-ink" onClick={() => setSeriesHidden(false)}>
-          {translate("chartParity.show")}
-        </button>
       )}
       {tableOpen && <ChartDataTable candles={candles} symbol={symbol} precision={precision} onClose={() => setTableOpen(false)} />}
       {decorationsVisible && (
@@ -379,7 +421,7 @@ export function PriceChart({
               </div>
             );
           })}
-          {priceMarker && (
+          {!seriesHidden && priceMarker && (
             <CurrentPriceMarker
               chart={rt.chart.current}
               series={rt.candleSeries.current}
