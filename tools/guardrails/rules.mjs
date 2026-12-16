@@ -1,3 +1,4 @@
+import { classify } from "./sourcePolicy.mjs";
 import { createHash } from "node:crypto";
 
 const CJK_PATTERN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f]/u;
@@ -20,28 +21,9 @@ function normalizedPath(relativePath) {
   return relativePath.replaceAll("\\", "/").replace(/^\.\//, "");
 }
 
-function pathSegments(relativePath) {
-  return normalizedPath(relativePath).split("/").filter(Boolean);
-}
-
-function isTestPath(relativePath, policy) {
-  const segments = pathSegments(relativePath).map((segment) => segment.toLowerCase());
-  const fileName = segments.at(-1) ?? "";
-  return segments.some((segment) => policy.testDirectories.includes(segment)) ||
-    policy.testFileMarkers.some((marker) => fileName.includes(marker));
-}
-
-function isExemptPath(relativePath, policy) {
-  const segments = pathSegments(relativePath).map((segment) => segment.toLowerCase());
-  const fileName = segments.at(-1) ?? "";
-  return segments.some((segment) => policy.exemptDirectories.includes(segment)) ||
-    policy.generatedFileMarkers.some((marker) => fileName.includes(marker));
-}
-
-export function getLinePolicy(relativePath, config) {
+export function getLinePolicy(relativePath, config, source = "") {
   const policy = config.lineCount;
-  const exempt = isExemptPath(relativePath, policy);
-  const test = isTestPath(relativePath, policy);
+  const { exempt, test } = classify(normalizedPath(relativePath), source, policy);
   return {
     exempt,
     test,
@@ -536,7 +518,7 @@ export function inspectSourceFile(relativePath, source, config, baseline = undef
     findings.push(finding("identifier-language", "error", "Code identifiers must use English ASCII names."));
   }
 
-  const linePolicy = getLinePolicy(path, config);
+  const linePolicy = getLinePolicy(path, config, source);
   if (!linePolicy.exempt) {
     const lines = countLines(source);
     if (lines > linePolicy.maximum) {

@@ -15,20 +15,14 @@ test("keeps the required source and line thresholds centralized", () => {
     target: 400,
     hard: 800,
     testHard: 1200,
-    testDirectories: ["test", "tests", "__tests__"],
-    testFileMarkers: [".test.", ".spec.", "_test."],
-    exemptDirectories: [
-      "constants",
-      "data",
-      "generated",
-      "i18n",
-      "locale",
-      "locales",
-      "migrations",
-    ],
-    generatedFileMarkers: [".generated."],
+    functionTarget: 80,
+    functionHard: 120,
+    localePacks: ["en", "ja", "vi", "zh", "zh-TW"].map(name => "frontend/src/i18n/locales/" + name + ".ts"),
   });
   assert.equal(config.naming.bannedTerms.includes("marketlens"), true);
+  assert.equal(config.duplication.archiveThreshold, 0.4);
+  assert.deepEqual(config.duplication.ignorePatterns,
+    config.source.ignoredDirectories.filter(dir => dir !== ".git").map(dir => "**/" + dir + "/**"));
   assert.equal(config.duplication.threshold, 3);
   assert.deepEqual(config.duplication.formats, ["javascript", "jsx", "typescript", "tsx", "rust", "css", "scss"] );
 });
@@ -43,7 +37,8 @@ test("pins the exact owner-authored X source baseline", () => {
     root: "frontend/src",
     testRoot: "frontend/tests",
   });
-  assert.equal(baseline.entries.length, 178);
+  assert.equal(baseline.entries.length, 177);
+  assert.ok(!baseline.entries.some(entry => entry.path === "frontend/src/app/globals.css"));
 
   const allowedCodes = new Set(["banned-term", "comment-language", "line-hard", "line-target"]);
   const paths = new Set();

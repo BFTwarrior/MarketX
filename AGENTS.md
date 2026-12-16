@@ -183,14 +183,40 @@ follow day to day.
    A move, content change or missing match invalidates that suppression.
    Reassess the file under normal rules. Never refresh hashes, reclassify
    files, broaden globs or raise thresholds to clear a failing check.
-4. The current scanner skips entire directories for size and duplication.
-   Manually review skipped changes and report uncovered checks until the
-   tooling is narrowed. Record the path, rule, evidence, reason and review
+4. Review classification and any unsupported file types manually. Check
+   every exclusion against the scope of its rule. Record the path, rule, evidence, reason and review
    trigger for each claimed exception in task evidence. Explain any
    401–800 line file's split decision. Resolve unjustified exceptions and
    hard failures in scope before committing. Report unrelated blockers.
    New or expanded exceptions require explicit owner approval and a
    charter amendment. Never bulk-register an import.
+
+### Running the checks
+
+- Use a full Git checkout containing `46c6d1e` and install both root and
+  frontend lockfiles. Run `npm run test:guardrails` and `npm run guardrails`
+  from the root. The scanner checks frontend and crate sources. Only five
+  named static locale packs currently qualify for automatic size exclusion.
+  All product, test and locale directories participate in duplication checks.
+- Inspect every function warning. JS/TS use the TypeScript parser. Rust uses
+  lexical block matching and needs manual review for macros and complex syntax.
+  The check rejects new or changed functions past 120 lines. Identical function
+  text at the same path in `46c6d1e` remains reported as existing debt, with
+  occurrence counts bounded by that revision. Do not expand this baseline.
+- For new source paths since that revision, run
+  `npm run guardrails -- --record-archive` before the final graph build.
+  It reads the pinned private archive locally (override the repository root
+  via `MARKETX_ARCHIVE`). Inspect the public file hashes in
+  `tools/guardrails/archive-checks.json`. CI checks those hashes only.
+  The reviewer must verify the local comparison output. Never hand-edit
+  evidence or provide the private checkout to an untrusted workflow.
+- Build the graph from the intended tracked tree without concurrent edits.
+  Run `codebase-memory-mcp cli index_repository --repo-path "$PWD" --name MarketX --mode full --persistence true`
+  in an isolated cache. Check both snapshot files and rerun the guardrails.
+  The first scan can report stale graph entries until this rebuild.
+  The final scan verifies the embedded file hashes for product sources and
+  guardrail scripts/configuration. A timestamp or blank commit field cannot
+  establish source parity.
 
 ## Mandatory skills
 

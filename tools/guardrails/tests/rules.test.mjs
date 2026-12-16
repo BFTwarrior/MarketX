@@ -21,13 +21,15 @@ test("uses the hard limit for source and the relaxed limit for tests", () => {
     target: 400,
     maximum: 800,
   });
-  assert.equal(getLinePolicy("frontend/tests/chart.test.ts", config).maximum, 1200);
-  assert.equal(getLinePolicy("crates/marketx-core/tests/chart_test.rs", config).maximum, 1200);
+  assert.equal(getLinePolicy("frontend/tests/chart.test.ts", config, 'import test from "node:test"; test("chart", () => {});').maximum, 1200);
+  assert.equal(getLinePolicy("crates/marketx-core/tests/chart_test.rs", config, "#[test] fn sample() {}").maximum, 1200);
 });
 
-test("keeps registered generated and localized data files outside line limits", () => {
-  assert.equal(getLinePolicy("frontend/src/generated/marketData.generated.ts", config).exempt, true);
-  assert.equal(getLinePolicy("frontend/src/i18n/zh.ts", config).exempt, true);
+test("only registered static language packs qualify for size exclusions", () => {
+  const path = "frontend/src/i18n/locales/zh.ts";
+  assert.equal(getLinePolicy(path, config, 'const labels = { title: "title" };').exempt, true);
+  assert.equal(getLinePolicy(path, config, "const labels = load();").exempt, false);
+  assert.equal(getLinePolicy("app.generated.ts", config).exempt, false);
 });
 
 test("warns above the target and rejects source past the hard limit", () => {

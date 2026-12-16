@@ -15,13 +15,6 @@
       ]
     },
     {
-      "path": "frontend/src/app/globals.css",
-      "sha256": "b3fc14e843b1a161dec1297081a8963b63abae9e7b6f842c5f0c381dbaad6687",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
       "path": "frontend/src/app/providers.tsx",
       "sha256": "e4dae62b65d6085f40e9569e93948b7ded628fcb3c95d91874f89b5cd174b8b5",
       "suppress": [

@@ -1,0 +1,133 @@
+/* Chart right-click context menu pop-in */
+@keyframes contextPop {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+.context-menu-pop {
+    animation: contextPop 100ms ease-out;
+}
+
+/* Toast slide/fade-in */
+@keyframes toastIn {
+    from {
+        opacity: 0;
+        transform: translateX(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Watchlist tick flash. TradingView style: the Last cell alone flashes a
+   text color briefly; rows and cells keep their background stable. */
+@keyframes wlFlashUp {
+    0% {
+        color: var(--bull);
+        text-shadow: 0 0 8px color-mix(in srgb, var(--bull) 45%, transparent);
+    }
+    72% {
+        color: var(--bull);
+        text-shadow: 0 0 2px color-mix(in srgb, var(--bull) 16%, transparent);
+    }
+    to {
+        color: inherit;
+        text-shadow: none;
+    }
+}
+@keyframes wlFlashDown {
+    0% {
+        color: var(--bear);
+        text-shadow: 0 0 8px color-mix(in srgb, var(--bear) 45%, transparent);
+    }
+    72% {
+        color: var(--bear);
+        text-shadow: 0 0 2px color-mix(in srgb, var(--bear) 16%, transparent);
+    }
+    to {
+        color: inherit;
+        text-shadow: none;
+    }
+}
+.wl-flash-up {
+    animation: wlFlashUp 560ms ease-out;
+}
+.wl-flash-down {
+    animation: wlFlashDown 560ms ease-out;
+}
+
+/* Keep watchlist quote glyphs on a stable baseline during rapid ticks. */
+.wl-last-price {
+    font-feature-settings: "tnum" 1, "lnum" 1;
+    min-width: 0;
+}
+
+.wl-last-price__pip {
+    font-size: 9px;
+    line-height: 1;
+    margin-left: 1px;
+    position: relative;
+    top: -0.42em;
+}
+
+/* Tabular numerals in the UI sans font (TradingView numbers are not mono) */
+.tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Resizer handles */
+.resizer {
+    position: relative;
+    z-index: 20;
+    user-select: none;
+}
+.resizer-col {
+    cursor: col-resize;
+    /* Must match RIGHT_DIVIDER_WIDTH in store/workspaceDefaults.ts (4px, the
+       gutters TradingView leaves between .layout__area--center and the docked
+       panel). The alerts slot uses a plain spacer of the same width, so
+       switching the right dock between watchlist and alerts cannot shift the
+       chart. */
+    width: 4px;
+}
+.resizer-row {
+    cursor: row-resize;
+    height: 5px;
+}
+.resizer:hover,
+.resizer-active {
+    background: var(--pressed);
+}
+.theme-light [data-terminal-body] > .resizer-col { background-color: #ebebeb; }
+.chart-popup-draggable {
+    translate: var(--chart-popup-drag-x, 0px) var(--chart-popup-drag-y, 0px);
+}
+.chart-popup-drag-handle {
+    display: flex;
+    min-width: 28px;
+    min-height: 28px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background: rgb(var(--panel-rgb)/.92);
+    color: var(--text-faint);
+    box-shadow: var(--shadow-panel);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.chart-popup-drag-handle:active, .chart-popup-drag-handle.is-dragging { background: var(--pressed); color: var(--text); cursor: grabbing; }
+/* TradingView floating-toolbar handle: 24×38 rail, six-dot grip, no chrome. */
+.drawing-toolbar-drag-handle { min-width: 24px; width: 24px; min-height: 38px; height: 38px; border: 0; border-radius: 6px 0 0 6px; background: transparent; box-shadow: none; color: var(--text-muted); }
+.drawing-toolbar-drag-handle:hover { background: transparent; color: var(--text); }
+.indicator-legend-drag-handle { position: absolute; top: 0; left: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; }
+.risk-panel-drag-handle { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; box-shadow: none; pointer-events: auto; }

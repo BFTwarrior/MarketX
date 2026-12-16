@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
 import './globals.css';
+import './terminalControls.css';
+import './responsiveDialogs.css';
 import { Providers } from './providers';
 
 export const metadata: Metadata = {

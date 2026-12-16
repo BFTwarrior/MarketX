@@ -13,11 +13,16 @@ and visual parity for these changes remain unconfirmed here.
 
 The [migration inventory](docs/behavior/frontend-migration-map.md) tracks
 11 old paths to reconcile. The December 16 size audit found eight matching
-legacy hard-limit exceptions. Directory exclusions still skip handwritten
-logic. Apply [manual review](AGENTS.md#exception-review-before-commit-or-merge)
-to skipped changes. The uncommitted `globals.css` inspected that day had
-1,133 lines and failed the hard limit. The committed copy at `eb4908b`
-matched the registered hash. Recheck the working tree before delivery.
+legacy hard-limit exceptions. The P0 changes split the 1,133-line global
+stylesheet into global theme and base rules (611), terminal controls (133)
+and responsive dialogs (387). Both entry points load them in original order.
+Keep the theme and shared base cascade together while reviewing future changes.
+
+The isolated P0 scan covers 1,238 product and test sources. It flags 193
+unchanged functions over 120 lines and 27 stale legacy entries for follow-up.
+The duplicate line ratio with test and locale directories included was 2.49%.
+See [guardrail instructions](AGENTS.md#running-the-checks) for local archive
+comparison and graph validation. These results exclude parallel working edits.
 
 ## Frontend work plan (December 13 snapshot)
 

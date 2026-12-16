@@ -1,3 +1,4 @@
+import { audit } from "./audit.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
@@ -51,19 +52,24 @@ const sourceFiles = existingRoots.flatMap(collectSourceFiles);
 let errorCount = 0;
 let warningCount = 0;
 
+const sources = new Map();
+function record(path, item) {
+  reportFinding(path, item);
+  if (item.severity === "error") errorCount++;
+  else warningCount++;
+}
+
 for (const absolutePath of sourceFiles) {
   const relativePath = toRepoPath(absolutePath);
   const source = readFileSync(absolutePath, "utf8");
+  sources.set(relativePath, source);
   for (const item of inspectSourceFile(relativePath, source, config, legacyBaseline)) {
-    reportFinding(relativePath, item);
-    if (item.severity === "error") errorCount += 1;
-    else warningCount += 1;
+    record(relativePath, item);
   }
 }
 
-if (sourceFiles.length === 0) {
-  console.log("INFO  No frontend or Rust source files exist yet; source guardrails are ready.");
-}
+if (!sourceFiles.length) throw Error("Empty source inventory");
+audit(repoRoot, sources, config, legacyBaseline, record);
 
 if (sourceFiles.length > 0) {
   const jscpdPath = join(repoRoot, "node_modules", ".bin", process.platform === "win32" ? "jscpd.cmd" : "jscpd");

@@ -33,27 +33,14 @@
     "target": 400,
     "hard": 800,
     "testHard": 1200,
-    "testDirectories": [
-      "test",
-      "tests",
-      "__tests__"
-    ],
-    "testFileMarkers": [
-      ".test.",
-      ".spec.",
-      "_test."
-    ],
-    "exemptDirectories": [
-      "constants",
-      "data",
-      "generated",
-      "i18n",
-      "locale",
-      "locales",
-      "migrations"
-    ],
-    "generatedFileMarkers": [
-      ".generated."
+    "functionTarget": 80,
+    "functionHard": 120,
+    "localePacks": [
+      "frontend/src/i18n/locales/en.ts",
+      "frontend/src/i18n/locales/ja.ts",
+      "frontend/src/i18n/locales/vi.ts",
+      "frontend/src/i18n/locales/zh.ts",
+      "frontend/src/i18n/locales/zh-TW.ts"
     ]
   },
   "naming": {
@@ -85,21 +72,9 @@
       "**/coverage/**",
       "**/dist/**",
       "**/node_modules/**",
-      "**/target/**",
-      "**/*.test.*",
-      "**/*.spec.*",
-      "**/*_test.*",
-      "**/__tests__/**",
-      "**/test/**",
-      "**/tests/**",
-      "**/i18n/**",
-      "**/locale/**",
-      "**/locales/**",
-      "**/data/**",
-      "**/constants/**",
-      "**/generated/**",
-      "**/migrations/**"
-    ]
+      "**/target/**"
+    ],
+    "archiveThreshold": 0.4
   },
   "baseline": {
     "path": "tools/guardrails/legacy-baseline.json"
