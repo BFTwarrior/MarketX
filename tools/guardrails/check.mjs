@@ -76,7 +76,7 @@ if (!sourceFiles.length) throw Error("Empty source inventory");
 audit(repoRoot, sources, config, legacyBaseline, record);
 
 if (sourceFiles.length > 0) {
-  const jscpdPath = join(repoRoot, "node_modules", ".bin", process.platform === "win32" ? "jscpd.cmd" : "jscpd");
+  const jscpdPath = join(repoRoot, "node_modules", "jscpd", "run-jscpd.js");
   if (!existsSync(jscpdPath)) {
     console.error("ERROR jscpd is not installed. Run npm ci from the repository root.");
     errorCount += 1;
@@ -95,9 +95,9 @@ if (sourceFiles.length > 0) {
     let result;
     try {
       result = spawnSync(
-        jscpdPath,
-        ["--config", temporaryConfig, "--no-gitignore", ...duplicateScanPaths(sources.keys())],
-        { cwd: repoRoot, stdio: "inherit", shell: process.platform === "win32" },
+        process.execPath,
+        [jscpdPath, "--config", temporaryConfig, "--no-gitignore", ...duplicateScanPaths(sources.keys())],
+        { cwd: repoRoot, stdio: "inherit", shell: false },
       );
     } finally {
       try {
