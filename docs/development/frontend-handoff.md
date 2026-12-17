@@ -125,5 +125,9 @@ assertions in a file. Use the [status](../../STATUS.md) for observed behavior.
 | Replay | replayFirstDay, replayMultiChartAvailability, replayToolbarParity | Dedicated replay data and service fixtures |
 | Dependencies | marketLensReadiness, mt5HistoryPublication, tradeWorkspaceSmoke | Compatible readiness harness, history service and isolated trading adapter |
 
+Broker dialog regressions use mocked command atoms. They exercise decimal
+precision, review cancellation, live price changes, recycled tickets and account
+switches without sending commands. These do not certify broker execution.
+
 The separate operational API file `mt5VmPhase2Operational.spec.ts` is outside
 the table. Keep it isolated from frontend verification and real accounts.
