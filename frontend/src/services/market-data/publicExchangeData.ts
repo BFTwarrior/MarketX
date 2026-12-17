@@ -1,16 +1,16 @@
-import type { MarketCandle, MarketQuote, MarketSymbol, Timeframe } from "@/types";
-import { TF_SECONDS } from "@/types";
+import type { MarketQuote, MarketSymbol } from "@/types";
+export { fetchPublicExchangeCandles } from "./publicCandleHistory";
 import { marketSymbolFromPublicSpot } from "./symbols";
 
 import {
   API_BASE, BINANCE_INFO, asArray, asRecord, assertExchangeSuccess,
-  fetchJson, numberValue, stringValue, type JsonRecord, type PublicExchangeId,
+  fetchJson, numberValue, stringValue, exchangeTimeSeconds, type JsonRecord, type PublicExchangeId,
 } from "./publicExchangeTransport";
 
 export { PUBLIC_EXCHANGE_API_CATALOG, type PublicExchangeApiEntry, type PublicExchangeId } from "./publicExchangeTransport";
 
 const CATALOG_ORDER: Record<string, number> = { USDT: 0, USDC: 1, BTC: 2, ETH: 3, EUR: 4 };
-type RawCandle = unknown[];
+
 
 function buildExchangeSymbols(provider: PublicExchangeId, payload: unknown): MarketSymbol[] {
   const root = asRecord(payload);
@@ -19,6 +19,7 @@ function buildExchangeSymbols(provider: PublicExchangeId, payload: unknown): Mar
   if (provider === "bybit") entries = asArray(asRecord(root?.result)?.list);
   if (provider === "okx") entries = asArray(root?.data);
   if (provider === "bitget") entries = asArray(root?.data);
+  if (provider === "gate") entries = asArray(payload);
 
   const symbols: MarketSymbol[] = [];
   for (const value of entries) {
@@ -52,6 +53,15 @@ function buildExchangeSymbols(provider: PublicExchangeId, payload: unknown): Mar
       quote = stringValue(row.quoteCcy);
       tickSize = stringValue(row.tickSz) || "0.01";
       online = row.instType === "SPOT" && row.state === "live";
+    } else if (provider === "gate") {
+      providerSymbol = stringValue(row.id);
+      base = stringValue(row.base);
+      quote = stringValue(row.quote);
+      const precision = Number(row.precision);
+      tickSize = Number.isInteger(precision) && precision >= 0
+        ? precision === 0 ? "1" : `0.${"0".repeat(precision - 1)}1`
+        : "0.01";
+      online = stringValue(row.trade_status) === "tradable";
     } else {
       providerSymbol = stringValue(row.symbol);
       base = stringValue(row.baseCoin);
@@ -82,6 +92,8 @@ async function loadExchangeSymbols(provider: PublicExchangeId): Promise<MarketSy
     url = `${API_BASE.bybit}/v5/market/instruments-info?category=spot`;
   } else if (provider === "okx") {
     url = `${API_BASE.okx}/api/v5/public/instruments?instType=SPOT`;
+  } else if (provider === "gate") {
+    url = `${API_BASE.gate}/api/v4/spot/currency_pairs`;
   } else {
     url = `${API_BASE.bitget}/api/v3/market/instruments?category=SPOT`;
   }
@@ -90,19 +102,30 @@ async function loadExchangeSymbols(provider: PublicExchangeId): Promise<MarketSy
   return buildExchangeSymbols(provider, payload);
 }
 
-let catalogFlight: Promise<MarketSymbol[]> | null = null;
+export const PUBLIC_VENUES = ["binance", "bybit", "okx", "bitget", "gate"] as const;
+const catalogTtl = 15 * 60_000;
+const catalogs = new Map<PublicExchangeId, { symbols: Promise<MarketSymbol[]>; expires: number }>();
 
-/** Load all public spot instrument catalogs, keeping successful exchanges when one host is unavailable. */
-export function fetchPublicSpotCatalog(): Promise<MarketSymbol[]> {
-  if (catalogFlight) return catalogFlight;
-  catalogFlight = Promise.allSettled(
-    (["binance", "bybit", "okx", "bitget"] as const).map(loadExchangeSymbols),
-  ).then((results) => {
-    const symbols = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
-    if (symbols.length === 0) catalogFlight = null;
-    return symbols;
-  });
-  return catalogFlight;
+function catalogFor(provider: PublicExchangeId): Promise<MarketSymbol[]> {
+  const cached = catalogs.get(provider);
+  if (cached && Date.now() < cached.expires) return cached.symbols;
+  const symbols = loadExchangeSymbols(provider);
+  const entry = { symbols, expires: Infinity };
+  catalogs.set(provider, entry);
+  const forget = () => {
+    if (catalogs.get(provider) === entry) catalogs.delete(provider);
+  };
+  void symbols.then(rows => {
+    if (rows.length) entry.expires = Date.now() + catalogTtl;
+    else forget();
+  }, forget);
+  return symbols;
+}
+
+/** Share only in-flight and successful venue requests. A partial failure remains retryable. */
+export async function fetchPublicSpotCatalog(): Promise<MarketSymbol[]> {
+  const results = await Promise.allSettled(PUBLIC_VENUES.map(catalogFor));
+  return results.flatMap(result => result.status === "fulfilled" ? result.value : []);
 }
 
 interface RawQuote {
@@ -112,9 +135,34 @@ interface RawQuote {
 
 function quoteFromRow(provider: PublicExchangeId, row: JsonRecord): RawQuote | null {
   const providerSymbol = stringValue(
-    provider === "okx" ? row.instId : row.symbol,
+    provider === "okx" ? row.instId : provider === "gate" ? row.currency_pair : row.symbol,
   ).toUpperCase();
   if (!providerSymbol) return null;
+
+  // Gate's ticker has no open price, only the 24h change percentage; the open
+  // is recovered from it so change/changePct stay consistent.
+  if (provider === "gate") {
+    const last = numberValue(row.last);
+    if (!(last > 0)) return null;
+    const changePct = numberValue(row.change_percentage);
+    const open = changePct > -100 ? last / (1 + changePct / 100) : 0;
+    return {
+      providerSymbol,
+      quote: {
+        last,
+        change: open > 0 ? last - open : 0,
+        changePct: open > 0 ? (last - open) / open * 100 : changePct,
+        open: open || undefined,
+        high: numberValue(row.high_24h) || undefined,
+        low: numberValue(row.low_24h) || undefined,
+        volume: numberValue(row.base_volume),
+        quoteVolume24h: numberValue(row.quote_volume),
+        bid: numberValue(row.highest_bid) || undefined,
+        ask: numberValue(row.lowest_ask) || undefined,
+        timestamp: Date.now(),
+      },
+    };
+  }
 
   const last = numberValue(provider === "okx" ? row.last : row.lastPrice);
   const open = numberValue(
@@ -127,16 +175,34 @@ function quoteFromRow(provider: PublicExchangeId, row: JsonRecord): RawQuote | n
           : row.openPrice24h,
   );
   if (!(last > 0)) return null;
-  const high = numberValue(provider === "bybit" ? row.highPrice24h : provider === "okx" ? row.high24h : row.highPrice24h);
-  const low = numberValue(provider === "bybit" ? row.lowPrice24h : provider === "okx" ? row.low24h : row.lowPrice24h);
-  const volume = numberValue(provider === "okx" ? row.vol24h : row.volume24h);
+  // Binance Spot names its 24h fields without the suffix the others use
+  // (`highPrice`, `lowPrice`, `volume`).
+  const high = numberValue(
+    provider === "binance" ? row.highPrice
+      : provider === "bybit" ? row.highPrice24h
+        : provider === "okx" ? row.high24h : row.highPrice24h,
+  );
+  const low = numberValue(
+    provider === "binance" ? row.lowPrice
+      : provider === "bybit" ? row.lowPrice24h
+        : provider === "okx" ? row.low24h : row.lowPrice24h,
+  );
+  const volume = numberValue(
+    provider === "binance" ? row.volume : provider === "okx" ? row.vol24h : row.volume24h,
+  );
   const turnover = provider === "binance" ? row.quoteVolume
     : provider === "okx" ? row.volCcy24h : row.turnover24h;
   const quoteVolume24h = provider === "bitget" && row.platformTurnover24h != null
     ? numberValue(row.platformTurnover24h)
     : numberValue(turnover) || volume * last;
-  const bid = numberValue(provider === "okx" ? row.bidPx : row.bid1Price || row.bidPrice);
-  const ask = numberValue(provider === "okx" ? row.askPx : row.ask1Price || row.askPrice);
+  const bid = numberValue(
+    provider === "binance" ? row.bidPrice
+      : provider === "okx" ? row.bidPx : row.bid1Price || row.bidPrice,
+  );
+  const ask = numberValue(
+    provider === "binance" ? row.askPrice
+      : provider === "okx" ? row.askPx : row.ask1Price || row.askPrice,
+  );
   const timestamp = numberValue(provider === "binance" ? row.closeTime : provider === "okx" || provider === "bitget" ? row.ts : 0) || Date.now();
   const change = provider === "binance" ? numberValue(row.priceChange) : open > 0 ? last - open : 0;
   const changePct = provider === "binance"
@@ -174,11 +240,13 @@ export async function fetchPublicExchangeQuotes(
       ? API_BASE.bybit + "/v5/market/tickers?category=spot"
       : provider === "okx"
         ? API_BASE.okx + "/api/v5/market/tickers?instType=SPOT"
-        : API_BASE.bitget + "/api/v3/market/tickers?category=SPOT";
+        : provider === "gate"
+          ? API_BASE.gate + "/api/v4/spot/tickers"
+          : API_BASE.bitget + "/api/v3/market/tickers?category=SPOT";
   const rawPayload = await fetchJson(url, signal);
   assertExchangeSuccess(provider, rawPayload);
   const payload = asRecord(rawPayload);
-  const rows = provider === "binance"
+  const rows = provider === "binance" || provider === "gate"
     ? asArray(rawPayload)
     : provider === "bybit"
       ? asArray(asRecord(payload?.result)?.list)
@@ -221,6 +289,11 @@ export async function fetchPublicSpot30dTurnover(
     params.set("bar", "1D");
     params.set("limit", "31");
     url = API_BASE.okx + "/api/v5/market/candles?" + params.toString();
+  } else if (provider === "gate") {
+    params.set("currency_pair", symbol);
+    params.set("interval", "1d");
+    params.set("limit", "31");
+    url = API_BASE.gate + "/api/v4/spot/candlesticks?" + params.toString();
   } else {
     params.set("category", "SPOT");
     params.set("symbol", symbol);
@@ -232,7 +305,7 @@ export async function fetchPublicSpot30dTurnover(
   const payload = await fetchJson(url, signal);
   assertExchangeSuccess(provider, payload);
   const root = asRecord(payload);
-  const rows = provider === "binance"
+  const rows = provider === "binance" || provider === "gate"
     ? asArray(payload)
     : provider === "bybit"
       ? asArray(asRecord(root?.result)?.list)
@@ -244,146 +317,20 @@ export async function fetchPublicSpot30dTurnover(
       Array.isArray(value) && value.length >= (provider === "binance" || provider === "okx" ? 8 : 7),
     )
     .map((row) => {
-      const time = numberValue(row[0]);
+      const time = exchangeTimeSeconds(provider, row[0]) * 1000;
+      // Gate's row is [time, quote volume, close, high, low, open, base volume].
       const rawTurnover = numberValue(
-        provider === "binance" || provider === "okx" ? row[7] : provider === "bybit" ? row[6] : row[6],
+        provider === "gate" ? row[1] : provider === "binance" || provider === "okx" ? row[7] : row[6],
       );
-      const close = numberValue(row[4]);
-      const baseVolume = numberValue(row[5]);
+      const close = numberValue(provider === "gate" ? row[2] : row[4]);
+      const baseVolume = numberValue(provider === "gate" ? row[6] : row[5]);
       return {
         time,
         turnover: rawTurnover > 0 ? rawTurnover : close * baseVolume,
       };
     })
     .filter((day) => day.time >= earliest && day.time < utcToday && day.turnover >= 0)
-    .sort((left, right) => left.time - right.time)
-    .slice(-30);
-  return complete.reduce((sum, day) => sum + day.turnover, 0);
-}
-
-const NATIVE_INTERVALS: Readonly<Record<Exclude<PublicExchangeId, "binance">, Readonly<Record<string, string>>>> = {
-  bybit: { "1m": "1", "3m": "3", "5m": "5", "15m": "15", "30m": "30", "1H": "60", "2H": "120", "4H": "240", "1D": "D", "1W": "W", "1M": "M" },
-  okx: { "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m", "1H": "1H", "2H": "2H", "4H": "4H", "1D": "1D", "1W": "1W", "1M": "1M" },
-  bitget: { "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m", "1H": "1H", "4H": "4H", "1D": "1D", "1W": "1W", "1M": "1M" },
-};
-
-function candleRows(provider: Exclude<PublicExchangeId, "binance">, payload: unknown): unknown[] {
-  const root = asRecord(payload);
-  return provider === "bybit"
-    ? asArray(asRecord(root?.result)?.list)
-    : asArray(root?.data);
-}
-
-function candleFromRow(
-  provider: Exclude<PublicExchangeId, "binance">,
-  value: unknown,
-  timeframe: Timeframe,
-): MarketCandle | null {
-  if (!Array.isArray(value) || value.length < 6) return null;
-  const row = value as RawCandle;
-  const time = Math.floor(numberValue(row[0]) / 1000);
-  const open = numberValue(row[1]);
-  const high = numberValue(row[2]);
-  const low = numberValue(row[3]);
-  const close = numberValue(row[4]);
-  const volume = numberValue(row[5]);
-  if (!time || !(open > 0) || !(high > 0) || !(low > 0) || !(close > 0)) return null;
-  const confirmed = provider === "okx" && row[8] != null ? stringValue(row[8]) === "1" : undefined;
-  return {
-    time,
-    open,
-    high,
-    low,
-    close,
-    volume,
-    closed: confirmed ?? time + TF_SECONDS[timeframe] <= Math.floor(Date.now() / 1000),
-  };
-}
-
-function candlesUrl(
-  provider: Exclude<PublicExchangeId, "binance">,
-  symbol: string,
-  timeframe: Timeframe,
-  limit: number,
-  beforeMs?: number,
-  historical = false,
-): string {
-  const interval = NATIVE_INTERVALS[provider][timeframe];
-  if (!interval) throw new Error(`${provider} does not provide native ${timeframe} candles`);
-  if (provider === "bybit") {
-    const params = new URLSearchParams({ category: "spot", symbol, interval, limit: String(limit) });
-    if (beforeMs) params.set("end", String(beforeMs));
-    return `${API_BASE.bybit}/v5/market/kline?${params}`;
-  }
-  if (provider === "okx") {
-    const params = new URLSearchParams({ instId: symbol, bar: interval, limit: String(limit) });
-    if (beforeMs) params.set("after", String(beforeMs));
-    const path = historical ? "history-candles" : "candles";
-    return `${API_BASE.okx}/api/v5/market/${path}?${params}`;
-  }
-  const params = new URLSearchParams({ category: "SPOT", symbol, interval, limit: String(limit) });
-  if (beforeMs) params.set("endTime", String(beforeMs));
-  const path = historical ? "history-candles" : "candles";
-  return `${API_BASE.bitget}/api/v3/market/${path}?${params}`;
-}
-
-/** Load ascending, normalized public exchange candles with left-side pagination. */
-export async function fetchPublicExchangeCandles(
-  provider: Exclude<PublicExchangeId, "binance">,
-  symbol: string,
-  timeframe: Timeframe,
-  limit: number,
-  before?: number,
-  signal?: AbortSignal,
-): Promise<MarketCandle[]> {
-  const maxPage = provider === "okx" ? 300 : 1000;
-  let remaining = Math.max(1, limit);
-  let cursorMs = before ? before * 1000 : undefined;
-  let previousOldest = Number.POSITIVE_INFINITY;
-  const accumulated: MarketCandle[] = [];
-
-  while (remaining > 0) {
-    const historyAgeMs = provider === "okx" ? 2 * 24 * 60 * 60 * 1000 : 90 * 24 * 60 * 60 * 1000;
-    const historyCutoffMs = Date.now() - historyAgeMs;
-    const useHistory = (provider === "okx" || provider === "bitget") &&
-      cursorMs != null && cursorMs <= historyCutoffMs;
-    const pageSize = Math.min(
-      remaining,
-      provider === "bitget" && useHistory ? 100 : maxPage,
-    );
-    const payload = await fetchJson(
-      candlesUrl(provider, symbol, timeframe, pageSize, cursorMs, useHistory),
-      signal,
-    );
-    assertExchangeSuccess(provider, payload);
-    const rows = candleRows(provider, payload);
-    if (rows.length === 0) {
-      if ((provider === "okx" || provider === "bitget") && !useHistory && accumulated.length < limit) {
-        cursorMs = historyCutoffMs;
-        continue;
-      }
-      break;
-    }
-    const parsed = rows
-      .map((row) => candleFromRow(provider, row, timeframe))
-      .filter((candle): candle is MarketCandle => candle !== null);
-    if (parsed.length === 0) break;
-    const oldest = Math.min(...parsed.map((candle) => candle.time));
-    if (oldest >= previousOldest) break;
-    previousOldest = oldest;
-    accumulated.unshift(...parsed.filter((candle) => before == null || candle.time < before));
-    remaining = limit - accumulated.length;
-    if (rows.length < pageSize || parsed.length < pageSize) {
-      if ((provider === "okx" || provider === "bitget") && !useHistory && accumulated.length < limit) {
-        cursorMs = historyCutoffMs;
-        continue;
-      }
-      break;
-    }
-    cursorMs = provider === "okx" ? oldest * 1000 : oldest * 1000 - 1;
-  }
-
-  const byTime = new Map<number, MarketCandle>();
-  for (const candle of accumulated) byTime.set(candle.time, candle);
-  return [...byTime.values()].sort((left, right) => left.time - right.time).slice(-limit);
+    .sort((left, right) => left.time - right.time);
+  const byTime = new Map(complete.map(day => [day.time, day.turnover]));
+  return [...byTime.values()].slice(-30).reduce((sum, value) => sum + value, 0);
 }

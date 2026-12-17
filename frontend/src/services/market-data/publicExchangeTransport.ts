@@ -41,12 +41,20 @@ export const PUBLIC_EXCHANGE_API_CATALOG: Readonly<Record<PublicExchangeId, read
     { category: "orderbook", path: "GET /api/v3/market/orderbook", auth: "none", integrated: false },
     { category: "trades", path: "GET /api/v3/market/fills", auth: "none", integrated: false },
   ],
+  gate: [
+    { category: "instruments", path: "GET /api/v4/spot/currency_pairs", auth: "none", integrated: true },
+    { category: "ticker", path: "GET /api/v4/spot/tickers", auth: "none", integrated: true },
+    { category: "candles", path: "GET /api/v4/spot/candlesticks", auth: "none", integrated: true },
+    { category: "orderbook", path: "GET /api/v4/spot/order_book", auth: "none", integrated: false },
+    { category: "trades", path: "GET /api/v4/spot/trades", auth: "none", integrated: false },
+  ],
 };
 
 export const API_BASE: Record<Exclude<PublicExchangeId, "binance">, string> = {
   bybit: "https://api.bybit.com",
   okx: "https://www.okx.com",
   bitget: "https://api.bitget.com",
+  gate: "https://api.gateio.ws",
 };
 export const BINANCE_INFO = "https://data-api.binance.vision/api/v3/exchangeInfo";
 const DEFAULT_TIMEOUT_MS = 12_000;
@@ -56,6 +64,7 @@ const EXCHANGE_PROVIDER_BY_HOST: Readonly<Record<string, PublicExchangeId>> = {
   "api.bybit.com": "bybit",
   "www.okx.com": "okx",
   "api.bitget.com": "bitget",
+  "api.gateio.ws": "gate",
 };
 
 function browserExchangeProxyUrl(rawUrl: string): string {
@@ -89,6 +98,12 @@ export function numberValue(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** Charts use epoch seconds. Gate already supplies seconds, other public venues use ms. */
+export function exchangeTimeSeconds(provider: PublicExchangeId, timestamp: unknown): number {
+  const raw = numberValue(timestamp);
+  return Math.floor(provider === "gate" ? raw : raw / 1000);
+}
+
 export async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -101,6 +116,9 @@ export async function fetchJson(url: string, signal?: AbortSignal): Promise<unkn
   try {
     const response = await fetch(browserExchangeProxyUrl(url), { signal: controller.signal, cache: "no-store" });
     if (!response.ok) throw new Error(`Public market-data request ${response.status}: ${url}`);
+    if (!response.headers.get("content-type")?.toLowerCase().includes("json")) {
+      throw new Error("Public market-data endpoint did not return JSON");
+    }
     return await response.json() as unknown;
   } finally {
     clearTimeout(timeout);
@@ -118,5 +136,8 @@ export function assertExchangeSuccess(provider: PublicExchangeId, payload: unkno
   }
   if (provider === "bitget" && stringValue(root?.code) !== "00000") {
     throw new Error(`Bitget public API: ${stringValue(root?.msg) || "request failed"}`);
+  }
+  if (provider === "gate" && root?.label != null) {
+    throw new Error(`Gate public API: ${stringValue(root.message) || stringValue(root.label) || "request failed"}`);
   }
 }

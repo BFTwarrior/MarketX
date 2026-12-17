@@ -20,8 +20,8 @@ const REQUEST_GAP_MS = 1_000;
 // Batch remainder updates to avoid repeatedly sorting the full watchlist during slow backfill.
 const PUBLISH_EVERY = 100;
 const PRIORITY_COUNT = 20;
-const RANKING_ALGORITHM_VERSION = 2;
-const EXCHANGES: readonly PublicExchangeId[] = ["binance", "okx", "bybit", "bitget"];
+const RANKING_ALGORITHM_VERSION = 3;
+const EXCHANGES: readonly PublicExchangeId[] = ["binance", "okx", "bybit", "bitget", "gate"];
 const STABLE_QUOTES = new Set(["USD", "USDT", "USDC", "FDUSD", "BUSD", "TUSD", "DAI", "USDP", "USDE"]);
 
 interface MonthlyVolumeCacheEntry {

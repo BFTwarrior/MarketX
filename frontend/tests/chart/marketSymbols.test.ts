@@ -74,6 +74,7 @@ test("MT5-first compatibility helper returns the raw symbol before catalog hydra
     "BINANCE:BTCUSDT": "BTCUSDT",
     "BYBIT:BTCUSDT": "BTCUSDT",
     "OKX:BTC-USDT": "BTC-USDT",
+    "GATE:BTC_USDT": "BTC_USDT",
     "BITGET:BTCUSDT": "BTCUSDT",
   });
 });
@@ -100,7 +101,7 @@ test("public exchange previews are available before instrument catalogs load", (
   assert.equal(BINANCE_BTCUSDT_PREVIEW.quote, "USDT");
   assert.equal(BINANCE_BTCUSDT_PREVIEW.providerSymbol, "BTCUSDT");
   assert.equal(BINANCE_BTCUSDT_PREVIEW.tickSize, 0.01);
-  const expectedPreviewIds = ["BINANCE:BTCUSDT", "BYBIT:BTCUSDT", "OKX:BTC-USDT", "BITGET:BTCUSDT"];
+  const expectedPreviewIds = ["BINANCE:BTCUSDT", "BYBIT:BTCUSDT", "OKX:BTC-USDT", "BITGET:BTCUSDT", "GATE:BTC_USDT"];
   assert.deepEqual(createInitialMarketSymbols(true).map(({ id }) => id), expectedPreviewIds);
   assert.deepEqual(createInitialMarketSymbols(false).map(({ id }) => id), expectedPreviewIds);
 });
@@ -175,7 +176,7 @@ test("a non-empty MT5 catalog retains the namespaced Binance preview without col
     assert.equal(getMarketSymbol("BTCUSDT")?.provider, "mt5");
     assert.deepEqual(
       getAllMarketSymbols().map(({ id }) => id).sort(),
-      ["BINANCE:BTCUSDT", "BITGET:BTCUSDT", "BTCUSDT", "BYBIT:BTCUSDT", "EURUSD", "OKX:BTC-USDT"],
+      ["BINANCE:BTCUSDT", "BITGET:BTCUSDT", "BTCUSDT", "BYBIT:BTCUSDT", "EURUSD", "GATE:BTC_USDT", "OKX:BTC-USDT"],
     );
   } finally {
     mt5Api.getMt5Symbols = originalGetMt5Symbols;
@@ -210,7 +211,7 @@ test("empty catalog refresh retains the built-in public exchange previews", asyn
     assert.equal(getMarketSymbol("BINANCE:BTCUSDT")?.provider, "binance");
     assert.deepEqual(
       getAllMarketSymbols().map(({ id }) => id).sort(),
-      ["BINANCE:BTCUSDT", "BITGET:BTCUSDT", "BYBIT:BTCUSDT", "OKX:BTC-USDT"],
+      ["BINANCE:BTCUSDT", "BITGET:BTCUSDT", "BYBIT:BTCUSDT", "GATE:BTC_USDT", "OKX:BTC-USDT"],
     );
   } finally {
     mt5Api.getMt5Symbols = originalGetMt5Symbols;
@@ -221,7 +222,8 @@ test("empty catalog refresh retains the built-in public exchange previews", asyn
 
 test("Binance provider maps canonical preview IDs to the native BTCUSDT stream", () => {
   replaceMarketSymbols([{ ...BINANCE_BTCUSDT_PREVIEW }]);
-  const provider = new BinanceProvider();
+  const events: import("../../src/types").MarketDataEvent[] = [];
+  const provider = new BinanceProvider({ onEvent: event => events.push(event) });
   const internals = provider as unknown as {
     streams: Set<string>;
     streamsFor: (sub: {
@@ -229,10 +231,7 @@ test("Binance provider maps canonical preview IDs to the native BTCUSDT stream",
       channels: ("ticker" | "kline")[];
       timeframe?: "15m";
     }) => string[];
-    normalizeTicker: (message: Record<string, unknown>) => {
-      quote: { symbol: string };
-      symbol: string;
-    };
+    handleMessage: (raw: string) => void;
     normalizeKline: (message: Record<string, unknown>) => {
       candle: { time: number };
       symbol: string;
@@ -249,7 +248,8 @@ test("Binance provider maps canonical preview IDs to the native BTCUSDT stream",
       }),
       ["btcusdt@ticker", "btcusdt@kline_15m"],
     );
-    const event = internals.normalizeTicker({
+    internals.handleMessage(JSON.stringify({
+      e: "24hrTicker",
       s: "BTCUSDT",
       c: "83000",
       p: "100",
@@ -259,7 +259,10 @@ test("Binance provider maps canonical preview IDs to the native BTCUSDT stream",
       l: "82800",
       v: "12",
       E: 1_760_000_000_000,
-    });
+    }));
+    const event = events.at(-1);
+    assert.ok(event?.type === "quote");
+    assert.equal(event.quote.last, 83000);
     assert.equal(event.symbol, "BINANCE:BTCUSDT");
     assert.equal(event.quote.symbol, "BINANCE:BTCUSDT");
     const candleEvent = internals.normalizeKline({

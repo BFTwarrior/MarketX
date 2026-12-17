@@ -1,17 +1,4 @@
-/**
- * MarketDataService (Phase 1, Step 6).
- *
- * Owns the concrete providers (Binance, Bybit, OKX, Bitget, OANDA, TwelveData), routes each
- * symbol to the right one (via the symbol registry), fans normalized
- * `MarketDataEvent`s into `marketDataStore`, and aggregates a single connection
- * status for the UI.
- *
- * It implements `MarketDataServiceBinding`, so once `attachMarketDataService()`
- * binds it, the store's intents (`connect/disconnect/subscribe/unsubscribe`)
- * delegate here. Pure service layer — no React/UI.
- *
- * Reconnect/auto-resubscribe lives in the providers; this service only routes.
- */
+import { BinanceHealth } from "./binanceHealth";
 import {
   attachMarketDataService,
   getMarketDataState,
@@ -25,6 +12,7 @@ import {
   type Timeframe,
   subscriptionKey,
 } from "@/types";
+import { recordFeedHealth } from "@/store/marketFeedHealth";
 import { BinanceProvider } from "./providers/BinanceProvider";
 import { PublicExchangeProvider } from "./providers/PublicExchangeProvider";
 import { CustomDataProvider } from "./providers/CustomDataProvider";
@@ -45,6 +33,7 @@ const TICK_ONLY: Record<MarketProvider, boolean> = {
   bybit: false,
   okx: false,
   bitget: false,
+  gate: false,
   twelvedata: true,
   oanda: true,
   // MT5 ticks are bid/ask snapshots, not OHLC. Chart candles must come from
@@ -54,6 +43,10 @@ const TICK_ONLY: Record<MarketProvider, boolean> = {
   custom: false,
 };
 
+function providerMap<T>(create: () => T): Record<MarketProvider, T> {
+  return Object.fromEntries(Object.keys(TICK_ONLY).map(key => [key, create()])) as Record<MarketProvider, T>;
+}
+
 export interface MarketDataServiceOptions {
   twelveDataApiKey?: string;
   oandaApiKey?: string;
@@ -62,29 +55,20 @@ export interface MarketDataServiceOptions {
 }
 
 export class MarketDataService implements MarketDataServiceBinding {
+  private readonly binanceHealth = new BinanceHealth(event => this.handleEvent(event));
   private readonly binance: BinanceProvider;
   /** Bulk Binance ticker polling keeps large watchlists off the per-symbol WS control path. */
   private readonly binanceQuotes: PublicExchangeProvider;
   private readonly bybit: PublicExchangeProvider;
   private readonly okx: PublicExchangeProvider;
   private readonly bitget: PublicExchangeProvider;
+  private readonly gate: PublicExchangeProvider;
   private readonly custom: CustomDataProvider;
   private readonly twelve: TwelveDataProvider | null;
   private readonly oanda: OandaProvider | null;
   private readonly mt5: Mt5Provider;
 
-  /** Active canonical symbols per provider (drives connect()/status aggregation). */
-  private readonly symbolsByProvider: Record<MarketProvider, Set<string>> = {
-    binance: new Set(),
-    bybit: new Set(),
-    okx: new Set(),
-    bitget: new Set(),
-    twelvedata: new Set(),
-    oanda: new Set(),
-    mt5: new Set(),
-    mock: new Set(),
-    custom: new Set(),
-  };
+  private readonly symbolsByProvider = providerMap(() => new Set<string>());
 
   /** Builds candles from price ticks for tick-only providers. */
   private readonly candleEngine = new CandleEngine();
@@ -100,66 +84,37 @@ export class MarketDataService implements MarketDataServiceBinding {
   /** Defers provider activation until a bulk list switch has registered all symbols. */
   private batchedProviderSubscriptions: Map<MarketDataServiceBinding, MarketSubscription[]> | null = null;
 
-  /** Latest status reported by each provider. */
-  private readonly statuses: Record<MarketProvider, ConnectionStatus> = {
-    binance: "disconnected",
-    bybit: "disconnected",
-    okx: "disconnected",
-    bitget: "disconnected",
-    twelvedata: "disconnected",
-    oanda: "disconnected",
-    mt5: "disconnected",
-    mock: "disconnected",
-    custom: "disconnected",
-  };
+  private readonly statuses = providerMap<ConnectionStatus>(() => "disconnected");
 
   constructor(opts: MarketDataServiceOptions = {}) {
     const onEvent = (e: MarketDataEvent) => this.handleEvent(e);
 
-    this.binance = new BinanceProvider({ onEvent });
-    this.binanceQuotes = new PublicExchangeProvider("binance", onEvent);
-    this.bybit = new PublicExchangeProvider("bybit", onEvent);
-    this.okx = new PublicExchangeProvider("okx", onEvent);
-    this.bitget = new PublicExchangeProvider("bitget", onEvent);
+    this.binance = new BinanceProvider({
+      onEvent: this.binanceHealth.listen("candles"),
+      onMissing: this.binanceHealth.fail,
+    });
+    this.binanceQuotes = new PublicExchangeProvider("binance", this.binanceHealth.listen("quotes"), recordFeedHealth);
+    this.bybit = new PublicExchangeProvider("bybit", onEvent, recordFeedHealth);
+    this.okx = new PublicExchangeProvider("okx", onEvent, recordFeedHealth);
+    this.bitget = new PublicExchangeProvider("bitget", onEvent, recordFeedHealth);
+    this.gate = new PublicExchangeProvider("gate", onEvent, recordFeedHealth);
     this.custom = new CustomDataProvider(onEvent);
     this.mt5 = new Mt5Provider({ onEvent });
 
-    // OANDA: the primary forex/metals/indices provider.
-    const oandaKey = opts.oandaApiKey ?? process.env.NEXT_PUBLIC_OANDA_API_KEY;
-    const oandaAccountId =
-      opts.oandaAccountId ?? process.env.NEXT_PUBLIC_OANDA_ACCOUNT_ID;
-    if (oandaKey) {
-      console.debug("[MarketDataService] OandaProvider ENABLED");
-      this.oanda = new OandaProvider({
-        onEvent,
-        apiKey: oandaKey,
-        accountId: opts.oandaAccountId,
-        practice: opts.oandaPractice !== false,
-        symbolMap: buildOandaSymbolMap(),
-      });
-    } else {
-      this.oanda = null;
-      console.debug(
-        "[MarketDataService] OandaProvider DISABLED — no NEXT_PUBLIC_OANDA_API_KEY",
-      );
-    }
-
-    // TwelveData: fallback for forex/metals/indices when OANDA is unavailable.
-    const tdKey =
-      opts.twelveDataApiKey ?? process.env.NEXT_PUBLIC_TWELVEDATA_API_KEY;
-    if (tdKey) {
-      console.debug(
-        "[MarketDataService] TwelveDataProvider ENABLED (fallback)",
-      );
-      this.twelve = new TwelveDataProvider({
-        onEvent,
-        apiKey: tdKey,
-        symbolMap: twelveDataSymbolMap(),
-      });
-    } else {
-      this.twelve = null;
-      console.debug("[MarketDataService] TwelveData DISABLED — no key");
-    }
+    const apiKey = opts.oandaApiKey ?? process.env.NEXT_PUBLIC_OANDA_API_KEY;
+    this.oanda = apiKey ? new OandaProvider({
+      onEvent,
+      apiKey,
+      accountId: opts.oandaAccountId ?? process.env.NEXT_PUBLIC_OANDA_ACCOUNT_ID,
+      practice: opts.oandaPractice !== false,
+      symbolMap: buildOandaSymbolMap(),
+    }) : null;
+    const fallbackKey = opts.twelveDataApiKey ?? process.env.NEXT_PUBLIC_TWELVEDATA_API_KEY;
+    this.twelve = fallbackKey ? new TwelveDataProvider({
+      onEvent,
+      apiKey: fallbackKey,
+      symbolMap: twelveDataSymbolMap(),
+    }) : null;
   }
 
   // --------------------------------------------------------------- routing
@@ -168,39 +123,13 @@ export class MarketDataService implements MarketDataServiceBinding {
   ): { provider: MarketProvider; binding: MarketDataServiceBinding } | null {
     const meta = getMarketSymbol(symbol);
     if (!meta) return null;
-    if (meta.provider === "custom") return { provider: "custom", binding: this.custom };
-    if (meta.provider === "bybit") return { provider: "bybit", binding: this.bybit };
-    if (meta.provider === "okx") return { provider: "okx", binding: this.okx };
-    if (meta.provider === "bitget") return { provider: "bitget", binding: this.bitget };
-
-    // MT5 symbols are discovered from the backend catalog and routed back to
-    // the Go API's MT5 tick cache. No third-party fallback is allowed here.
-    if (meta.provider === "mt5") {
-      return { provider: "mt5", binding: this.mt5 };
+    const provider = meta.provider;
+    if (provider === "oanda" && !this.oanda) {
+      return this.twelve ? { provider: "twelvedata", binding: this.twelve } : null;
     }
-
-    if (meta.provider === "oanda") {
-      if (this.oanda) return { provider: "oanda", binding: this.oanda };
-      if (this.twelve) return { provider: "twelvedata", binding: this.twelve };
-      console.warn(
-        "[MarketDataService] No provider for",
-        symbol,
-        "— OANDA/TwelveData keys missing",
-      );
-      return null;
-    }
-
-    if (meta.provider === "twelvedata") {
-      if (this.twelve) return { provider: "twelvedata", binding: this.twelve };
-      console.warn(
-        "[MarketDataService] No provider for",
-        symbol,
-        "— TwelveData key missing",
-      );
-      return null;
-    }
-
-    return { provider: "binance", binding: this.binance };
+    if (provider === "mock") return null;
+    const binding = provider === "twelvedata" ? this.twelve : this[provider];
+    return binding ? { provider, binding } : null;
   }
 
   private dispatchSubscription(binding: MarketDataServiceBinding, sub: MarketSubscription) {
@@ -240,8 +169,8 @@ export class MarketDataService implements MarketDataServiceBinding {
   connect() {
     if (this.symbolsByProvider.custom.size > 0) this.custom.connect();
     if (this.symbolsByProvider.binance.size > 0) {
-      const allSubscriptions = [...this.subscriptionsBySymbol.values()]
-        .flatMap((subscriptions) => [...subscriptions.values()]);
+      const allSubscriptions = [...this.symbolsByProvider.binance]
+        .flatMap(id => [...(this.subscriptionsBySymbol.get(id)?.values() ?? [])]);
       const hasTicker = allSubscriptions.some((sub) =>
         sub.channels.some((channel) => channel === "ticker" || channel === "miniTicker"),
       );
@@ -252,6 +181,7 @@ export class MarketDataService implements MarketDataServiceBinding {
     if (this.symbolsByProvider.bybit.size > 0) this.bybit.connect();
     if (this.symbolsByProvider.okx.size > 0) this.okx.connect();
     if (this.symbolsByProvider.bitget.size > 0) this.bitget.connect();
+    if (this.symbolsByProvider.gate.size > 0) this.gate.connect();
     if (this.symbolsByProvider.twelvedata.size > 0) this.twelve?.connect();
     if (this.symbolsByProvider.oanda.size > 0) this.oanda?.connect();
     if (this.symbolsByProvider.mt5.size > 0) this.mt5.connect();
@@ -264,6 +194,7 @@ export class MarketDataService implements MarketDataServiceBinding {
     this.bybit.disconnect();
     this.okx.disconnect();
     this.bitget.disconnect();
+    this.gate.disconnect();
     this.twelve?.disconnect();
     this.oanda?.disconnect();
     this.mt5.disconnect();
@@ -271,14 +202,7 @@ export class MarketDataService implements MarketDataServiceBinding {
 
   subscribe(sub: MarketSubscription) {
     const routed = this.route(sub.symbol);
-    if (!routed) {
-      console.warn(
-        "[MarketDataService] subscribe DROPPED for",
-        sub.symbol,
-        "— no route",
-      );
-      return;
-    }
+    if (!routed) return;
     const aggregateSource = sub.timeframe ? AGGREGATED_TIMEFRAME_SOURCE[sub.timeframe] : undefined;
     if (aggregateSource && TICK_ONLY[routed.provider]) {
       console.warn(
@@ -296,12 +220,6 @@ export class MarketDataService implements MarketDataServiceBinding {
     if (subscriptions.has(key)) return;
     subscriptions.set(key, sub);
     this.subscriptionsBySymbol.set(sub.symbol, subscriptions);
-    console.debug(
-      "[MarketDataService] subscribe",
-      sub.symbol,
-      "→",
-      routed.provider,
-    );
     this.symbolsByProvider[routed.provider].add(sub.symbol);
     if (sub.timeframe) this.tfBySymbol.set(sub.symbol, sub.timeframe);
     const routedSub =
@@ -312,9 +230,11 @@ export class MarketDataService implements MarketDataServiceBinding {
       const quoteChannels = routedSub.channels.filter((channel) => channel !== "kline");
       const klineChannels = routedSub.channels.filter((channel) => channel === "kline");
       if (quoteChannels.length > 0) {
-        this.dispatchSubscription(this.binanceQuotes, { ...routedSub, channels: quoteChannels });
+        this.binanceHealth.watch(sub.symbol);
+        this.dispatchSubscription(this.binanceQuotes, { symbol: sub.symbol, channels: quoteChannels });
       }
       if (klineChannels.length > 0) {
+        if (routedSub.timeframe) this.binanceHealth.watch(sub.symbol, routedSub.timeframe);
         this.dispatchSubscription(this.binance, { ...routedSub, channels: klineChannels });
       }
     } else {
@@ -327,7 +247,7 @@ export class MarketDataService implements MarketDataServiceBinding {
     const meta = getMarketSymbol(symbol);
     if (!meta) return;
 
-    const provider = meta.provider;
+    const provider = this.route(symbol)?.provider ?? meta.provider;
     const key = subscriptionKey(symbol, timeframe);
     const subscriptions = this.subscriptionsBySymbol.get(symbol);
     const removed = subscriptions?.get(key);
@@ -353,48 +273,25 @@ export class MarketDataService implements MarketDataServiceBinding {
     }
 
     const routed = this.route(symbol);
-    const aggregateSource = timeframe ? AGGREGATED_TIMEFRAME_SOURCE[timeframe] : undefined;
-    if (provider === "binance") {
-      const remaining = [...(this.subscriptionsBySymbol.get(symbol)?.values() ?? [])];
-      if (
-        removed?.channels.some((channel) => channel === "ticker" || channel === "miniTicker") &&
-        !remaining.some((sub) => sub.channels.some((channel) => channel === "ticker" || channel === "miniTicker"))
-      ) {
-        this.binanceQuotes.unsubscribe(symbol);
-      }
-      if (removed?.channels.includes("kline") && routed) {
-        if (aggregateSource) {
-          const needsSameSource = remaining.some(
-            (sub) => sub.channels.includes("kline") && sub.timeframe === timeframe,
-          );
-          const sharesSource = remaining.some((sub) => {
-            if (!sub.channels.includes("kline") || !sub.timeframe) return false;
-            return sub.timeframe === aggregateSource.timeframe ||
-              AGGREGATED_TIMEFRAME_SOURCE[sub.timeframe]?.timeframe === aggregateSource.timeframe;
-          });
-          if (!needsSameSource && !sharesSource) {
-            this.binance.unsubscribe(symbol, aggregateSource.timeframe);
-          }
-        } else if (timeframe) {
-          this.binance.unsubscribe(symbol, timeframe);
-        }
-      }
+    if (!routed || !removed) return;
+    const remaining = [...(subscriptions?.values() ?? [])];
+    const wantsQuote = (sub: MarketSubscription) =>
+      sub.channels.some(channel => channel === "ticker" || channel === "miniTicker");
+    if (provider === "binance" && wantsQuote(removed) && !remaining.some(wantsQuote)) {
+      this.binanceQuotes.unsubscribe(symbol);
+      this.binanceHealth.remove(symbol);
+    }
+    if (!timeframe) {
+      if (provider !== "binance") routed.binding.unsubscribe(symbol);
       return;
     }
-    if (routed && aggregateSource) {
-      const needsSameSource = [...(this.subscriptionsBySymbol.get(symbol)?.values() ?? [])].some(
-        (sub) => sub.channels.includes("kline") && sub.timeframe === timeframe,
-      );
-      const sharesSource = [...(this.subscriptionsBySymbol.get(symbol)?.values() ?? [])].some(
-        (sub) => {
-          if (!sub.channels.includes("kline") || !sub.timeframe) return false;
-          return sub.timeframe === aggregateSource.timeframe ||
-            AGGREGATED_TIMEFRAME_SOURCE[sub.timeframe]?.timeframe === aggregateSource.timeframe;
-        },
-      );
-      if (!needsSameSource && !sharesSource) routed.binding.unsubscribe(symbol, aggregateSource.timeframe);
-    } else if (routed) {
-      routed.binding.unsubscribe(symbol, timeframe);
+    const source = (tf: Timeframe) => AGGREGATED_TIMEFRAME_SOURCE[tf]?.timeframe ?? tf;
+    const stillUsed = remaining.some(sub =>
+      sub.channels.includes("kline") && sub.timeframe && source(sub.timeframe) === source(timeframe),
+    );
+    if (!stillUsed) {
+      routed.binding.unsubscribe(symbol, source(timeframe));
+      if (provider === "binance") this.binanceHealth.remove(symbol, source(timeframe));
     }
   }
 
@@ -460,10 +357,10 @@ export class MarketDataService implements MarketDataServiceBinding {
     ).filter((p) => this.symbolsByProvider[p].size > 0);
     if (active.length === 0) return "disconnected";
     const s = active.map((p) => this.statuses[p]);
+    if (s.includes("error")) return "error";
     if (s.includes("connected")) return "connected";
     if (s.includes("connecting")) return "connecting";
     if (s.includes("reconnecting")) return "reconnecting";
-    if (s.includes("error")) return "error";
     return "disconnected";
   }
 }

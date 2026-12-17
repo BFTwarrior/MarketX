@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import type { IChartApi } from "lightweight-charts";
+import { CandleFeedNotice } from "./CandleFeedNotice";
 import type { Candle, IndicatorConfig, LoadMoreHistoryResult, Timeframe } from "@/types";
 import { useAtomValue, useSetAtom } from "jotai";
 import {
@@ -385,6 +386,7 @@ export function PriceChart(props: PriceChartProps) {
         data-marketx-automation-id="marketx.chart.plot"
         className="h-full w-full"
       />
+      {!inputs.replayActive && <CandleFeedNotice symbol={symbol} timeframe={timeframe} />}
       {ready && lockedTime !== null && rt.chart.current && rt.container.current && (
         <ChartLockedTimeLine chart={rt.chart.current} container={rt.container.current} time={lockedTime} timeframe={timeframe} timeZone={timeZone} language={appLanguage} theme={theme} />
       )}

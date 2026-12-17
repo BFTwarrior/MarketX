@@ -23,6 +23,15 @@ import { sanitizeWatchlistsForCatalogAtom } from "./watchlistStore";
 export type MarketSymbolCatalogStatus = "idle" | "loading" | "ready" | "error";
 
 export const marketSymbolsAtom = atom<MarketSymbol[]>(getAllMarketSymbols());
+/**
+ * Exchanges whose public catalog could not be reached.
+ *
+ * The catalog request runs per exchange and an unreachable host is skipped, so
+ * without this the only symptom is a short exchange group (Bybit is blocked in
+ * some regions). The watchlist reads it to say why a group has no rows instead
+ * of silently showing one.
+ */
+export const unavailableExchangesAtom = atom<string[]>([]);
 export const marketSymbolCatalogStatusAtom =
   atom<MarketSymbolCatalogStatus>("idle");
 export const mt5SymbolSnapshotAtom = atom<Mt5SymbolSnapshot | null>(null);

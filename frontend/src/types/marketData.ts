@@ -14,7 +14,7 @@ import type { Timeframe } from "./market";
 export type { Timeframe } from "./market";
 
 /** Data origin. Each provider maps its native ids/payloads into the unified models. */
-export type MarketProvider = "binance" | "bybit" | "okx" | "bitget" | "twelvedata" | "oanda" | "mt5" | "mock" | "custom";
+export type MarketProvider = "binance" | "bybit" | "okx" | "bitget" | "gate" | "twelvedata" | "oanda" | "mt5" | "mock" | "custom";
 
 /** Asset class — drives provider routing and formatting. */
 export type AssetClass = "crypto" | "forex" | "metal" | "index" | "stock" | "commodity";

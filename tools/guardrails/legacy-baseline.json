@@ -501,20 +501,6 @@
       ]
     },
     {
-      "path": "frontend/src/services/market-data/MarketDataService.ts",
-      "sha256": "5978810d51728dbd7c283660aabf3ade2e24229099af31510cdefff026b318dc",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
-      "path": "frontend/src/services/market-data/providers/BinanceProvider.ts",
-      "sha256": "63652f6f1baeb2214674d56e356ed3128abab3964122608a432cb3308125740f",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
       "path": "frontend/src/services/market-data/providers/OandaProvider.ts",
       "sha256": "a7a89887a65dfe4eaade88f5f4e380b9affb085c03a68a851b0bc3a2a58b7bb2",
       "suppress": [

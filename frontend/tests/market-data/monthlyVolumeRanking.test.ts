@@ -11,9 +11,9 @@ import { marketSymbolFromPublicSpot } from "../../src/services/market-data/symbo
 
 test("only the current ranking algorithm can reuse stored turnover", () => {
   equal(hasCurrentMonthlyVolumeRank(undefined), false);
-  for (const version of [undefined, 0, 1, 2, 3]) {
+  for (const version of [undefined, 0, 1, 2, 3, 4]) {
     const cached = { algorithmVersion: version, turnoverUsd: 45 };
-    equal(hasCurrentMonthlyVolumeRank(cached), version === 2);
+    equal(hasCurrentMonthlyVolumeRank(cached), version === 3);
   }
 });
 

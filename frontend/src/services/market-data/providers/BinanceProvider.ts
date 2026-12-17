@@ -1,37 +1,18 @@
-/**
- * BinanceProvider (Phase 1, Step 4).
- *
- * A single combined WebSocket to Binance's public market streams. It NEVER
- * opens one socket per symbol — symbols are added/removed on the live socket via
- * the JSON-RPC `SUBSCRIBE` / `UNSUBSCRIBE` control messages. All payloads are
- * normalized into the unified `MarketDataEvent` shape and pushed to a listener.
- *
- * Streams supported: `@ticker`, `@miniTicker`, `@kline_<interval>`.
- * Reconnect: walks `RECONNECT_BACKOFF_MS` (1→2→5→10→30s), infinite retries,
- * and auto-resubscribes every active stream on reconnect.
- *
- * Pure service layer — no React, no UI. Implements `MarketDataServiceBinding`
- * so it can be attached to `marketDataStore` (directly or via MarketDataService
- * in Step 6).
- */
+/** One multiplexed socket with REST fallback while connecting. */
 import {
   RECONNECT_BACKOFF_MS,
   type MarketCandle,
   type MarketDataEvent,
   type MarketDataListener,
   type MarketProvider,
-  type MarketQuote,
   type MarketSubscription,
   type Timeframe,
 } from '@/types';
 import type { MarketDataServiceBinding } from '@/store/marketDataStore';
 import { getAllMarketSymbols, getMarketSymbol } from '../symbols';
-import {
-  BINANCE_REST_FALLBACK_INTERVAL_MS,
-  BINANCE_REST_FALLBACK_LIMIT,
-  BINANCE_REST_KLINES_URL,
-  binanceRestKlineToCandle,
-} from '../binanceRestKline';
+import { BINANCE_REST_FALLBACK_INTERVAL_MS } from '../binanceRestKline';
+import { normalizeBinanceQuote } from './binanceQuote';
+import { pollFallbackStreams } from './binanceFallback';
 
 // Public market-data endpoints, tried in order. Some networks reach the
 // market-data-only host (the WS sibling of the `data-api.binance.vision` REST
@@ -70,6 +51,7 @@ const INTERVAL_TO_TF: Record<string, Timeframe> = {
 
 export interface BinanceProviderOptions {
   onEvent?: MarketDataListener;
+  onMissing?: (symbol: string, timeframe: Timeframe) => void;
   /** Override the WS endpoint (testnet / proxy). */
   url?: string;
 }
@@ -102,7 +84,7 @@ export class BinanceProvider implements MarketDataServiceBinding {
   private restFallbackDelivering = false;
   private restRequest: AbortController | null = null;
 
-  constructor(opts: BinanceProviderOptions = {}) {
+  constructor(private readonly opts: BinanceProviderOptions = {}) {
     this.urls = opts.url ? [opts.url] : BINANCE_WS_URLS;
     this.listener = opts.onEvent ?? null;
   }
@@ -111,7 +93,6 @@ export class BinanceProvider implements MarketDataServiceBinding {
     this.listener = listener;
   }
 
-  // ----------------------------------------------------------------- lifecycle
   connect() {
     if (typeof WebSocket === 'undefined') {
       this.emitStatus('error', 'WebSocket unavailable (SSR/non-browser)');
@@ -307,48 +288,15 @@ export class BinanceProvider implements MarketDataServiceBinding {
     } catch {
       return;
     }
+    if (!msg || typeof msg !== 'object') return;
     // JSON-RPC ack to SUBSCRIBE/UNSUBSCRIBE → ignore.
     if ('result' in msg && 'id' in msg) return;
 
     const e = msg.e as string | undefined;
-    if (e === '24hrTicker') this.emit(this.normalizeTicker(msg));
-    else if (e === '24hrMiniTicker') this.emit(this.normalizeMiniTicker(msg));
-    else if (e === 'kline') this.emit(this.normalizeKline(msg));
-  }
-
-  private normalizeTicker(m: Record<string, unknown>): MarketDataEvent {
-    const symbol = this.canonicalSymbol(String(m.s));
-    const quote: MarketQuote = {
-      symbol,
-      last: +String(m.c),
-      change: +String(m.p),
-      changePct: +String(m.P),
-      open: +String(m.o),
-      high: +String(m.h),
-      low: +String(m.l),
-      prevClose: m.x != null ? +String(m.x) : undefined,
-      volume: +String(m.v),
-      timestamp: Number(m.E) || Date.now(),
-    };
-    return { type: 'quote', provider: this.name, symbol, quote };
-  }
-
-  private normalizeMiniTicker(m: Record<string, unknown>): MarketDataEvent {
-    const symbol = this.canonicalSymbol(String(m.s));
-    const open = +String(m.o);
-    const last = +String(m.c);
-    const quote: MarketQuote = {
-      symbol,
-      last,
-      open,
-      high: +String(m.h),
-      low: +String(m.l),
-      change: last - open,
-      changePct: open ? ((last - open) / open) * 100 : 0,
-      volume: +String(m.v),
-      timestamp: Number(m.E) || Date.now(),
-    };
-    return { type: 'quote', provider: this.name, symbol, quote };
+    if (e === '24hrTicker' || e === '24hrMiniTicker') {
+      this.emit(normalizeBinanceQuote(this.canonicalSymbol(String(msg.s)), msg));
+    }
+    else if (e === 'kline' && msg.k) this.emit(this.normalizeKline(msg));
   }
 
   private normalizeKline(m: Record<string, unknown>): MarketDataEvent {
@@ -406,78 +354,24 @@ export class BinanceProvider implements MarketDataServiceBinding {
     this.restFallbackDelivering = false;
   }
 
-  /** Active kline streams → REST request targets. */
-  private restFallbackTargets(): Array<{
-    symbol: string;
-    providerSymbol: string;
-    stream: string;
-    timeframe: Timeframe;
-    interval: string;
-  }> {
-    const targets = new Map<
-      string,
-      { symbol: string; providerSymbol: string; stream: string; timeframe: Timeframe; interval: string }
-    >();
-    for (const stream of this.streams) {
-      const match = /^([a-z0-9]+)@kline_([a-zA-Z0-9]+)$/.exec(stream);
-      if (!match) continue;
-      const timeframe = INTERVAL_TO_TF[match[2]];
-      if (!timeframe) continue;
-      const key = `${match[1]}:${match[2]}`;
-      if (targets.has(key)) continue;
-      targets.set(key, {
-        symbol: this.canonicalSymbol(match[1].toUpperCase()),
-        providerSymbol: match[1].toUpperCase(),
-        stream,
-        timeframe,
-        interval: match[2],
-      });
-    }
-    return [...targets.values()];
-  }
-
   private async pollRestFallback() {
     if (this.manualClose || this.ws?.readyState === WebSocket.OPEN) {
       this.stopRestFallback();
       return;
     }
-    const targets = this.restFallbackTargets();
-    if (targets.length === 0 || this.restRequest) return;
+    if (this.restRequest) return;
     const controller = new AbortController();
     this.restRequest = controller;
-    const timeout = setTimeout(() => controller.abort(), 8_000);
-    let delivered = false;
-    await Promise.all(
-      targets.map(async (target) => {
-        try {
-          const url = `${BINANCE_REST_KLINES_URL}?symbol=${encodeURIComponent(target.providerSymbol)}`
-            + `&interval=${encodeURIComponent(target.interval)}&limit=${BINANCE_REST_FALLBACK_LIMIT}`;
-          const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
-          if (!response.ok) return;
-          const rows = (await response.json()) as unknown[];
-          if (controller.signal.aborted || this.manualClose || !this.streams.has(target.stream)) return;
-          if (!Array.isArray(rows)) return;
-          for (const row of rows) {
-            const candle = binanceRestKlineToCandle(row as readonly unknown[], Date.now());
-            if (!candle) continue;
-            delivered = true;
-            this.emit({
-              type: 'candle',
-              provider: this.name,
-              symbol: target.symbol,
-              timeframe: target.timeframe,
-              candle,
-            });
-          }
-        } catch {
-          // The socket retry loop owns error reporting; a failed poll just retries.
-        }
-      }),
-    );
-    clearTimeout(timeout);
+    const delivered = await pollFallbackStreams({
+      controller, streams: this.streams, intervals: INTERVAL_TO_TF,
+      canonical: id => this.canonicalSymbol(id),
+      emit: event => this.emit(event),
+      missing: this.opts.onMissing,
+      current: () => this.restRequest === controller && !this.manualClose,
+    });
     if (this.restRequest !== controller) return;
     this.restRequest = null;
-    if (controller.signal.aborted || this.manualClose) return;
+    if (this.manualClose) return;
     if (delivered) {
       this.restFallbackDelivering = true;
       this.emitStatus(
@@ -490,7 +384,6 @@ export class BinanceProvider implements MarketDataServiceBinding {
     }
   }
 
-  // ----------------------------------------------------------------- emit
   private emit(event: MarketDataEvent) {
     this.listener?.(event);
   }

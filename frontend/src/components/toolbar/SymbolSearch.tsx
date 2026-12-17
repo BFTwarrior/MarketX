@@ -26,27 +26,30 @@ function publicSpotFromQuery(query: string): {
   label: string;
 } | null {
   const value = query.trim().toUpperCase();
-  const match = value.match(/^([A-Z]+):([A-Z0-9-]{3,30})$/);
+  const match = value.match(/^([A-Z]+):([A-Z0-9_-]{3,30})$/);
   const labels: Record<PublicSpotProvider, string> = {
     binance: "Binance Spot",
     bybit: "Bybit Spot",
     okx: "OKX Spot",
     bitget: "Bitget Spot",
+    gate: "Gate Spot",
   };
   const providers: Record<string, PublicSpotProvider> = {
     BINANCE: "binance",
     BYBIT: "bybit",
     OKX: "okx",
     BITGET: "bitget",
+    GATE: "gate",
   };
   const provider = match ? providers[match[1]] : "binance";
   if (!provider) return null;
   let providerSymbol = (match ? match[2] : value).replace(/\s+/g, "");
-  if (provider === "okx" && !providerSymbol.includes("-")) {
+  const separator = provider === "gate" ? "_" : "-";
+  if ((provider === "okx" || provider === "gate") && !providerSymbol.includes(separator)) {
     const quote = ["USDT", "USDC", "USD", "BTC", "ETH", "EUR"].find((asset) => providerSymbol.endsWith(asset));
-    if (quote) providerSymbol = `${providerSymbol.slice(0, -quote.length)}-${quote}`;
+    if (quote) providerSymbol = `${providerSymbol.slice(0, -quote.length)}${separator}${quote}`;
   }
-  if (!/^[A-Z0-9-]{3,30}$/.test(providerSymbol) || /^\d+$/.test(providerSymbol) || providerSymbol === "SPOT") return null;
+  if (!/^[A-Z0-9_-]{3,30}$/.test(providerSymbol) || /^\d+$/.test(providerSymbol) || providerSymbol === "SPOT") return null;
   return { provider, providerSymbol, id: `${provider.toUpperCase()}:${providerSymbol}`, label: labels[provider] };
 }
 
@@ -62,7 +65,6 @@ function publicSpotFromQuery(query: string): {
  */
 export function SymbolSearch() {
   const symbol = useAtomValue(symbolAtom);
-  const setSymbol = useSetAtom(setSymbolAtom);
   const marketSymbols = useMarketSymbols();
   const language = useAtomValue(appLanguageAtom);
   const setSettingsOpen = useSetAtom(chartSettingsDialogOpenAtom);
@@ -141,78 +143,8 @@ export function SymbolSearch() {
         )}
       >
         {(close) => (
-          <div>
-            <div className="border-b border-terminal-border px-2.5 pb-2.5 pt-1">
-              <input
-                id="marketx.agent.symbol-search-input"
-                data-marketx-automation-id="marketx.agent.symbol-search-input"
-                autoFocus
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={translate(language, "symbolSearch.placeholder")}
-                className="h-10 w-full rounded-md border border-terminal-border bg-terminal-panel px-3 text-base text-ink outline-hidden placeholder:text-ink-faint focus:border-ink-muted"
-              />
-            </div>
-            <div className="max-h-72 overflow-auto">
-              {resultGroups.map((group) => (
-                <div key={group.exchange}>
-                  <div className="sticky top-0 z-10 border-b border-terminal-border bg-terminal-raised px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
-                    {group.exchange}
-                  </div>
-                  {group.symbols.map((s) => (
-                    <button
-                      key={s.id}
-                      onClick={() => {
-                        setSymbol(s.id);
-                        setQ("");
-                        close();
-                      }}
-                      className={
-                        "flex min-h-10 w-full items-center justify-between gap-2 px-3 text-left transition-colors hover:bg-terminal-hover" +
-                        (s.id === symbol ? " bg-toolbar-active" : "")
-                      }
-                    >
-                      <ExchangeLogo provider={s.provider} exchange={s.exchange} size={15} />
-                      <span className="min-w-0 truncate text-sm font-semibold text-ink">{formatCleanSymbol(s.id, s.providerSymbol)}</span>
-                      <span className="ml-2 truncate text-xs text-ink-muted">{s.name}</span>
-                      <span className="ml-auto shrink-0 rounded-sm bg-terminal-hover px-1.5 py-0.5 text-xs uppercase text-ink-muted">
-                        {s.exchange}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ))}
-              {canUseTyped && (
-                <button
-                  type="button"
-                  data-testid="symbol-search-use-typed"
-                  onClick={() => {
-                    if (!typedSpot) return;
-                    registerPublicSpotSymbol(typedSpot.provider, typedSpot.providerSymbol);
-                    setSymbol(typedSpot.id);
-                    setQ("");
-                    close();
-                  }}
-                  className="flex min-h-10 w-full items-center gap-2 px-3 text-left transition-colors hover:bg-terminal-hover"
-                >
-                  <Plus size={15} strokeWidth={1.6} className="shrink-0 text-ink-muted" />
-                  <span className="min-w-0 truncate text-sm font-semibold text-ink">
-                    {translate(language, "symbolSearch.useSymbol", {
-                      symbol: typedSpot?.providerSymbol ?? "",
-                    })}
-                  </span>
-                  <span className="ml-auto shrink-0 rounded-sm bg-terminal-hover px-1.5 py-0.5 text-xs uppercase text-ink-muted">
-                    {typedSpot?.label}
-                  </span>
-                </button>
-              )}
-              {results.length === 0 && !canUseTyped && (
-                <div className="px-3 py-4 text-center text-xs text-ink-faint">
-                  {translate(language, "symbolSearch.noMatches")}
-                </div>
-              )}
-            </div>
-          </div>
+          <SymbolResults close={close} q={q} setQ={setQ} resultGroups={resultGroups}
+            typedSpot={typedSpot} canUseTyped={canUseTyped} />
         )}
       </Dropdown>
       {/*
@@ -245,6 +177,95 @@ export function SymbolSearch() {
       </button>
       {tooltipNode}
       {settingsTooltipNode}
+    </div>
+  );
+}
+
+function SymbolResults({
+  close, q, setQ, resultGroups, typedSpot, canUseTyped,
+}: {
+  close: () => void;
+  q: string;
+  setQ: (value: string) => void;
+  resultGroups: { exchange: string; symbols: ReturnType<typeof useMarketSymbols> }[];
+  typedSpot: ReturnType<typeof publicSpotFromQuery>;
+  canUseTyped: boolean;
+}) {
+  const language = useAtomValue(appLanguageAtom);
+  const symbol = useAtomValue(symbolAtom);
+  const setSymbol = useSetAtom(setSymbolAtom);
+  return (
+    <div>
+      <div className="border-b border-terminal-border px-2.5 pb-2.5 pt-1">
+        <input
+          id="marketx.agent.symbol-search-input"
+          data-marketx-automation-id="marketx.agent.symbol-search-input"
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={translate(language, "symbolSearch.placeholder")}
+          className="h-10 w-full rounded-md border border-terminal-border bg-terminal-panel px-3 text-base text-ink outline-hidden placeholder:text-ink-faint focus:border-ink-muted"
+        />
+      </div>
+      <div className="max-h-72 overflow-auto">
+        {resultGroups.map((group) => (
+          <div key={group.exchange}>
+            <div className="sticky top-0 z-10 border-b border-terminal-border bg-terminal-raised px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+              {group.exchange}
+            </div>
+            {group.symbols.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => {
+                  setSymbol(s.id);
+                  setQ("");
+                  close();
+                }}
+                className={
+                  "flex min-h-10 w-full items-center justify-between gap-2 px-3 text-left transition-colors hover:bg-terminal-hover" +
+                  (s.id === symbol ? " bg-toolbar-active" : "")
+                }
+              >
+                <ExchangeLogo provider={s.provider} exchange={s.exchange} size={15} />
+                <span className="min-w-0 truncate text-sm font-semibold text-ink">{formatCleanSymbol(s.id, s.providerSymbol)}</span>
+                <span className="ml-2 truncate text-xs text-ink-muted">{s.name}</span>
+                <span className="ml-auto shrink-0 rounded-sm bg-terminal-hover px-1.5 py-0.5 text-xs uppercase text-ink-muted">
+                  {s.exchange}
+                </span>
+              </button>
+            ))}
+          </div>
+        ))}
+        {canUseTyped && (
+          <button
+            type="button"
+            data-testid="symbol-search-use-typed"
+            onClick={() => {
+              if (!typedSpot) return;
+              registerPublicSpotSymbol(typedSpot.provider, typedSpot.providerSymbol);
+              setSymbol(typedSpot.id);
+              setQ("");
+              close();
+            }}
+            className="flex min-h-10 w-full items-center gap-2 px-3 text-left transition-colors hover:bg-terminal-hover"
+          >
+            <Plus size={15} strokeWidth={1.6} className="shrink-0 text-ink-muted" />
+            <span className="min-w-0 truncate text-sm font-semibold text-ink">
+              {translate(language, "symbolSearch.useSymbol", {
+                symbol: typedSpot?.providerSymbol ?? "",
+              })}
+            </span>
+            <span className="ml-auto shrink-0 rounded-sm bg-terminal-hover px-1.5 py-0.5 text-xs uppercase text-ink-muted">
+              {typedSpot?.label}
+            </span>
+          </button>
+        )}
+        {resultGroups.length === 0 && !canUseTyped && (
+          <div className="px-3 py-4 text-center text-xs text-ink-faint">
+            {translate(language, "symbolSearch.noMatches")}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

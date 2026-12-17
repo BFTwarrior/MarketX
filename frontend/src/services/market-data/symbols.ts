@@ -15,14 +15,20 @@ export const BINANCE_BTCUSDT_PREVIEW: MarketSymbol = {
   streamable: true,
 };
 
-const PUBLIC_SPOT_EXCHANGES = ["binance", "bybit", "okx", "bitget"] as const;
+const PUBLIC_SPOT_EXCHANGES = ["binance", "bybit", "okx", "bitget", "gate"] as const;
 export type PublicSpotProvider = (typeof PUBLIC_SPOT_EXCHANGES)[number];
+
+/** True for providers whose native pair ids come from the public spot catalogs. */
+export function isPublicSpotProvider(provider: string | undefined): provider is PublicSpotProvider {
+  return PUBLIC_SPOT_EXCHANGES.some((exchange) => exchange === provider);
+}
 
 const EXCHANGE_LABELS: Record<PublicSpotProvider, string> = {
   binance: "Binance",
   bybit: "Bybit",
   okx: "OKX",
   bitget: "Bitget",
+  gate: "Gate",
 };
 
 export function createInitialMarketSymbols(
@@ -32,7 +38,9 @@ export function createInitialMarketSymbols(
     .filter((provider) => provider !== "binance")
     .map((provider) => marketSymbolFromPublicSpot(
       provider,
-      provider === "okx" ? "BTC-USDT" : "BTCUSDT",
+      // Each venue names its flagship pair differently: OKX and Gate separate
+      // base and quote with a dash or underscore, the rest concatenate.
+      provider === "okx" ? "BTC-USDT" : provider === "gate" ? "BTC_USDT" : "BTCUSDT",
       "BTC",
       "USDT",
       "0.01",
@@ -145,7 +153,7 @@ export function marketSymbolFromPublicSpot(
     };
   }
 
-  const separated = providerSymbol.split("-");
+  const separated = providerSymbol.split(provider === "gate" ? "_" : "-");
   const quote = quoteHint?.trim().toUpperCase() ||
     (separated.length > 1 ? separated.at(-1) : BINANCE_QUOTE_ASSETS.find((asset) => providerSymbol.endsWith(asset))) ||
     "USDT";

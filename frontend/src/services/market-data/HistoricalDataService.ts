@@ -214,7 +214,7 @@ export class HistoricalDataService {
         hasMore: candles.length >= capped,
       };
     }
-    if (provider === "bybit" || provider === "okx" || provider === "bitget") {
+    if (provider === "bybit" || provider === "okx" || provider === "bitget" || provider === "gate") {
       const candles = await fetchPublicExchangeCandles(
         provider,
         providerSymbol,
