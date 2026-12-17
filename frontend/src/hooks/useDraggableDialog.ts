@@ -64,17 +64,13 @@ export function isDialogInteractiveTarget(target: EventTarget | null): boolean {
   );
 }
 
-export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(options: DraggableDialogOptions = {}) {
-  const { boundsMargin = DEFAULT_BOUNDS_MARGIN, centerUntilDragged, initialPosition } = options;
-  const dialogRef = useRef<T>(null);
-  const dragRef = useRef<{
-    pointerId: number;
-    pointerStart: Point;
-    dialogStart: DialogPosition;
-    dialogSize: Size;
-  } | null>(null);
+function useDialogPosition<T extends HTMLElement>(
+  dialogRef: { current: T | null },
+  boundsMargin: number,
+  centerUntilDragged: boolean | undefined,
+  initialPosition: (() => DialogPosition | null) | undefined,
+) {
   const [position, setPosition] = useState<DialogPosition | null>(null);
-  const [dragging, setDragging] = useState(false);
 
   useLayoutEffect(() => {
     const element = dialogRef.current;
@@ -126,6 +122,23 @@ export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(optio
     };
   }, [boundsMargin, centerUntilDragged, positioned]);
 
+  return { position, setPosition };
+}
+
+function useDialogPointerHandlers<T extends HTMLElement>(
+  dialogRef: { current: T | null },
+  position: DialogPosition | null,
+  setPosition: (position: DialogPosition | null) => void,
+  boundsMargin: number,
+) {
+  const dragRef = useRef<{
+    pointerId: number;
+    pointerStart: Point;
+    dialogStart: DialogPosition;
+    dialogSize: Size;
+  } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
       if (
@@ -149,7 +162,7 @@ export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(optio
       event.currentTarget.setPointerCapture(event.pointerId);
       event.preventDefault();
     },
-    [position],
+    [position, setPosition],
   );
 
   const onPointerMove = useCallback(
@@ -169,7 +182,7 @@ export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(optio
         ),
       );
     },
-    [boundsMargin],
+    [boundsMargin, setPosition],
   );
 
   const finishDrag = useCallback((event: ReactPointerEvent<HTMLElement>) => {
@@ -182,6 +195,20 @@ export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(optio
     }
   }, []);
 
+  return { dragging, onPointerDown, onPointerMove, finishDrag };
+}
+
+export function useDraggableDialog<T extends HTMLElement = HTMLDivElement>(options: DraggableDialogOptions = {}) {
+  const { boundsMargin = DEFAULT_BOUNDS_MARGIN, centerUntilDragged, initialPosition } = options;
+  const dialogRef = useRef<T>(null);
+  const { position, setPosition } = useDialogPosition(
+    dialogRef,
+    boundsMargin,
+    centerUntilDragged,
+    initialPosition,
+  );
+  const { dragging, onPointerDown, onPointerMove, finishDrag } =
+    useDialogPointerHandlers(dialogRef, position, setPosition, boundsMargin);
   const dialogStyle = useMemo<CSSProperties>(
     () =>
       position

@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useRef } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import {
@@ -7,6 +8,8 @@ import {
   backendSessionAtom,
   backendSessionResolvedAtom,
   setWorkspaceReadyAtom,
+  type AuthStatus,
+  type AuthUser,
 } from "@/store/authStore";
 import {
   applyRemoteUISettingsAtom,
@@ -48,6 +51,19 @@ import {
   userFacingErrorMessage,
 } from "@/services/feedback/errorReporter";
 
+type WorkspaceBootstrapState = {
+  authStatus: AuthStatus;
+  backendSession: boolean;
+  backendSessionResolved: boolean;
+  user: AuthUser | null;
+};
+type WorkspaceBootstrapRefs = {
+  bootstrappedUserRef: { current: string | null };
+  anonymousResetRef: { current: boolean };
+  authenticatedBeforeAnonymousRef: { current: boolean };
+};
+type WorkspaceBootstrapActions = ReturnType<typeof useWorkspaceActions>;
+
 /**
  * Hydrates frontend stores from the backend Phase 5 bootstrap endpoint.
  *
@@ -58,10 +74,22 @@ import {
  * the next account can use the browser.
  */
 export function useWorkspaceBootstrap(): void {
-  const authStatus = useAtomValue(authStatusAtom);
-  const backendSession = useAtomValue(backendSessionAtom);
-  const backendSessionResolved = useAtomValue(backendSessionResolvedAtom);
-  const user = useAtomValue(authUserAtom);
+  const state: WorkspaceBootstrapState = {
+    authStatus: useAtomValue(authStatusAtom),
+    backendSession: useAtomValue(backendSessionAtom),
+    backendSessionResolved: useAtomValue(backendSessionResolvedAtom),
+    user: useAtomValue(authUserAtom),
+  };
+  const actions = useWorkspaceActions();
+  const refs: WorkspaceBootstrapRefs = {
+    bootstrappedUserRef: useRef<string | null>(null),
+    anonymousResetRef: useRef(false),
+    authenticatedBeforeAnonymousRef: useRef(false),
+  };
+  useWorkspaceBootstrapLifecycle(state, actions, refs);
+}
+
+function useWorkspaceActions() {
   const applyUI = useSetAtom(applyRemoteUISettingsAtom);
   const resetUI = useSetAtom(resetUIToDefaultsAtom);
   const applySmc = useSetAtom(applyRemoteSmcSettingsAtom);
@@ -81,162 +109,222 @@ export function useWorkspaceBootstrap(): void {
   const resetPushNotifications = useSetAtom(resetNotificationsToDefaultsAtom);
   const applyLayouts = useSetAtom(applyRemoteLayoutsAtom);
   const loadDefaultLayout = useSetAtom(loadDefaultLayoutAtom);
-  const loadPersistedWorkspaceLayout = useSetAtom(
-    loadPersistedWorkspaceLayoutAtom,
-  );
+  const loadPersistedWorkspaceLayout = useSetAtom(loadPersistedWorkspaceLayoutAtom);
   const setTimeframe = useSetAtom(setTimeframeAtom);
   const resetChartLayout = useSetAtom(resetChartLayoutStateAtom);
   const setWorkspaceReady = useSetAtom(setWorkspaceReadyAtom);
   const log = useSetAtom(logAtom);
-  const bootstrappedUserRef = useRef<string | null>(null);
-  const anonymousResetRef = useRef(false);
-  const authenticatedBeforeAnonymousRef = useRef(false);
 
-  useEffect(() => {
-    if (authStatus === "anonymous") {
-      bootstrappedUserRef.current = null;
-      if (!anonymousResetRef.current) {
-        anonymousResetRef.current = true;
-        const signedOut = authenticatedBeforeAnonymousRef.current;
-        if (signedOut) {
-          resetUI();
-          resetSmc();
-          resetAlerts();
-          applyWatchlists([]);
-          applyLayouts([]);
-          resetChartLayout();
-          resetChartWorkspace({ clearLocal: true });
-          clearRemoteSimTrading();
-          resetPushNotifications();
-        } else {
-          // Initial/offline anonymous sessions may use the local cache. The
-          // hydration hook ran before this effect, so rehydrate after resetting
-          // the SSR-safe atoms without deleting the cache.
-          resetChartWorkspace({ clearLocal: false });
-          resetChartLayout();
-          hydrateChart();
-        }
-        log("info", "Workspace reset to defaults");
-      }
-      setWorkspaceReady(true);
-      return;
-    }
-
-    if (authStatus === "loading" || authStatus === "authenticating") {
-      setWorkspaceReady(false);
-      return;
-    }
-
-    anonymousResetRef.current = false;
-    authenticatedBeforeAnonymousRef.current = true;
-
-    if (!backendSession || !user) {
-      bootstrappedUserRef.current = null;
-      setWorkspaceReady(backendSessionResolved);
-      return;
-    }
-    if (bootstrappedUserRef.current === user.uid) return;
-
-    let cancelled = false;
-    bootstrappedUserRef.current = user.uid;
-    setWorkspaceReady(false);
-
-    void getWorkspaceBootstrap()
-      .then(async (bootstrap) => {
-        if (cancelled) return;
-        let watchlists = bootstrap.watchlists;
-        if (!watchlists.length) {
-          try {
-            watchlists = [await createRemoteWatchlist("Watchlist")];
-          } catch (error) {
-            const message = userFacingErrorMessage(
-              error,
-              "default watchlist create failed",
-            );
-            log("warn", `Default watchlist was not created on backend: ${message}`);
-          }
-        }
-        if (cancelled) return;
-        applyUI(bootstrap.settings.ui);
-        applySmc(bootstrap.settings.smc);
-        applyNotifications(bootstrap.settings.notifications);
-        applyAlerts({
-          alerts: bootstrap.alerts,
-          triggeredAlerts: bootstrap.triggeredAlerts,
-          expiredAlerts: bootstrap.expiredAlerts ?? [],
-          history: bootstrap.history,
-        });
-        applyWatchlists(watchlists);
-        applyDrawingTemplates(bootstrap.drawingTemplates);
-        applyPineScripts(bootstrap.pineScripts);
-        applyLayouts(bootstrap.layouts);
-        const chartSettings = bootstrap.settings.chart;
-        const persistedPane = loadPersistedWorkspaceLayout({
-          workspaceLayout: chartSettings.workspaceLayout,
-          symbol: chartSettings.symbol,
-        });
-        if (persistedPane) {
-          // The current workspace is newer than a saved/default layout and owns
-          // both the active market and stable pane identity.
-          applyChartSettings({
-            ...chartSettings,
-            symbol: persistedPane.symbol,
-          });
-          setTimeframe(persistedPane.timeframe);
-          applyIndicators(bootstrap.indicators);
-          loadActiveDrawings();
-        } else {
-          applyIndicators(bootstrap.indicators);
-          const loadedDefaultLayout = loadDefaultLayout();
-          // A default layout restores its arrangement and pane payload first,
-          // but the latest active symbol remains an account preference.
-          applyChartSettings(chartSettings);
-          if (!loadedDefaultLayout) loadActiveDrawings();
-        }
-        setWorkspaceReady(true);
-        log("info", "Workspace synced from backend");
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        bootstrappedUserRef.current = null;
-        setWorkspaceReady(true);
-        reportFrontendError(error, {
-          title: "Workspace sync failed",
-          logPrefix: "Workspace bootstrap failed",
-        });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    authStatus,
-    applyAlerts,
+  return {
+    applyUI,
+    resetUI,
+    applySmc,
+    resetSmc,
     applyNotifications,
+    applyAlerts,
+    resetAlerts,
+    applyWatchlists,
     applyDrawingTemplates,
     applyPineScripts,
     applyIndicators,
     applyChartSettings,
     hydrateChart,
-    applyLayouts,
     loadActiveDrawings,
+    resetChartWorkspace,
+    clearRemoteSimTrading,
+    resetPushNotifications,
+    applyLayouts,
     loadDefaultLayout,
     loadPersistedWorkspaceLayout,
-    applySmc,
-    applyUI,
-    applyWatchlists,
-    backendSession,
-    backendSessionResolved,
-    log,
-    resetAlerts,
-    resetChartLayout,
-    resetChartWorkspace,
-    resetPushNotifications,
-    resetSmc,
-    clearRemoteSimTrading,
-    resetUI,
-    setWorkspaceReady,
     setTimeframe,
-    user,
+    resetChartLayout,
+    setWorkspaceReady,
+    log,
+  };
+}
+
+function useWorkspaceBootstrapLifecycle(
+  state: WorkspaceBootstrapState,
+  actions: WorkspaceBootstrapActions,
+  refs: WorkspaceBootstrapRefs,
+) {
+  useEffect(() => {
+    if (state.authStatus === "anonymous") {
+      resetAnonymousWorkspace(actions, refs);
+      return;
+    }
+    if (
+      state.authStatus === "loading" ||
+      state.authStatus === "authenticating"
+    ) {
+      actions.setWorkspaceReady(false);
+      return;
+    }
+
+    refs.anonymousResetRef.current = false;
+    refs.authenticatedBeforeAnonymousRef.current = true;
+    if (!state.backendSession || !state.user) {
+      refs.bootstrappedUserRef.current = null;
+      actions.setWorkspaceReady(state.backendSessionResolved);
+      return;
+    }
+    if (refs.bootstrappedUserRef.current === state.user.uid) return;
+
+    let cancelled = false;
+    refs.bootstrappedUserRef.current = state.user.uid;
+    actions.setWorkspaceReady(false);
+    startWorkspaceBootstrap(actions, refs, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    state.authStatus,
+    actions.applyAlerts,
+    actions.applyNotifications,
+    actions.applyDrawingTemplates,
+    actions.applyPineScripts,
+    actions.applyIndicators,
+    actions.applyChartSettings,
+    actions.hydrateChart,
+    actions.applyLayouts,
+    actions.loadActiveDrawings,
+    actions.loadDefaultLayout,
+    actions.loadPersistedWorkspaceLayout,
+    actions.applySmc,
+    actions.applyUI,
+    actions.applyWatchlists,
+    state.backendSession,
+    state.backendSessionResolved,
+    actions.log,
+    actions.resetAlerts,
+    actions.resetChartLayout,
+    actions.resetChartWorkspace,
+    actions.resetPushNotifications,
+    actions.resetSmc,
+    actions.clearRemoteSimTrading,
+    actions.resetUI,
+    actions.setWorkspaceReady,
+    actions.setTimeframe,
+    state.user,
+    refs.bootstrappedUserRef,
+    refs.anonymousResetRef,
+    refs.authenticatedBeforeAnonymousRef,
   ]);
+}
+
+function resetAnonymousWorkspace(
+  actions: WorkspaceBootstrapActions,
+  refs: WorkspaceBootstrapRefs,
+) {
+  refs.bootstrappedUserRef.current = null;
+  if (!refs.anonymousResetRef.current) {
+    refs.anonymousResetRef.current = true;
+    const signedOut = refs.authenticatedBeforeAnonymousRef.current;
+    if (signedOut) {
+      actions.resetUI();
+      actions.resetSmc();
+      actions.resetAlerts();
+      actions.applyWatchlists([]);
+      actions.applyLayouts([]);
+      actions.resetChartLayout();
+      actions.resetChartWorkspace({ clearLocal: true });
+      actions.clearRemoteSimTrading();
+      actions.resetPushNotifications();
+    } else {
+      // Initial/offline anonymous sessions may use the local cache. The
+      // hydration hook ran before this effect, so rehydrate after resetting
+      // the SSR-safe atoms without deleting the cache.
+      actions.resetChartWorkspace({ clearLocal: false });
+      actions.resetChartLayout();
+      actions.hydrateChart();
+    }
+    actions.log("info", "Workspace reset to defaults");
+  }
+  actions.setWorkspaceReady(true);
+}
+
+function startWorkspaceBootstrap(
+  actions: WorkspaceBootstrapActions,
+  refs: WorkspaceBootstrapRefs,
+  isCancelled: () => boolean,
+) {
+  void getWorkspaceBootstrap()
+    .then((bootstrap) => applyWorkspaceBootstrap(bootstrap, actions, isCancelled))
+    .catch((error) =>
+      handleWorkspaceBootstrapFailure(error, actions, refs, isCancelled),
+    );
+}
+
+async function applyWorkspaceBootstrap(
+  bootstrap: Awaited<ReturnType<typeof getWorkspaceBootstrap>>,
+  actions: WorkspaceBootstrapActions,
+  isCancelled: () => boolean,
+) {
+  if (isCancelled()) return;
+  let watchlists = bootstrap.watchlists;
+  if (!watchlists.length) {
+    try {
+      watchlists = [await createRemoteWatchlist("Watchlist")];
+    } catch (error) {
+      const message = userFacingErrorMessage(
+        error,
+        "default watchlist create failed",
+      );
+      actions.log("warn", `Default watchlist was not created on backend: ${message}`);
+    }
+  }
+  if (isCancelled()) return;
+  actions.applyUI(bootstrap.settings.ui);
+  actions.applySmc(bootstrap.settings.smc);
+  actions.applyNotifications(bootstrap.settings.notifications);
+  actions.applyAlerts({
+    alerts: bootstrap.alerts,
+    triggeredAlerts: bootstrap.triggeredAlerts,
+    expiredAlerts: bootstrap.expiredAlerts ?? [],
+    history: bootstrap.history,
+  });
+  actions.applyWatchlists(watchlists);
+  actions.applyDrawingTemplates(bootstrap.drawingTemplates);
+  actions.applyPineScripts(bootstrap.pineScripts);
+  actions.applyLayouts(bootstrap.layouts);
+  const chartSettings = bootstrap.settings.chart;
+  const persistedPane = actions.loadPersistedWorkspaceLayout({
+    workspaceLayout: chartSettings.workspaceLayout,
+    symbol: chartSettings.symbol,
+  });
+  if (persistedPane) {
+    // The current workspace is newer than a saved/default layout and owns
+    // both the active market and stable pane identity.
+    actions.applyChartSettings({
+      ...chartSettings,
+      symbol: persistedPane.symbol,
+    });
+    actions.setTimeframe(persistedPane.timeframe);
+    actions.applyIndicators(bootstrap.indicators);
+    actions.loadActiveDrawings();
+  } else {
+    actions.applyIndicators(bootstrap.indicators);
+    const loadedDefaultLayout = actions.loadDefaultLayout();
+    // A default layout restores its arrangement and pane payload first,
+    // but the latest active symbol remains an account preference.
+    actions.applyChartSettings(chartSettings);
+    if (!loadedDefaultLayout) actions.loadActiveDrawings();
+  }
+  actions.setWorkspaceReady(true);
+  actions.log("info", "Workspace synced from backend");
+}
+
+function handleWorkspaceBootstrapFailure(
+  error: unknown,
+  actions: WorkspaceBootstrapActions,
+  refs: WorkspaceBootstrapRefs,
+  isCancelled: () => boolean,
+) {
+  if (isCancelled()) return;
+  refs.bootstrappedUserRef.current = null;
+  actions.setWorkspaceReady(true);
+  reportFrontendError(error, {
+    title: "Workspace sync failed",
+    logPrefix: "Workspace bootstrap failed",
+  });
 }

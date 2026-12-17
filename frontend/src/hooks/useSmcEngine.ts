@@ -31,6 +31,19 @@ import {
 } from "@/services/chartBenchmarkFixtures";
 
 const THROTTLE_MS = 200;
+type SmcCandles = ReturnType<typeof useChartSeries>;
+type SmcDispatch = (data: SmcCandles) => void;
+type SmcEngineRefs = {
+  workerRef: { current: Worker | null };
+  reqRef: { current: number };
+  lastSentRef: { current: number };
+  pendingRef: { current: SmcCandles | null };
+  timerRef: { current: ReturnType<typeof setTimeout> | null };
+  sentAtRef: { current: Map<number, number> };
+  workerInFlightRef: { current: boolean };
+  dispatchRef: { current: SmcDispatch | null };
+};
+type SetSmcSnapshot = (snapshot: SmcSnapshot) => void;
 
 /**
  * Recomputes the SMC snapshot from the visible candles whenever they change,
@@ -47,19 +60,24 @@ export function useSmcEngine() {
   );
   const candles = benchmarkCandles ?? chartCandles;
   const setSnapshot = useSetAtom(setSmcSnapshotAtom);
+  const refs: SmcEngineRefs = {
+    workerRef: useRef<Worker | null>(null),
+    reqRef: useRef(0),
+    lastSentRef: useRef(0),
+    pendingRef: useRef<SmcCandles | null>(null),
+    timerRef: useRef<ReturnType<typeof setTimeout> | null>(null),
+    sentAtRef: useRef<Map<number, number>>(new Map()),
+    workerInFlightRef: useRef(false),
+    dispatchRef: useRef<SmcDispatch | null>(null),
+  };
 
-  const workerRef = useRef<Worker | null>(null);
-  const reqRef = useRef(0);
-  const lastSentRef = useRef(0);
-  const pendingRef = useRef<typeof candles | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const sentAtRef = useRef<Map<number, number>>(new Map());
-  const workerInFlightRef = useRef(false);
-  const dispatchRef = useRef<((data: typeof candles) => void) | null>(null);
+  useSmcWorker(refs, setSnapshot);
+  useSmcDispatch(candles, refs, setSnapshot);
+}
 
-  // Spin up the worker once.
+function useSmcWorker(refs: SmcEngineRefs, setSnapshot: SetSmcSnapshot) {
   useEffect(() => {
-    const sentAtStore = sentAtRef.current;
+    const sentAtStore = refs.sentAtRef.current;
     try {
       const worker = new Worker(
         new URL("../workers/smc.worker.ts", import.meta.url),
@@ -67,7 +85,7 @@ export function useSmcEngine() {
       worker.onmessage = (
         e: MessageEvent<{ reqId: number; snapshot?: SmcSnapshot; computeMs?: number }>,
       ) => {
-        workerInFlightRef.current = false;
+        refs.workerInFlightRef.current = false;
         const sentAt = sentAtStore.get(e.data.reqId);
         if (sentAt != null) {
           const roundTripMs = performance.now() - sentAt;
@@ -91,44 +109,50 @@ export function useSmcEngine() {
         // Only accept the latest in-flight request.
         if (
           e.data.snapshot &&
-          e.data.reqId === reqRef.current &&
-          pendingRef.current == null
+          e.data.reqId === refs.reqRef.current &&
+          refs.pendingRef.current == null
         ) {
           setSnapshot(e.data.snapshot);
         }
-        const pending = pendingRef.current;
+        const pending = refs.pendingRef.current;
         if (pending) {
-          if (timerRef.current) clearTimeout(timerRef.current);
-          const delay = Math.max(0, THROTTLE_MS - (Date.now() - lastSentRef.current));
-          timerRef.current = setTimeout(() => {
-            timerRef.current = null;
-            const latest = pendingRef.current ?? pending;
-            pendingRef.current = null;
-            dispatchRef.current?.(latest);
+          if (refs.timerRef.current) clearTimeout(refs.timerRef.current);
+          const delay = Math.max(0, THROTTLE_MS - (Date.now() - refs.lastSentRef.current));
+          refs.timerRef.current = setTimeout(() => {
+            refs.timerRef.current = null;
+            const latest = refs.pendingRef.current ?? pending;
+            refs.pendingRef.current = null;
+            refs.dispatchRef.current?.(latest);
           }, delay);
         }
       };
-      workerRef.current = worker;
+      refs.workerRef.current = worker;
     } catch {
-      workerRef.current = null;
+      refs.workerRef.current = null;
     }
     return () => {
-      workerRef.current?.terminate();
-      workerRef.current = null;
-      workerInFlightRef.current = false;
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = null;
-      pendingRef.current = null;
+      refs.workerRef.current?.terminate();
+      refs.workerRef.current = null;
+      refs.workerInFlightRef.current = false;
+      if (refs.timerRef.current) clearTimeout(refs.timerRef.current);
+      refs.timerRef.current = null;
+      refs.pendingRef.current = null;
       sentAtStore.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
 
+function useSmcDispatch(
+  candles: SmcCandles,
+  refs: SmcEngineRefs,
+  setSnapshot: SetSmcSnapshot,
+) {
   useEffect(() => {
-    const dispatch = (data: typeof candles) => {
-      const worker = workerRef.current;
-      if (worker && workerInFlightRef.current) {
-        pendingRef.current = data;
+    const dispatch = (data: SmcCandles) => {
+      const worker = refs.workerRef.current;
+      if (worker && refs.workerInFlightRef.current) {
+        refs.pendingRef.current = data;
         incrementChartPerformanceCounter("smc.worker.post.coalesced");
         return;
       }
@@ -138,9 +162,9 @@ export function useSmcEngine() {
         data.length - workerData.length,
       );
       if (worker) {
-        const reqId = ++reqRef.current;
-        workerInFlightRef.current = true;
-        sentAtRef.current.set(reqId, performance.now());
+        const reqId = ++refs.reqRef.current;
+        refs.workerInFlightRef.current = true;
+        refs.sentAtRef.current.set(reqId, performance.now());
         incrementChartPerformanceCounter("smc.worker.post.calls");
         incrementChartPerformanceCounter("smc.worker.post.candles", workerData.length);
         // Approximation for seven numeric Candle fields; actual structured-clone
@@ -161,28 +185,39 @@ export function useSmcEngine() {
           endMeasure();
         }
       }
-      lastSentRef.current = Date.now();
+      refs.lastSentRef.current = Date.now();
     };
-    dispatchRef.current = dispatch;
+    refs.dispatchRef.current = dispatch;
 
     const now = Date.now();
-    const since = now - lastSentRef.current;
+    const since = now - refs.lastSentRef.current;
     if (since >= THROTTLE_MS) {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = null;
-      pendingRef.current = null;
+      if (refs.timerRef.current) clearTimeout(refs.timerRef.current);
+      refs.timerRef.current = null;
+      refs.pendingRef.current = null;
       dispatch(candles);
     } else {
       // Coalesce rapid updates (e.g. 100x replay) into one trailing dispatch.
-      pendingRef.current = candles;
-      if (!timerRef.current) {
-        timerRef.current = setTimeout(() => {
-          timerRef.current = null;
-          const latest = pendingRef.current;
-          pendingRef.current = null;
+      refs.pendingRef.current = candles;
+      if (!refs.timerRef.current) {
+        refs.timerRef.current = setTimeout(() => {
+          refs.timerRef.current = null;
+          const latest = refs.pendingRef.current;
+          refs.pendingRef.current = null;
           if (latest) dispatch(latest);
         }, THROTTLE_MS - since);
       }
     }
-  }, [candles, setSnapshot]);
+  }, [
+    candles,
+    refs.workerRef,
+    refs.workerInFlightRef,
+    refs.pendingRef,
+    refs.reqRef,
+    refs.sentAtRef,
+    refs.timerRef,
+    refs.lastSentRef,
+    refs.dispatchRef,
+    setSnapshot,
+  ]);
 }

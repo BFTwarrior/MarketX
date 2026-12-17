@@ -1,6 +1,7 @@
 "use client";
+
 import { useEffect, useState } from "react";
-import { useAtomValue } from "jotai";
+import { useAtomValue, type Atom } from "jotai";
 import { alertsAtom, settingsAtom } from "@/store/alertStore";
 import { pushRegistrationAtom } from "@/store/notificationStore";
 import { syncServerPushAlerts } from "@/services/notifications/push";
@@ -20,6 +21,18 @@ import {
 } from "@/services/alertSymbols";
 import { reportFrontendError } from "@/services/feedback/errorReporter";
 
+type AtomValue<AtomType> = AtomType extends Atom<infer Value> ? Value : never;
+type AlertSyncInput = {
+  alerts: AtomValue<typeof alertsAtom>;
+  settings: AtomValue<typeof settingsAtom>;
+  registration: AtomValue<typeof pushRegistrationAtom>;
+  externalSyncToken: string | null;
+  workspaceReady: AtomValue<typeof workspaceReadyAtom>;
+  notificationTimeZone: AtomValue<typeof resolvedChartTimeZoneAtom>;
+  marketSymbols: AtomValue<typeof marketSymbolsAtom>;
+  credential: WorkerDeliveryCredential;
+};
+
 export function usePushAlertSync() {
   const alerts = useAtomValue(alertsAtom);
   const settings = useAtomValue(settingsAtom);
@@ -28,6 +41,23 @@ export function usePushAlertSync() {
   const workspaceReady = useAtomValue(workspaceReadyAtom);
   const notificationTimeZone = useAtomValue(resolvedChartTimeZoneAtom);
   const marketSymbols = useAtomValue(marketSymbolsAtom);
+  const credential = useWorkerDeliveryCredential(workspaceReady);
+
+  useClosedBrowserAlertSync({
+    alerts,
+    settings,
+    registration,
+    externalSyncToken,
+    workspaceReady,
+    notificationTimeZone,
+    marketSymbols,
+    credential,
+  });
+}
+
+function useWorkerDeliveryCredential(
+  workspaceReady: AlertSyncInput["workspaceReady"],
+) {
   const [credential, setCredential] = useState<WorkerDeliveryCredential>({
     status: "idle",
   });
@@ -76,6 +106,19 @@ export function usePushAlertSync() {
     };
   }, [workspaceReady]);
 
+  return credential;
+}
+
+function useClosedBrowserAlertSync({
+  alerts,
+  settings,
+  registration,
+  externalSyncToken,
+  workspaceReady,
+  notificationTimeZone,
+  marketSymbols,
+  credential,
+}: AlertSyncInput) {
   useEffect(() => {
     if (!canSyncClosedBrowserAlerts(workspaceReady, credential)) return;
     const syncToken = registration?.token ?? externalSyncToken;
@@ -94,23 +137,13 @@ export function usePushAlertSync() {
       settings.push &&
       registration?.permission === "granted";
     const canSyncExternal = settings.telegram || settings.discord;
-    const pushAlerts =
-      canSyncPush || canSyncExternal
-        ? alerts.filter(
-            (alert) =>
-              alert.enabled &&
-              ((canSyncPush && alert.push) ||
-                (settings.telegram && alert.telegram) ||
-                (settings.discord && alert.discord)),
-          )
-          .map((alert) => ({
-            ...alert,
-            symbol:
-              resolveAlertSymbol(alert.symbol, marketSymbols) ??
-              normalizeAlertSymbol(alert.symbol),
-          }))
-        : [];
-
+    const pushAlerts = buildPushAlertSnapshot(
+      alerts,
+      settings,
+      canSyncPush,
+      canSyncExternal,
+      marketSymbols,
+    );
     const sync = async (keepalive = false) => {
       const result = await syncServerPushAlerts(
         {
@@ -137,7 +170,6 @@ export function usePushAlertSync() {
     const handle = window.setTimeout(() => {
       void sync();
     }, 250);
-
     const flush = () => {
       window.clearTimeout(handle);
       void sync(true);
@@ -148,7 +180,6 @@ export function usePushAlertSync() {
 
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", flushWhenHidden);
-
     return () => {
       window.clearTimeout(handle);
       window.removeEventListener("pagehide", flush);
@@ -167,4 +198,28 @@ export function usePushAlertSync() {
     settings.telegram,
     workspaceReady,
   ]);
+}
+
+function buildPushAlertSnapshot(
+  alerts: AlertSyncInput["alerts"],
+  settings: AlertSyncInput["settings"],
+  canSyncPush: boolean,
+  canSyncExternal: boolean,
+  marketSymbols: AlertSyncInput["marketSymbols"],
+) {
+  if (!canSyncPush && !canSyncExternal) return [];
+  return alerts
+    .filter(
+      (alert) =>
+        alert.enabled &&
+        ((canSyncPush && alert.push) ||
+          (settings.telegram && alert.telegram) ||
+          (settings.discord && alert.discord)),
+    )
+    .map((alert) => ({
+      ...alert,
+      symbol:
+        resolveAlertSymbol(alert.symbol, marketSymbols) ??
+        normalizeAlertSymbol(alert.symbol),
+    }));
 }

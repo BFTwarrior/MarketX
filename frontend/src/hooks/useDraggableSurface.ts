@@ -80,47 +80,30 @@ function boundsFor(element: HTMLElement): SurfaceRect {
   return bounds?.getBoundingClientRect() ?? getViewportRect();
 }
 
-/**
- * Shared Pointer Events drag engine for chart-owned floating surfaces.
- *
- * The hook translates the surface from its CSS anchor, so callers can keep
- * their natural top/left/bottom/flow layout. Bounds come from the nearest
- * `data-chart-popup-bounds` ancestor and fall back to the viewport for
- * portalled surfaces such as context menus.
- */
-export function useDraggableSurface(
-  options: DraggableSurfaceOptions = {},
-) {
-  const {
-    boundsMargin = DEFAULT_BOUNDS_MARGIN,
-    keyboardStep = DEFAULT_KEYBOARD_STEP,
-    resetKey,
-    clampToBounds = true,
-  } = options;
-  const surfaceRef = useRef<HTMLDivElement>(null);
+function useSurfaceOffset(resetKey: unknown) {
   const offsetRef = useRef<DragOffset>({ x: 0, y: 0 });
-  const dragRef = useRef<{
-    pointerId: number;
-    pointerStart: DragOffset;
-    offsetStart: DragOffset;
-    baseRect: SurfaceRect;
-  } | null>(null);
   const [offset, setOffsetState] = useState<DragOffset>({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-
   const setOffset = useCallback((next: DragOffset) => {
     if (sameSurfaceOffset(offsetRef.current, next)) return;
     offsetRef.current = next;
     setOffsetState((current) => sameSurfaceOffset(current, next) ? current : next);
   }, []);
-
   const resetKeyRef = useRef(resetKey);
   useLayoutEffect(() => {
     if (Object.is(resetKeyRef.current, resetKey)) return;
     resetKeyRef.current = resetKey;
     setOffset({ x: 0, y: 0 });
   }, [resetKey, setOffset]);
+  return { offset, offsetRef, setOffset };
+}
 
+function useSurfaceBoundsClamp(
+  surfaceRef: { current: HTMLDivElement | null },
+  offsetRef: { current: DragOffset },
+  setOffset: (next: DragOffset) => void,
+  boundsMargin: number,
+  clampToBounds: boolean,
+) {
   const clampCurrentOffset = useCallback(() => {
     const element = surfaceRef.current;
     if (!element || window.getComputedStyle(element).visibility === "hidden") return;
@@ -132,7 +115,7 @@ export function useDraggableSurface(
       boundsMargin,
     );
     if (!sameSurfaceOffset(current, next)) setOffset(next);
-  }, [boundsMargin, setOffset]);
+  }, [boundsMargin, offsetRef, setOffset, surfaceRef]);
 
   useLayoutEffect(() => {
     if (!clampToBounds) return;
@@ -165,9 +148,16 @@ export function useDraggableSurface(
       visualViewport?.removeEventListener("resize", scheduleClamp);
       visualViewport?.removeEventListener("scroll", scheduleClamp);
     };
-  }, [clampCurrentOffset, clampToBounds]);
+  }, [clampCurrentOffset, clampToBounds, surfaceRef]);
+}
 
-  const moveTo = useCallback((candidate: DragOffset) => {
+function useSurfaceMovement(
+  surfaceRef: { current: HTMLDivElement | null },
+  offsetRef: { current: DragOffset },
+  setOffset: (next: DragOffset) => void,
+  boundsMargin: number,
+) {
+  return useCallback((candidate: DragOffset) => {
     const element = surfaceRef.current;
     if (!element) return;
     const current = offsetRef.current;
@@ -177,7 +167,23 @@ export function useDraggableSurface(
       boundsFor(element),
       boundsMargin,
     ));
-  }, [boundsMargin, setOffset]);
+  }, [boundsMargin, offsetRef, setOffset, surfaceRef]);
+}
+
+function useSurfacePointerHandlers(
+  surfaceRef: { current: HTMLDivElement | null },
+  offsetRef: { current: DragOffset },
+  setOffset: (next: DragOffset) => void,
+  boundsMargin: number,
+  moveTo: (candidate: DragOffset) => void,
+) {
+  const dragRef = useRef<{
+    pointerId: number;
+    pointerStart: DragOffset;
+    offsetStart: DragOffset;
+    baseRect: SurfaceRect;
+  } | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const onPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     if (!event.isPrimary || event.button !== 0 || dragRef.current) return;
@@ -200,7 +206,7 @@ export function useDraggableSurface(
     }
     event.preventDefault();
     event.stopPropagation();
-  }, []);
+  }, [offsetRef, surfaceRef]);
 
   const onPointerMove = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
@@ -218,7 +224,7 @@ export function useDraggableSurface(
     ));
     event.preventDefault();
     event.stopPropagation();
-  }, [boundsMargin, setOffset]);
+  }, [boundsMargin, setOffset, surfaceRef]);
 
   const finish = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
@@ -243,6 +249,14 @@ export function useDraggableSurface(
     event.stopPropagation();
   }, [moveTo]);
 
+  return { dragging, onPointerDown, onPointerMove, finish, cancel };
+}
+
+function useSurfaceKeyboardHandlers(
+  keyboardStep: number,
+  moveTo: (candidate: DragOffset) => void,
+  offsetRef: { current: DragOffset },
+) {
   const onKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     const delta: Record<string, DragOffset> = {
       ArrowLeft: { x: -keyboardStep, y: 0 },
@@ -262,9 +276,56 @@ export function useDraggableSurface(
     event.stopPropagation();
     const current = offsetRef.current;
     moveTo({ x: current.x + step.x, y: current.y + step.y });
-  }, [keyboardStep, moveTo]);
-
+  }, [keyboardStep, moveTo, offsetRef]);
   const resetPosition = useCallback(() => moveTo({ x: 0, y: 0 }), [moveTo]);
+  return { onKeyDown, resetPosition };
+}
+
+/**
+ * Shared Pointer Events drag engine for chart-owned floating surfaces.
+ *
+ * The hook translates the surface from its CSS anchor, so callers can keep
+ * their natural top/left/bottom/flow layout. Bounds come from the nearest
+ * `data-chart-popup-bounds` ancestor and fall back to the viewport for
+ * portalled surfaces such as context menus.
+ */
+export function useDraggableSurface(
+  options: DraggableSurfaceOptions = {},
+) {
+  const {
+    boundsMargin = DEFAULT_BOUNDS_MARGIN,
+    keyboardStep = DEFAULT_KEYBOARD_STEP,
+    resetKey,
+    clampToBounds = true,
+  } = options;
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const { offset, offsetRef, setOffset } = useSurfaceOffset(resetKey);
+  useSurfaceBoundsClamp(
+    surfaceRef,
+    offsetRef,
+    setOffset,
+    boundsMargin,
+    clampToBounds,
+  );
+  const moveTo = useSurfaceMovement(
+    surfaceRef,
+    offsetRef,
+    setOffset,
+    boundsMargin,
+  );
+  const { dragging, onPointerDown, onPointerMove, finish, cancel } =
+    useSurfacePointerHandlers(
+      surfaceRef,
+      offsetRef,
+      setOffset,
+      boundsMargin,
+      moveTo,
+    );
+  const { onKeyDown, resetPosition } = useSurfaceKeyboardHandlers(
+    keyboardStep,
+    moveTo,
+    offsetRef,
+  );
   const surfaceStyle = useMemo<CSSProperties>(() => ({
     "--chart-popup-drag-x": `${offset.x}px`,
     "--chart-popup-drag-y": `${offset.y}px`,
