@@ -64,7 +64,7 @@ function installCatalog() {
   ]);
 }
 
-test("an empty backend watchlist shows and selects the official Binance BTC default", () => {
+test("an empty backend watchlist shows and selects the official exchange default", () => {
   installCatalog();
   const store = createStore();
 
@@ -75,7 +75,14 @@ test("an empty backend watchlist shows and selects the official Binance BTC defa
   assert.ok(official);
   assert.equal(official.name, "官方默认");
   assert.equal(official.builtIn, true);
-  assert.deepEqual(official.symbols, [BINANCE_ID]);
+  // One pair per exchange: the catalog above only knows BTCUSDT for each
+  // provider, so the six-per-exchange seed degrades to those four ids.
+  assert.deepEqual(official.symbols, [
+    "BINANCE:BTCUSDT",
+    "OKX:BTC-USDT",
+    "BITGET:BTCUSDT",
+    "GATE:BTC_USDT",
+  ]);
   assert.equal(
     store.get(watchlistStore.activeWatchlistIdAtom),
     OFFICIAL_ID,
@@ -111,11 +118,16 @@ test("adding the official list preserves user names, symbols, sections, sorting,
   assert.equal(preserved.sortKey, "price");
   assert.equal(preserved.sortDir, "desc");
   assert.ok(official);
-  assert.deepEqual(official.symbols, [BINANCE_ID]);
+  assert.deepEqual(official.symbols, [
+    "BINANCE:BTCUSDT",
+    "OKX:BTC-USDT",
+    "BITGET:BTCUSDT",
+    "GATE:BTC_USDT",
+  ]);
   assert.equal(store.get(watchlistStore.activeWatchlistIdAtom), userList.id);
 });
 
-test("the official default is read-only but can be copied into an editable list", () => {
+test("the official default keeps structural actions read-only but accepts symbol add and remove", () => {
   installCatalog();
   const store = createStore();
   store.set(watchlistStore.applyRemoteWatchlistsAtom, []);
@@ -132,15 +144,26 @@ test("the official default is read-only but can be copied into an editable list"
     .get(watchlistStore.watchlistListsAtom)
     .find((list) => list.id === OFFICIAL_ID);
   assert.ok(official);
+  // Rename, sections, clear and delete stay refused; add/remove are allowed.
   assert.equal(official.name, "官方默认");
-  assert.deepEqual(official.symbols, [BINANCE_ID]);
-  assert.deepEqual(official.sections, []);
+  assert.deepEqual(official.symbols, [
+    "OKX:BTC-USDT",
+    "BITGET:BTCUSDT",
+    "GATE:BTC_USDT",
+    "EURUSD",
+  ]);
+  // The seeded exchange headings stay (a heading survives losing all its rows,
+  // as in any list); the requested custom section is refused.
+  assert.deepEqual(
+    official.sections.map((section) => section.title),
+    ["Binance", "OKX", "Bitget", "Gate"],
+  );
 
   store.set(watchlistStore.copyWatchlistAtom);
   const copy = store.get(watchlistStore.activeWatchlistAtom);
   assert.notEqual(copy.id, OFFICIAL_ID);
   assert.notEqual(copy.builtIn, true);
-  assert.deepEqual(copy.symbols, [BINANCE_ID]);
+  assert.deepEqual(copy.symbols, official.symbols);
   store.set(watchlistStore.renameWatchlistAtom, "My Binance list");
   assert.equal(store.get(watchlistStore.activeWatchlistAtom).name, "My Binance list");
 });

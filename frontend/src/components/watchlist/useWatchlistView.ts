@@ -14,6 +14,7 @@ import {
   clearWatchlistAtom,
   copyWatchlistAtom,
   createWatchlistAtom,
+  isSymbolEditingLocked,
   removeWatchlistAtom,
   removeWatchlistSymbolAtom,
   removeWatchlistSectionAtom,
@@ -346,7 +347,12 @@ export function useWatchlistView() {
     visibleRows: rows.dragVisibleRows,
   });
   const { consumeSuppressedClick } = drag;
-  const canDragSymbols = groupBy === "custom" || (groupBy === "none" && sections.length === 0);
+  // A locked list (every built-in except the official default) refuses symbol
+  // writes, so dragging must be disabled there too instead of animating a drop
+  // that is silently discarded.
+  const canDragSymbols =
+    !isSymbolEditingLocked(list.activeList) &&
+    (groupBy === "custom" || (groupBy === "none" && sections.length === 0));
   const onRowClick = useCallback(
     (ticker: string) => {
       if (consumeSuppressedClick()) return;

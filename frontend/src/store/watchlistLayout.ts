@@ -2,55 +2,32 @@
 
 import { uid } from "../utils/id";
 import type { WatchlistList, WatchlistSection } from "./watchlistStore";
+import {
+  clampSectionIndex,
+  fromLayoutTokens,
+  toLayoutTokens,
+  tokenIndexForSymbolBoundary,
+} from "./watchlistLayoutTokens";
+import type { SectionInsertMode, SymbolDropEdge } from "./watchlistDropTargets";
+export { clampSectionIndex } from "./watchlistLayoutTokens";
+export {
+  resolveDisplayedSymbolDropTarget,
+  resolveSectionDropMode,
+} from "./watchlistDropTargets";
+export { sanitizeListForCatalog } from "./watchlistCatalog";
+export type {
+  DisplayedSymbolDropTarget,
+  SectionInsertMode,
+  SymbolDropEdge,
+} from "./watchlistDropTargets";
 
-export type SectionInsertMode = "before-section" | "inside-section";
-export type SymbolDropEdge = "before" | "after";
-export interface DisplayedSymbolDropTarget {
-  ticker: string;
-  index: number;
-  edge: SymbolDropEdge;
-}
 export type WatchlistSectionMoveTarget =
   | { kind: "start" }
   | { kind: "symbol-boundary"; index: number }
   | { kind: "section"; sectionId: string; edge: "before" | "after" };
 
-type WatchlistLayoutToken =
-  | { kind: "section"; section: WatchlistSection }
-  | { kind: "symbol"; ticker: string };
-
 export function normalizeSectionTitle(title: string): string {
   return (title.trim() || "Section").slice(0, 40);
-}
-
-export function clampSectionIndex(index: number, symbolCount: number): number {
-  if (!Number.isFinite(index)) return symbolCount;
-  return Math.max(0, Math.min(symbolCount, Math.round(index)));
-}
-
-export function resolveDisplayedSymbolDropTarget(
-  ticker: string,
-  after: boolean,
-  displayedOrder: readonly string[],
-): DisplayedSymbolDropTarget | null {
-  const displayIndex = displayedOrder.indexOf(ticker);
-  if (displayIndex < 0) return null;
-  return {
-    ticker,
-    index: displayIndex + (after ? 1 : 0),
-    edge: after ? "after" : "before",
-  };
-}
-
-export function resolveSectionDropMode(
-  pointerY: number,
-  rowTop: number,
-  rowHeight: number,
-): SectionInsertMode {
-  void pointerY;
-  void rowTop;
-  void rowHeight;
-  return "inside-section";
 }
 
 export function createWatchlistSection(
@@ -96,6 +73,9 @@ export function removeSymbolFromList(
   const index = list.symbols.indexOf(ticker);
   if (index < 0) return list;
   const symbols = list.symbols.filter((symbol) => symbol !== ticker);
+  // Headings are kept even when their group empties out: TradingView still shows
+  // an empty section so it can be renamed or deleted, and the projection renders
+  // every heading it is given.
   return {
     ...list,
     symbols,
@@ -109,110 +89,6 @@ export function removeSymbolFromList(
       }))
       .filter((section) => section.index <= symbols.length),
   };
-}
-
-export function sanitizeListForCatalog(
-  list: WatchlistList,
-  catalogSymbols: ReadonlySet<string>,
-  legacyAliases: Readonly<Record<string, string>> = {},
-): WatchlistList {
-  if (!catalogSymbols.size) return list;
-
-  const seen = new Set<string>();
-  const nextSymbols: string[] = [];
-  const keptBeforeOriginalIndex: number[] = [];
-  let keptCount = 0;
-
-  for (let index = 0; index < list.symbols.length; index += 1) {
-    keptBeforeOriginalIndex[index] = keptCount;
-    const rawSymbol = list.symbols[index]?.trim().toUpperCase();
-    const alias = rawSymbol
-      ? legacyAliases[rawSymbol]?.trim().toUpperCase()
-      : undefined;
-    const symbol =
-      rawSymbol && catalogSymbols.has(rawSymbol)
-        ? rawSymbol
-        : alias && catalogSymbols.has(alias)
-          ? alias
-          : "";
-    if (!symbol || seen.has(symbol)) continue;
-    seen.add(symbol);
-    nextSymbols.push(symbol);
-    keptCount += 1;
-  }
-  keptBeforeOriginalIndex[list.symbols.length] = keptCount;
-
-  const symbolsChanged =
-    nextSymbols.length !== list.symbols.length ||
-    nextSymbols.some((symbol, index) => symbol !== list.symbols[index]);
-
-  const sections = list.sections.map((section) => {
-    const originalIndex = clampSectionIndex(section.index, list.symbols.length);
-    const nextIndex = keptBeforeOriginalIndex[originalIndex] ?? keptCount;
-    return {
-      ...section,
-      index: clampSectionIndex(nextIndex, nextSymbols.length),
-    };
-  });
-
-  const sectionsChanged =
-    sections.length !== list.sections.length ||
-    sections.some((section, index) => section.index !== list.sections[index]?.index);
-
-  if (!symbolsChanged && !sectionsChanged) return list;
-  return { ...list, symbols: nextSymbols, sections };
-}
-
-function toLayoutTokens(list: WatchlistList): WatchlistLayoutToken[] {
-  const order = new Map(list.sections.map((section, index) => [section.id, index]));
-  const sections = [...list.sections].sort((a, b) => {
-    const byIndex = a.index - b.index;
-    if (byIndex !== 0) return byIndex;
-    return (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
-  });
-  const tokens: WatchlistLayoutToken[] = [];
-  let sectionIndex = 0;
-
-  for (let index = 0; index <= list.symbols.length; index += 1) {
-    while (
-      sections[sectionIndex] &&
-      sections[sectionIndex].index === index
-    ) {
-      tokens.push({ kind: "section", section: sections[sectionIndex] });
-      sectionIndex += 1;
-    }
-    if (index < list.symbols.length) {
-      tokens.push({ kind: "symbol", ticker: list.symbols[index] });
-    }
-  }
-
-  while (sections[sectionIndex]) {
-    tokens.push({ kind: "section", section: sections[sectionIndex] });
-    sectionIndex += 1;
-  }
-
-  return tokens;
-}
-
-function fromLayoutTokens(
-  list: WatchlistList,
-  tokens: WatchlistLayoutToken[],
-): WatchlistList {
-  const symbols: string[] = [];
-  const sections: WatchlistSection[] = [];
-
-  for (const token of tokens) {
-    if (token.kind === "symbol") {
-      symbols.push(token.ticker);
-    } else {
-      sections.push({
-        ...token.section,
-        index: clampSectionIndex(symbols.length, list.symbols.length),
-      });
-    }
-  }
-
-  return { ...list, symbols, sections };
 }
 
 /**
@@ -300,22 +176,6 @@ export function moveDisplayedSymbolRelativeInList(
     targetTicker,
     edge,
   );
-}
-
-function tokenIndexForSymbolBoundary(
-  tokens: WatchlistLayoutToken[],
-  boundaryIndex: number,
-): number {
-  let symbolsSeen = 0;
-
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index];
-    if (token.kind !== "symbol") continue;
-    if (symbolsSeen === boundaryIndex) return index;
-    symbolsSeen += 1;
-  }
-
-  return tokens.length;
 }
 
 export function moveSectionInList(

@@ -5,6 +5,7 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { backendSessionAtom } from "@/store/authStore";
 import { activeChartSlotAtom, candleVisibilityAtom, chartLayoutPresetAtom, chartPanesAtom, visibleChartSlots } from "@/store/replayLayoutStore";
 import { drawingCommandManager } from "../history/CommandManager";
+import { useDrawingHistoryScope } from "../history/useCommandHistory";
 import { canTransferDrawings, createChartDrawingTransfer, type TransferMode } from "./chartDrawingTransfer";
 import { useI18n } from "@/hooks/useI18n";
 import { useHoverTooltip } from "@/components/ui/Tooltip";
@@ -144,6 +145,7 @@ function useTreeState() {
 }
 
 export function ObjectTreePanel() {
+  useDrawingHistoryScope();
   const [activeTab, setActiveTab] = useState<ObjectTreeTab>("tree");
   const {
     layers, tree, selectedDrawings, canUngroup, commands, cloneSelected, copySelected, paste, targets,

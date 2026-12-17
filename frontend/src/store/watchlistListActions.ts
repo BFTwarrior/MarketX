@@ -16,6 +16,7 @@
 
 import { atom } from "jotai";
 import {
+  OFFICIAL_DEFAULT_LIST_ID,
   activeList,
   activeWatchlistAtom,
   activeWatchlistIdAtom,
@@ -31,13 +32,42 @@ import {
 } from "./watchlistStore";
 import { isServerWatchlistId, runRemoteSync } from "./watchlistSyncCore";
 import { removeSymbolFromList } from "./watchlistLayout";
+import { queueRemoteActiveList } from "./watchlistActiveSync";
 import { getMarketSymbol } from "@/services/market-data/symbols";
 import {
   deleteWatchlist as deleteRemoteWatchlist,
-  setActiveWatchlist as setRemoteActiveWatchlist,
   updateWatchlist as updateRemoteWatchlist,
 } from "@/services/api/resources/watchlistsApi";
 import { uid } from "@/utils/id";
+
+/**
+ * Whether a list refuses symbol edits from the UI.
+ *
+ * Built-in lists are read-only, except the official default: its exchange
+ * pairs can be added and removed, while its structure (name, sections,
+ * clearing, deletion) stays locked.
+ */
+export function isSymbolEditingLocked(list: WatchlistList): boolean {
+  return Boolean(list.builtIn) && list.id !== OFFICIAL_DEFAULT_LIST_ID;
+}
+
+/**
+ * Applies a symbol edit to the active list.
+ *
+ * `updateActive` refuses built-in lists. The official default is the one
+ * exception: its exchange pairs may be added and removed, while every other
+ * built-in list stays read-only. Renaming, sections, clearing and deletion do
+ * not go through this helper, so they remain refused for it.
+ */
+function updateActiveSymbols(
+  lists: WatchlistList[],
+  activeId: string,
+  updater: (list: WatchlistList) => WatchlistList,
+): WatchlistList[] {
+  const current = activeList(lists, activeId);
+  if (current.builtIn && current.id !== OFFICIAL_DEFAULT_LIST_ID) return lists;
+  return lists.map((list) => (list.id === current.id ? updater(list) : list));
+}
 
 /**
  * Appends a symbol to the active list.
@@ -52,7 +82,7 @@ export const addWatchlistSymbolAtom = atom(null, (get, set, ticker: string) => {
   const symbols = get(watchlistSymbolsAtom);
   if (symbols.includes(symbol)) return;
   const activeId = get(activeWatchlistIdAtom);
-  const lists = updateActive(get(watchlistListsAtom), activeId, (list) => ({
+  const lists = updateActiveSymbols(get(watchlistListsAtom), activeId, (list) => ({
     ...list,
     symbols: [...list.symbols, symbol],
   }));
@@ -80,7 +110,7 @@ export const removeWatchlistSymbolAtom = atom(
     const current = get(activeWatchlistAtom);
     if (!current.symbols.includes(symbol)) return;
     const activeId = get(activeWatchlistIdAtom);
-    const lists = updateActive(get(watchlistListsAtom), activeId, (list) =>
+    const lists = updateActiveSymbols(get(watchlistListsAtom), activeId, (list) =>
       removeSymbolFromList(list, symbol),
     );
     set(watchlistListsAtom, lists);
@@ -242,9 +272,7 @@ export const removeWatchlistAtom = atom(null, (get, set, listId: string) => {
   runRemoteSync(get, set, "delete list", async () => {
     if (!isServerWatchlistId(target.id)) return;
     await deleteRemoteWatchlist(target.id);
-    if (isServerWatchlistId(nextActiveId)) {
-      await setRemoteActiveWatchlist(nextActiveId);
-    }
+    queueRemoteActiveList(get, set, nextActiveId);
   });
 });
 
@@ -256,6 +284,9 @@ export const removeWatchlistAtom = atom(null, (get, set, listId: string) => {
  */
 export const clearWatchlistAtom = atom(null, (get, set) => {
   const activeId = get(activeWatchlistIdAtom);
+  // The official default keeps its seeded exchange pairs; clearing it is a
+  // no-op like deleting it.
+  if (get(activeWatchlistAtom).builtIn) return;
   const lists = updateActive(get(watchlistListsAtom), activeId, (list) => ({
     ...list,
     symbols: [],

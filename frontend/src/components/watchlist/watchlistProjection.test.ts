@@ -60,6 +60,27 @@ it("hides collapsed section symbols until the next section header", () => {
   ]);
 });
 
+it("keeps a heading anchored at index 0 and an empty trailing section", () => {
+  const sections: WatchlistSection[] = [
+    { id: "top", title: "Binance", index: 0 },
+    { id: "empty", title: "Bybit", index: 2 },
+  ];
+  const rows = projectWatchlistDisplayRows({
+    symbols: ["AAA", "BBB"],
+    sections,
+    sortKey: "manual",
+    sortDir: "asc",
+    quotes,
+  });
+
+  expect(rows).toEqual([
+    { kind: "section", section: sections[0] },
+    { kind: "symbol", ticker: "AAA", index: 0 },
+    { kind: "symbol", ticker: "BBB", index: 1 },
+    { kind: "section", section: sections[1] },
+  ]);
+});
+
 it("returns the visible virtual window and matching spacer heights", () => {
   const rows = Array.from({ length: 20 }, (_, index) => ({
     kind: "symbol" as const,

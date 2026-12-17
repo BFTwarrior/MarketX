@@ -20,71 +20,26 @@ export function ExchangeLogo({
   const p = (provider || "").toLowerCase();
   const ex = (exchange || "").toLowerCase();
 
-  // Binance: Official yellow diamond icon
-  if (p === "binance" || ex.includes("binance")) {
-    return (
-      <span
-        className={`inline-flex shrink-0 items-center justify-center rounded-full overflow-hidden shadow-xs ${className}`}
-        style={{ width: size, height: size }}
-        title="Binance"
-      >
-        <svg
-          viewBox="0 0 32 32"
-          width={size}
-          height={size}
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <circle cx="16" cy="16" r="16" fill="#F0B90B" />
-          <path
-            d="M16 7.5L19.5 11L16 14.5L12.5 11L16 7.5ZM10 13.5L13.5 17L10 20.5L6.5 17L10 13.5ZM22 13.5L25.5 17L22 20.5L18.5 17L22 13.5ZM16 19.5L19.5 23L16 26.5L12.5 23L16 19.5ZM14.3 14.3L16 12.6L17.7 14.3L16 16L14.3 14.3Z"
-            fill="#181A20"
-          />
-        </svg>
-      </span>
-    );
-  }
-
-  if (p === "bybit" || ex.includes("bybit")) {
+  // Keep the same local exchange asset in chart and watchlist rows.
+  const officialMark = [
+    { key: "binance", file: "binance.svg", title: "Binance", match: p === "binance" || ex.includes("binance") },
+    { key: "bybit", file: "bybit.svg", title: "Bybit", match: p === "bybit" || ex.includes("bybit") },
+    { key: "okx", file: "okx.svg", title: "OKX", match: p === "okx" || ex.includes("okx") },
+    { key: "bitget", file: "bitget.svg", title: "Bitget", match: p === "bitget" || ex.includes("bitget") },
+    { key: "gate", file: "gate.svg", title: "Gate", match: p === "gate" || ex.includes("gate") },
+    { key: "kucoin", file: "kucoin.svg", title: "KuCoin", match: p === "kucoin" || ex.includes("kucoin") },
+  ].find((entry) => entry.match);
+  if (officialMark) {
     return (
       <img
-        src="/exchanges/bybit.svg"
+        key={officialMark.key}
+        src={`/exchanges/${officialMark.file}`}
         width={size}
         height={size}
         alt=""
-        title="Bybit"
-        className={["shrink-0", className].filter(Boolean).join(" ")}
-      />
-    );
-  }
-
-  if (p === "okx" || ex.includes("okx")) {
-    return (
-      <span
-        className={["inline-flex shrink-0 items-center justify-center rounded-full bg-white", className].filter(Boolean).join(" ")}
+        title={officialMark.title}
+        className={["shrink-0 rounded-full", className].filter(Boolean).join(" ")}
         style={{ width: size, height: size }}
-        title="OKX"
-      >
-        <img
-          src="/exchanges/okx.svg"
-          width={Math.round(size * 0.76)}
-          height={Math.round(size * 0.76)}
-          alt=""
-          title="OKX"
-        />
-      </span>
-    );
-  }
-
-  if (p === "bitget" || ex.includes("bitget")) {
-    return (
-      <img
-        src="/exchanges/bitget.svg"
-        width={size}
-        height={size}
-        alt=""
-        title="Bitget"
-        className={["shrink-0", className].filter(Boolean).join(" ")}
       />
     );
   }

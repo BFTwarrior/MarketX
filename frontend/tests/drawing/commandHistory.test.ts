@@ -13,6 +13,7 @@ import {
   PreviewedPropertyChangeCommand,
   BatchPropertyChangeCommand,
   DeleteDrawingsCommand,
+  drawingHistoryScopeKey,
 } from "../../src/components/chart/drawing/history/CommandManager";
 
 function fixture(id = "drawing-1"): Drawing {
@@ -255,4 +256,40 @@ test("a previewed settings transaction records once, then undo and redo round-tr
   assert.equal(history.redo(), true);
   assert.equal(state.drawings.get(drawing.id)?.lineWidth, 4);
   assert.equal(mutations, 2);
+});
+
+test("drawing undo and redo stay isolated by layout, chart, and symbol", () => {
+  const history = new CommandManager();
+  const firstScope = drawingHistoryScopeKey("layout-a", "chart-a", "BTC");
+  const secondScope = drawingHistoryScopeKey("layout-a", "chart-b", "BTC");
+  let firstChart = 0;
+  let secondChart = 0;
+
+  history.setScope(firstScope);
+  history.execute({
+    label: "Lock first chart drawing",
+    execute: () => { firstChart = 1; },
+    undo: () => { firstChart = 0; },
+  });
+  history.setScope(secondScope);
+  assert.equal(history.undo(), false);
+  assert.equal(history.redo(), false);
+  history.execute({
+    label: "Lock second chart drawing",
+    execute: () => { secondChart = 1; },
+    undo: () => { secondChart = 0; },
+  });
+  assert.equal(history.undo(), true);
+  assert.equal(secondChart, 0);
+  assert.equal(firstChart, 1);
+  assert.equal(history.redo(), true);
+  assert.equal(secondChart, 1);
+
+  history.setScope(firstScope);
+  assert.equal(history.undo(), true);
+  assert.equal(firstChart, 0);
+  assert.equal(history.redo(), true);
+  assert.equal(firstChart, 1);
+  assert.notEqual(firstScope, drawingHistoryScopeKey("layout-b", "chart-a", "BTC"));
+  assert.notEqual(firstScope, drawingHistoryScopeKey("layout-a", "chart-a", "ETH"));
 });

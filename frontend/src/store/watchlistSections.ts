@@ -31,8 +31,9 @@ import {
   type MoveSymbolPayload,
   type SortDir,
   type SortKey,
+  type WatchlistList,
 } from "./watchlistStore";
-import { isServerWatchlistId, runRemoteSync } from "./watchlistSyncCore";
+import { OFFICIAL_DEFAULT_LIST_ID, isServerWatchlistId, runRemoteSync } from "./watchlistSyncCore";
 import { updateWatchlist as updateRemoteWatchlist } from "@/services/api/resources/watchlistsApi";
 import {
   clampSectionIndex,
@@ -139,37 +140,55 @@ export const removeWatchlistSectionAtom = atom(
  * Any move forces the sort to manual — otherwise the next re-sort would throw
  * away the order the user just expressed.
  */
+/**
+ * Resolves a drop payload to the moved list.
+ *
+ * Shared by user lists and the official default, which are the only lists whose
+ * content can be rearranged.
+ */
+function moveSymbolInActiveList(
+  list: WatchlistList,
+  payload: MoveSymbolPayload,
+): WatchlistList {
+  const baseline = materializeDisplayedSymbolOrder(list, payload.displayedOrder);
+  const moved = payload.unsectionedStart
+    ? moveSymbolToUnsectionedStartInList(baseline, payload.ticker)
+    : payload.targetSectionId
+      ? moveSymbolToSectionInList(
+          baseline,
+          payload.ticker,
+          payload.targetSectionId,
+          payload.mode,
+        )
+      : payload.targetTicker && payload.edge
+        ? moveDisplayedSymbolRelativeInList(
+            list,
+            payload.ticker,
+            payload.targetTicker,
+            payload.edge,
+            payload.displayedOrder ?? list.symbols,
+          )
+        : moveSymbolInList(
+            baseline,
+            payload.ticker,
+            payload.index ?? 0,
+            payload.mode,
+          );
+  return { ...moved, sortKey: "manual", sortDir: "asc" };
+}
+
 export const moveWatchlistSymbolAtom = atom(
   null,
   (get, set, payload: MoveSymbolPayload) => {
     const activeId = get(activeWatchlistIdAtom);
-    const lists = updateActive(get(watchlistListsAtom), activeId, (list) => {
-      const baseline = materializeDisplayedSymbolOrder(list, payload.displayedOrder);
-      const moved = payload.unsectionedStart
-        ? moveSymbolToUnsectionedStartInList(baseline, payload.ticker)
-        : payload.targetSectionId
-          ? moveSymbolToSectionInList(
-              baseline,
-              payload.ticker,
-              payload.targetSectionId,
-              payload.mode,
-            )
-          : payload.targetTicker && payload.edge
-            ? moveDisplayedSymbolRelativeInList(
-                list,
-                payload.ticker,
-                payload.targetTicker,
-                payload.edge,
-                payload.displayedOrder ?? list.symbols,
-              )
-            : moveSymbolInList(
-                baseline,
-                payload.ticker,
-                payload.index ?? 0,
-                payload.mode,
-              );
-      return { ...moved, sortKey: "manual", sortDir: "asc" };
-    });
+    const currentList = get(activeWatchlistAtom);
+    // Reordering is content editing, not list structure: TradingView lets the
+    // official default's pairs be rearranged even though the list itself
+    // cannot be renamed or deleted. Other built-in lists stay locked.
+    if (currentList.builtIn && currentList.id !== OFFICIAL_DEFAULT_LIST_ID) return;
+    const lists = get(watchlistListsAtom).map((list) =>
+      list.id === currentList.id ? moveSymbolInActiveList(list, payload) : list,
+    );
     set(watchlistListsAtom, lists);
     set(watchlistSortKeyAtom, "manual");
     set(watchlistSortDirAtom, "asc");

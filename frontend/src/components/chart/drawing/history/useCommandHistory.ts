@@ -1,7 +1,9 @@
 "use client";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
+import { useAtomValue } from "jotai";
 import {
   drawingCommandManager,
+  drawingHistoryScopeKey,
   type CommandManager,
   BatchMoveDrawingsCommand,
   MoveDrawingCommand,
@@ -11,6 +13,11 @@ import {
   type DrawingMoveChange,
 } from "../history/CommandManager";
 import type { Drawing, Point } from "@/types";
+import {
+  drawingChartIdAtom,
+  drawingLayoutIdAtom,
+  symbolAtom,
+} from "@/store/chart/chartAtoms";
 
 export interface UseCommandHistory {
   manager: CommandManager;
@@ -26,12 +33,22 @@ export interface UseCommandHistory {
   redo: () => void;
 }
 
+export function useDrawingHistoryScope(): void {
+  const layoutId = useAtomValue(drawingLayoutIdAtom);
+  const chartId = useAtomValue(drawingChartIdAtom);
+  const symbol = useAtomValue(symbolAtom);
+  useLayoutEffect(() => {
+    drawingCommandManager.setScope(drawingHistoryScopeKey(layoutId, chartId, symbol));
+  }, [chartId, layoutId, symbol]);
+}
+
 export function useCommandHistory(
   addDrawing: (d: Drawing) => void,
   removeDrawing: (id: string) => void,
   updateDrawing: (arg: { id: string; patch: Partial<Drawing> }) => void,
   updateDrawings?: BatchDrawingUpdate,
 ): UseCommandHistory {
+  useDrawingHistoryScope();
   const commitMove = (id: string, newPoints: Point[], oldPoints: Point[]) => {
     drawingCommandManager.execute(
       new MoveDrawingCommand(updateDrawing, id, newPoints, oldPoints),

@@ -1,23 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  BellPlus,
-  ChevronDown,
-  ChevronLeft,
-  Copy,
-  Eraser,
-  FolderOpen,
-  Pencil,
-  Plus,
-  Share2,
-  Upload,
-} from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { translate, type AppLanguage } from "@/i18n/localization";
 import { getWatchlistDisplayName, type WatchlistList } from "@/store/watchlistStore";
 import { cn } from "@/utils/cn";
 import { WatchlistListMenuRow, WatchlistMenuRow } from "./watchlistRows";
+import {
+  AddSectionIcon,
+  AlertListIcon,
+  BackIcon,
+  ClearListIcon,
+  CopyListIcon,
+  CreateListIcon,
+  OpenListIcon,
+  RenameListIcon,
+  UploadListIcon,
+} from "./watchlistMenuIcons";
 import { WATCHLIST_COPY } from "./watchlistDetailsCopy";
 import { matchesOpenListShortcut } from "./watchlistView";
 
@@ -27,7 +26,6 @@ interface TitleMenuProps {
   language: AppLanguage;
   name: string;
   symbolCount: number;
-  sectionCount: number;
   readOnly: boolean;
   shared: boolean;
   onSelectList: (listId: string) => void;
@@ -59,7 +57,7 @@ export function WatchlistTitleMenu(props: TitleMenuProps) {
 
   return (
     <Dropdown
-      width={264}
+      width={210}
       panelClassName="rounded-lg"
       trigger={(open) => {
         menuOpenRef.current = open;
@@ -70,17 +68,28 @@ export function WatchlistTitleMenu(props: TitleMenuProps) {
             aria-label={name}
             title={copy.openList}
             aria-expanded={open}
+            data-watchlist-title-trigger
             className={cn(
-              "flex h-[34px] max-w-[155px] shrink-0 items-center justify-between gap-1 rounded-sm px-1.5 text-[14px] font-normal text-ink hover:bg-terminal-hover focus-ring",
+              "flex h-[34px] max-w-[155px] shrink-0 items-center justify-between gap-1 rounded-sm py-0 pl-2 pr-px text-[14px] font-semibold text-ink hover:bg-terminal-hover focus-ring",
               open && "bg-terminal-hover",
             )}
           >
             <span className="truncate">{name}</span>
-            <ChevronDown
-              size={12}
-              aria-hidden="true"
-              className={cn("shrink-0 text-ink-muted tv-chevron-spring", open && "rotate-180")}
-            />
+            {/* Same caret as the top-toolbar dropdowns: 8x4 TradingView glyph
+                with the inertial spring spin. The rotation follows the
+                trigger's aria-expanded state. */}
+            <span className="top-toolbar-caret-hover flex h-[34px] w-[24px] shrink-0 items-center justify-center">
+              <svg
+                width="8"
+                height="4"
+                viewBox="0 0 16 8"
+                fill="currentColor"
+                aria-hidden="true"
+                className="shrink-0 top-toolbar-caret-icon text-ink-muted"
+              >
+                <path d="M0 1.475l7.396 6.04.596.485.593-.49L16 1.39 14.807 0 7.393 6.122 8.58 6.12 1.186.08z" />
+              </svg>
+            </span>
           </button>
         );
       }}
@@ -112,7 +121,7 @@ interface ListActionsProps extends TitleMenuProps {
 }
 
 function ListActions({
-  language, shared, readOnly, symbolCount, sectionCount, onCopy, onRename,
+  language, shared, readOnly, symbolCount, onCopy, onRename,
   onAddSection, onClear, onCreate, close, openPicker,
 }: ListActionsProps) {
   const copy = WATCHLIST_COPY[language];
@@ -120,48 +129,42 @@ function ListActions({
     <>
       <SharingActions language={language} shared={shared} />
       <WatchlistMenuRow
-        icon={<Copy size={15} />}
+        icon={<CopyListIcon />}
         label={copy.makeCopy}
         onClick={() => {
           onCopy();
           close();
         }}
       />
-      {!readOnly && (
-        <>
-          <WatchlistMenuRow
-            icon={<Pencil size={15} />}
-            label={translate(language, "watchlist.menu.rename")}
-            onClick={() => {
-              close();
-              onRename();
-            }}
-          />
-          <WatchlistMenuRow
-            icon={<Plus size={15} />}
-            label={translate(language, "watchlist.menu.addSection")}
-            onClick={() => {
-              onAddSection();
-              close();
-            }}
-          >
-            <span className="ml-auto text-2xs text-ink-faint">
-              {sectionCount + 1}
-            </span>
-          </WatchlistMenuRow>
-          <WatchlistMenuRow
-            icon={<Eraser size={15} />}
-            label={translate(language, "watchlist.menu.clearList")}
-            disabled={symbolCount === 0}
-            onClick={() => {
-              onClear();
-              close();
-            }}
-          />
-        </>
-      )}
       <WatchlistMenuRow
-        icon={<Plus size={15} />}
+        icon={<RenameListIcon />}
+        label={translate(language, "watchlist.menu.rename")}
+        disabled={readOnly}
+        onClick={() => {
+          close();
+          onRename();
+        }}
+      />
+      <WatchlistMenuRow
+        icon={<AddSectionIcon />}
+        label={translate(language, "watchlist.menu.addSection")}
+        disabled={readOnly}
+        onClick={() => {
+          onAddSection();
+          close();
+        }}
+      />
+      <WatchlistMenuRow
+        icon={<ClearListIcon />}
+        label={translate(language, "watchlist.menu.clearList")}
+        disabled={readOnly || symbolCount === 0}
+        onClick={() => {
+          onClear();
+          close();
+        }}
+      />
+      <WatchlistMenuRow
+        icon={<CreateListIcon />}
         label={translate(language, "watchlist.menu.createNew")}
         onClick={() => {
           close();
@@ -169,13 +172,13 @@ function ListActions({
         }}
       />
       <WatchlistMenuRow
-        icon={<Upload size={15} />}
+        icon={<UploadListIcon />}
         label={copy.uploadList}
         disabled
         onClick={() => undefined}
       />
       <WatchlistMenuRow
-        icon={<FolderOpen size={15} />}
+        icon={<OpenListIcon />}
         label={copy.openList}
         onClick={openPicker}
       >
@@ -193,7 +196,7 @@ function ListPicker({
     <>
       <div className="flex h-8 items-center px-1">
         <WatchlistMenuRow
-          icon={<ChevronLeft size={15} />}
+          icon={<BackIcon />}
           label={copy.back}
           onClick={back}
         />
@@ -226,13 +229,20 @@ function SharingActions({ language, shared }: Pick<TitleMenuProps, "language" | 
   return (
     <>
       <WatchlistMenuRow
-        icon={<Share2 size={15} />}
+        icon={null}
         label={shared ? copy.stopSharing : copy.shareList}
         disabled
         onClick={() => undefined}
-      />
+      >
+        <span
+          aria-hidden="true"
+          className="ml-auto flex h-[20px] w-[38px] items-center rounded-full bg-[#a3a6af] px-[3px] dark:bg-[#707070]"
+        >
+          <span className="h-[14px] w-[14px] rounded-full bg-white" />
+        </span>
+      </WatchlistMenuRow>
       <WatchlistMenuRow
-        icon={<BellPlus size={15} />}
+        icon={<AlertListIcon />}
         label={copy.alertList}
         disabled
         onClick={() => undefined}

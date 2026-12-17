@@ -1,6 +1,9 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import type { IChartApi } from "lightweight-charts";
+import { drawingChartIdAtom, drawingLayoutIdAtom } from "@/store/chart/chartAtoms";
+import { chartPanesAtom } from "@/store/replayLayoutStore";
+import { drawingHistoryScopeKey } from "./drawing/history/CommandManager";
 import { CandleFeedNotice } from "./CandleFeedNotice";
 import type { Candle, IndicatorConfig, LoadMoreHistoryResult, Timeframe } from "@/types";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -359,6 +362,10 @@ function usePlotIndicators(inputs: ReturnType<typeof useChartInputs>) {
  */
 export function PriceChart(props: PriceChartProps) {
   const inputs = useChartInputs(props);
+  const layoutId = useAtomValue(drawingLayoutIdAtom);
+  const chartId = useAtomValue(drawingChartIdAtom);
+  const panes = useAtomValue(chartPanesAtom);
+  const owner = panes.find(pane => pane.slot === props.replayTrackSlot)?.id ?? chartId;
   const {
     rt, ready, lockedTime, timeframe, timeZone, appLanguage, theme, candles, symbol, precision,
     chartValueTooltipEnabled, activeDrawingTool, tradeButtonsVisible, priceMarker, storedSymbol, marketSymbol,
@@ -382,6 +389,7 @@ export function PriceChart(props: PriceChartProps) {
     >
       <div
         ref={rt.container}
+        data-history-scope={drawingHistoryScopeKey(layoutId, owner, inputs.symbol)}
         id="marketx.chart.plot"
         data-marketx-automation-id="marketx.chart.plot"
         className="h-full w-full"

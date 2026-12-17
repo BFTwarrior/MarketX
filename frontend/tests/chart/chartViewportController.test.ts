@@ -243,3 +243,47 @@ test("market changes use the same latest-price reset without masquerading as a u
   assert.equal(fake.resetCalls(), 2);
   controller.destroy();
 });
+
+for (const waitForTimer of [false, true]) {
+  test(`pending viewport drag belongs to its pane across a rapid switch (timer=${waitForTimer})`, async () => {
+    const fake = fakeChart();
+    fake.chart.panes = () => [];
+    const controller = new ChartViewportController(fake.chart);
+    const chartInput = Object.assign(new EventTarget(), { dataset: { historyScope: "left" } });
+    const browserWindow = new EventTarget();
+    const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    Object.defineProperty(globalThis, "window", { value: browserWindow, configurable: true });
+    drawingCommandManager.clear();
+    drawingCommandManager.setScope("right");
+    const stop = installChartViewportHistory(
+      fake.chart, chartInput as unknown as HTMLElement, controller,
+      () => "BTCUSDT:1D", () => undefined, () => {},
+    );
+    try {
+      const pointer = (type: string) => Object.assign(new Event(type), {
+        pointerType: "mouse", button: 0, pointerId: 1,
+      });
+      drawingCommandManager.setScope("left");
+      chartInput.dispatchEvent(pointer("pointerdown"));
+      fake.emitUserRange({ from: 30, to: 60 } as LogicalRange);
+      browserWindow.dispatchEvent(pointer("pointerup"));
+      drawingCommandManager.setScope("right");
+      if (waitForTimer) await new Promise(resolve => setTimeout(resolve, 190));
+      assert.equal(drawingCommandManager.undo(), false);
+      assert.deepEqual(controller.snapshot().logicalRange, { from: 30, to: 60 });
+      drawingCommandManager.setScope("left");
+      assert.equal(drawingCommandManager.undo(), true);
+      assert.deepEqual(controller.snapshot().logicalRange, { from: 10, to: 40 });
+      assert.equal(drawingCommandManager.undo(), false);
+      assert.equal(drawingCommandManager.redo(), true);
+      assert.deepEqual(controller.snapshot().logicalRange, { from: 30, to: 60 });
+    } finally {
+      stop();
+      controller.destroy();
+      drawingCommandManager.clear();
+      drawingCommandManager.setScope("");
+      if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
+  });
+}

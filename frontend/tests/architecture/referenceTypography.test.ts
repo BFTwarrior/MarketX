@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 test("reference toolbar, popup and dialog surfaces share the observed font stack",()=>{
   const css=readFileSync("src/app/globals.css","utf8");
   assert.match(css,/\[data-top-toolbar\],[\s\S]*?\[data-dropdown-portal\],[\s\S]*?\.platform-dialog[\s\S]*?font-family:\s*var\(--font-sans\)/);
-  assert.match(css,/--font-sans:\s*"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Ubuntu, sans-serif/);
+  assert.match(css,/--font-sans:\s*-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif/);
   assert.match(css,/\.theme-light \[data-top-toolbar\][\s\S]*?--text-rgb:\s*15 15 15/);
 });
 

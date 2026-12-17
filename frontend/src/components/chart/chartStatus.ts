@@ -54,7 +54,7 @@ export function dayChange(
   if (!latest || !Number.isFinite(latest.close)) return;
   const seconds = timeframeSeconds(timeframe);
   // Rolling 24h ticker deltas and the prior trading day's close are different.
-  if (["binance", "bybit", "okx", "bitget"].includes(provider ?? "")) {
+  if (["binance", "bybit", "okx", "bitget", "gate"].includes(provider ?? "")) {
     if (!seconds || 86400 % seconds !== 0) return;
     const midnight = latest.time - latest.time % 86400;
     const index = barIndex(bars, midnight);

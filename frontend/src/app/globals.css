@@ -178,7 +178,7 @@
     --fvg-rgb: 94 200 255;
     --ob-rgb: 180 124 255;
     --liquidity-rgb: 241 119 194;
-    --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Ubuntu, sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif;
     --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
 }
 
@@ -560,7 +560,8 @@
     transition: transform 350ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-[data-toolbar-button][data-active="true"] > .top-toolbar-caret-hover > .top-toolbar-caret-icon {
+[data-toolbar-button][data-active="true"] > .top-toolbar-caret-hover > .top-toolbar-caret-icon,
+[data-watchlist-title-trigger][aria-expanded="true"] > .top-toolbar-caret-hover > .top-toolbar-caret-icon {
     transform: rotate(180deg);
 }
 

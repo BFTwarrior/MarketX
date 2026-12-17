@@ -10,10 +10,16 @@ import {
   visibleChartSlots,
 } from "@/store/replayLayoutStore";
 import {
+  crosshairAtom,
+  drawingChartIdAtom,
   drawingLayoutIdAtom,
   symbolAtom,
   timeframeAtom,
 } from "@/store/chart/chartAtoms";
+import {
+  drawingCommandManager,
+  drawingHistoryScopeKey,
+} from "@/components/chart/drawing/history/CommandManager";
 import { setSymbolAtom, setTimeframeAtom } from "@/store/chart/symbolDomain";
 import { setDrawingLayoutContextAtom } from "@/store/chart/workspaceDomain";
 import { marketCandleSeriesAtom } from "@/store/marketDataStore";
@@ -35,6 +41,16 @@ export const activateChartPaneAtom = atom(
 
     const symbol = pane.initialized ? pane.symbol : get(symbolAtom);
     const timeframe = pane.initialized ? pane.timeframe : get(timeframeAtom);
+    const currentScope = drawingHistoryScopeKey(
+      get(drawingLayoutIdAtom),
+      get(drawingChartIdAtom),
+      get(symbolAtom),
+    );
+    const nextScope = drawingHistoryScopeKey(
+      get(drawingLayoutIdAtom),
+      pane.id,
+      symbol,
+    );
     if (!pane.initialized) {
       set(chartPanesAtom, updatePaneSelection(current, slot, { symbol, timeframe }));
     }
@@ -45,6 +61,10 @@ export const activateChartPaneAtom = atom(
     });
     if (symbol && symbol !== get(symbolAtom)) set(setSymbolAtom, symbol);
     if (timeframe !== get(timeframeAtom)) set(setTimeframeAtom, timeframe);
+    drawingCommandManager.setScope(
+      drawingHistoryScopeKey(get(drawingLayoutIdAtom), pane.id, symbol),
+    );
+    if (currentScope !== nextScope) set(crosshairAtom, null);
     projectCachedCandles(get, set, symbol, timeframe);
   },
 );

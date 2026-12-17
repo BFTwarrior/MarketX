@@ -18,6 +18,7 @@ export function cleanExchangeName(
   if (normalizedProvider === "bybit" || normalizedExchange.toLowerCase().includes("bybit")) return "Bybit";
   if (normalizedProvider === "okx" || normalizedExchange.toLowerCase().includes("okx")) return "OKX";
   if (normalizedProvider === "bitget" || normalizedExchange.toLowerCase().includes("bitget")) return "Bitget";
+  if (normalizedProvider === "gate" || normalizedExchange.toLowerCase().includes("gate")) return "Gate";
   if (normalizedProvider === "mt5" || normalizedExchange.toLowerCase().includes("mt5")) return "MT5";
   if (normalizedProvider === "oanda" || normalizedExchange.toLowerCase().includes("oanda")) return "OANDA";
   if (normalizedProvider === "twelvedata") return "TwelveData";

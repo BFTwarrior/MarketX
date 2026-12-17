@@ -1,6 +1,6 @@
 "use client";
 import { Smile } from "lucide-react";
-import { getWatchlistDisplayName } from "@/store/watchlistStore";
+import { getWatchlistDisplayName, isSymbolEditingLocked } from "@/store/watchlistStore";
 import { translate } from "@/i18n/localization";
 import { cn } from "@/utils/cn";
 import { AddSymbol, HeaderCell } from "./watchlistRows";
@@ -9,7 +9,11 @@ import { WatchlistSettingsMenu } from "./WatchlistSettingsMenu";
 import { getNextWatchlistHeaderSort } from "./watchlistView";
 import { type WatchlistView } from "./useWatchlistView";
 
-export function WatchlistToolbar({ view }: { view: WatchlistView }) {
+export function WatchlistToolbar({ view, advancedOpen, onToggleAdvanced }: {
+  view: WatchlistView;
+  advancedOpen: boolean;
+  onToggleAdvanced: () => void;
+}) {
   const { language, copy, activeList, activeListId, lists, symbols, activeSymbol, sections } = view.list;
   const { renaming, startRename, openCreateWatchlistDialog } = view.editing;
   const { selectWatchlist } = view.viewport;
@@ -27,7 +31,6 @@ export function WatchlistToolbar({ view }: { view: WatchlistView }) {
           language={language}
           name={getWatchlistDisplayName(activeList, language)}
           symbolCount={symbols.length}
-          sectionCount={sections.length}
           readOnly={Boolean(activeList.builtIn)}
           shared={activeList.shared}
           onSelectList={selectWatchlist}
@@ -51,14 +54,15 @@ export function WatchlistToolbar({ view }: { view: WatchlistView }) {
           language={language}
           onAdd={add}
           existing={symbols}
-          readOnly={Boolean(activeList.builtIn)}
+          readOnly={isSymbolEditingLocked(activeList)}
         />
         <button
           type="button"
           aria-label={copy.advancedView}
+          aria-expanded={advancedOpen}
           title={copy.advancedView}
-          disabled
-          className="flex h-[38px] w-[38px] shrink-0 items-center justify-center text-ink disabled:cursor-default disabled:text-ink-faint focus-ring"
+          onClick={onToggleAdvanced}
+          className="flex h-[38px] w-[38px] shrink-0 items-center justify-center text-ink hover:bg-terminal-hover focus-ring"
         >
           <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
             <path

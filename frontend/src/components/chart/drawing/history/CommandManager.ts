@@ -2,8 +2,7 @@
  * Command pattern for undo/redo support.
  *
  * Every mutating drawing operation is encapsulated as a Command
- * with execute() and undo(). The CommandManager maintains two stacks:
- * undoStack (past) and redoStack (future).
+ * with execute() and undo(). Each chart context keeps its own undo and redo stacks.
  *
  * Snapshots are NOT used — each command stores only the delta.
  */
@@ -19,15 +18,47 @@ export interface Command {
   undo(): void;
 }
 
+export function drawingHistoryScopeKey(
+  layoutId: string,
+  chartId: string,
+  symbol: string,
+): string {
+  return JSON.stringify([layoutId, chartId, symbol]);
+}
+
+interface CommandHistoryStack {
+  undo: Command[];
+  redo: Command[];
+}
+
 export class CommandManager {
-  private undoStack: Command[] = [];
-  private redoStack: Command[] = [];
+  private histories = new Map<string, CommandHistoryStack>();
+  private activeScope = drawingHistoryScopeKey("", "", "");
   private maxSize: number;
   private listeners = new Set<() => void>();
-  private pendingRecorders = new Set<() => void>();
+  private pendingRecorders = new Map<string, Set<() => void>>();
 
   constructor(maxSize = 200) {
     this.maxSize = maxSize;
+  }
+
+  private history(scope = this.activeScope): CommandHistoryStack {
+    let history = this.histories.get(scope);
+    if (!history) {
+      history = { undo: [], redo: [] };
+      this.histories.set(scope, history);
+    }
+    return history;
+  }
+
+  get scope(): string {
+    return this.activeScope;
+  }
+
+  setScope(scope: string): void {
+    if (scope === this.activeScope) return;
+    this.activeScope = scope;
+    this.notify();
   }
 
   subscribe(listener: () => void): () => void {
@@ -39,75 +70,74 @@ export class CommandManager {
     this.listeners.forEach((listener) => listener());
   }
 
-  /** Execute a command and push it onto the undo stack. */
   execute(cmd: Command): void {
+    const scope = this.activeScope;
     this.flushPending();
     cmd.execute();
-    this.recordApplied(cmd);
+    this.recordApplied(cmd, scope);
   }
 
-  /** Record an interaction that the chart has already applied. */
-  recordApplied(cmd: Command): void {
-    this.undoStack.push(cmd);
-    if (this.undoStack.length > this.maxSize) {
-      this.undoStack.shift(); // drop oldest
-    }
-    this.redoStack = []; // new action invalidates redo
+  recordApplied(cmd: Command, scope = this.activeScope): void {
+    const history = this.history(scope);
+    history.undo.push(cmd);
+    if (history.undo.length > this.maxSize) history.undo.shift();
+    history.redo = [];
     this.notify();
   }
 
-  /** Undo the last command. */
   undo(): boolean {
     this.flushPending();
-    const cmd = this.undoStack[this.undoStack.length - 1];
+    const history = this.history();
+    const cmd = history.undo.at(-1);
     if (!cmd) return false;
     cmd.undo();
-    this.undoStack.pop();
-    this.redoStack.push(cmd);
+    history.undo.pop();
+    history.redo.push(cmd);
     this.notify();
     return true;
   }
 
-  /** Redo the last undone command. */
   redo(): boolean {
     this.flushPending();
-    const cmd = this.redoStack[this.redoStack.length - 1];
+    const history = this.history();
+    const cmd = history.redo.at(-1);
     if (!cmd) return false;
     cmd.execute();
-    this.redoStack.pop();
-    this.undoStack.push(cmd);
+    history.redo.pop();
+    history.undo.push(cmd);
     this.notify();
     return true;
   }
 
-  registerPendingRecorder(recorder: () => void): () => void {
-    this.pendingRecorders.add(recorder);
-    return () => this.pendingRecorders.delete(recorder);
+  registerPendingRecorder(recorder: () => void, scope = this.activeScope): () => void {
+    const recorders = this.pendingRecorders.get(scope) ?? new Set();
+    recorders.add(recorder);
+    this.pendingRecorders.set(scope, recorders);
+    return () => {
+      recorders.delete(recorder);
+      if (recorders.size === 0) this.pendingRecorders.delete(scope);
+    };
   }
 
   private flushPending(): void {
-    this.pendingRecorders.forEach((record) => record());
+    this.pendingRecorders.get(this.activeScope)?.forEach((record) => record());
   }
 
   get canUndo(): boolean {
-    return this.undoStack.length > 0;
-  }
-  get canRedo(): boolean {
-    return this.redoStack.length > 0;
+    return this.history().undo.length > 0;
   }
 
-  /** Clear all history. */
+  get canRedo(): boolean {
+    return this.history().redo.length > 0;
+  }
+
   clear(): void {
-    this.undoStack = [];
-    this.redoStack = [];
+    this.histories.clear();
     this.notify();
   }
 
-  /** Get the last command label (for UI). */
   get lastUndoLabel(): string | null {
-    return this.undoStack.length > 0
-      ? this.undoStack[this.undoStack.length - 1].label
-      : null;
+    return this.history().undo.at(-1)?.label ?? null;
   }
 }
 

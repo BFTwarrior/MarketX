@@ -8,6 +8,10 @@ import {
 } from "@/components/chart/chartTimeNavigation";
 import { decodeDrawingTemplateList } from "@/components/chart/drawing/persistence/drawingCodec";
 import {
+  drawingCommandManager,
+  drawingHistoryScopeKey,
+} from "@/components/chart/drawing/history/CommandManager";
+import {
   DEFAULT_DRAWING_CHART_ID,
   DEFAULT_DRAWING_LAYOUT_ID,
   DEFAULT_DRAWING_SYNC_MODE,
@@ -160,6 +164,7 @@ export const setDrawingLayoutContextAtom = atom(
     );
     set(selectedDrawingIdAtom, null);
     set(selectedDrawingIdsAtom, new Set());
+    drawingCommandManager.setScope(drawingHistoryScopeKey(layoutId, chartId, symbol));
     if (symbol && _get(backendSessionAtom)) {
       void set(loadDrawingsForSymbolAtom, symbol);
     }
@@ -183,7 +188,9 @@ export const adoptDrawingLayoutContextAtom = atom(
     );
     set(drawingLayoutIdAtom, layoutId);
     set(drawingChartIdAtom, chartId);
-    const nextContext = { symbol: _get(symbolAtom), layoutId, chartId };
+    const symbol = _get(symbolAtom);
+    drawingCommandManager.setScope(drawingHistoryScopeKey(layoutId, chartId, symbol));
+    const nextContext = { symbol, layoutId, chartId };
     const changed: Drawing[] = [];
     const drawings = _get(drawingsAtom).map((drawing) => {
       const mode = drawingSyncMode(drawing);

@@ -37,7 +37,7 @@ function renderMenu(actions = { onCopy: () => undefined, onCreate: () => undefin
       language="en"
       name="Main"
       symbolCount={1}
-      sectionCount={0}
+
       readOnly={false}
       shared={false}
       onSelectList={() => undefined}
@@ -127,7 +127,7 @@ it("keeps built-in deletion disabled and allows ordinary-list deletion without s
   render(
     <WatchlistTitleMenu
       activeId="built-in" lists={[builtIn, lists[0]]} language="en" name="Built in"
-      symbolCount={1} sectionCount={0} readOnly shared={false}
+      symbolCount={1} readOnly shared={false}
       onSelectList={onSelectList} onRemoveList={onRemoveList} onRename={() => undefined}
       onAddSection={() => undefined} onClear={() => undefined} onCopy={() => undefined}
       onCreate={() => undefined}

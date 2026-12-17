@@ -52,16 +52,13 @@ export function WatchlistSettingsMenu({
           )}
         >
           <svg
-            width="20"
-            height="20"
-            viewBox="0 0 20 20"
-            stroke="currentColor"
-            fill="none"
+            width="28"
+            height="28"
+            viewBox="0 0 28 28"
+            fill="currentColor"
             aria-hidden="true"
           >
-            <circle cx="3" cy="10" r="2" />
-            <circle cx="10" cy="10" r="2" />
-            <circle cx="17" cy="10" r="2" />
+            <path d="M7.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM5 14.5a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0zm9.5-1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 14.5a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0zm9.5-1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19 14.5a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0z" />
           </svg>
         </button>
       )}

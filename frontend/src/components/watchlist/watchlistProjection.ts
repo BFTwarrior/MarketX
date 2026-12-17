@@ -84,6 +84,9 @@ export function projectWatchlistDisplayRows({
       sortDir,
       quoteSnapshot,
     );
+    // Headings are always kept, even with no rows under them: TradingView shows
+    // an empty section so it can still be renamed or deleted, and dropping it
+    // would also hide a heading anchored at index 0 before the first symbol.
     for (const entry of sortedSymbols) {
       rows.push({ kind: "symbol", ticker: entry.ticker, index: entry.index });
     }

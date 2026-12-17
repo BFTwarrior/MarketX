@@ -11,6 +11,22 @@ function rangesMatch(a: IRange<number> | null, b: IRange<number> | null) {
   return Math.abs(a.from - b.from) < 0.0001 && Math.abs(a.to - b.to) < 0.0001;
 }
 
+function viewportSnapshot(chart: IChartApi, anchor?: Time) {
+  const timeScale = chart.timeScale();
+  const index = anchor === undefined ? null : timeScale.timeToIndex(anchor);
+  const range = timeScale.getVisibleLogicalRange();
+  const offset = Number(index ?? 0);
+  const time = range && { from: range.from - offset, to: range.to - offset };
+  const prices = chart.panes().flatMap((pane, i) => {
+    const side = visiblePriceScaleSide(chart, i);
+    const scale = chartPriceScale(chart, side, i);
+    if (!scale) return [];
+    const auto = scale.options().autoScale;
+    return [{ pane, side, auto, range: auto ? null : scale.getVisibleRange() }];
+  });
+  return { time, prices };
+}
+
 export function installChartViewportHistory(
   chart: IChartApi,
   container: HTMLElement,
@@ -24,31 +40,20 @@ export function installChartViewportHistory(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const pointers = new Set<number>();
 
-  function snapshot(anchor?: Time) {
-    const index = anchor === undefined ? null : timeScale.timeToIndex(anchor);
-    const range = timeScale.getVisibleLogicalRange();
-    const offset = Number(index ?? 0);
-    const time = range && { from: range.from - offset, to: range.to - offset };
-    const prices = chart.panes().flatMap((pane, i) => {
-      const side = visiblePriceScaleSide(chart, i);
-      const scale = chartPriceScale(chart, side, i);
-      if (!scale) return [];
-      const auto = scale.options().autoScale;
-      return [{ pane, side, auto, range: auto ? null : scale.getVisibleRange() }];
-    });
-    return { time, prices };
-  }
-
-  type View = ReturnType<typeof snapshot>;
-  let pending: { market: string; anchor?: Time; before: View } | undefined;
+  type View = ReturnType<typeof viewportSnapshot>;
+  const scopeKey = () => container.dataset?.historyScope ?? drawingCommandManager.scope;
+  let unregister: (() => void) | undefined;
+  let pending: { scope: string; market: string; anchor?: Time; before: View } | undefined;
 
   function commit() {
     if (pointers.size || !pending) return;
     clearTimeout(timer);
-    const { market, anchor, before } = pending;
+    const { scope, market, anchor, before } = pending;
+    unregister?.();
+    unregister = undefined;
     pending = undefined;
-    if (market !== marketKey()) return;
-    const after = snapshot(anchor);
+    if (scope !== scopeKey() || market !== marketKey()) return;
+    const after = viewportSnapshot(chart, anchor);
     const timeChanged = Boolean(before.time && after.time && !rangesMatch(before.time, after.time));
     const changedPanes = new Set(before.prices.filter((previous) => {
       const next = after.prices.find(({ pane, side }) => pane === previous.pane && side === previous.side);
@@ -57,7 +62,7 @@ export function installChartViewportHistory(
     if (!timeChanged && !changedPanes.size) return;
 
     function restore(view: View) {
-      if (disposed || market !== marketKey()) return;
+      if (disposed || scope !== scopeKey() || market !== marketKey()) return;
       const index = anchor === undefined ? 0 : timeScale.timeToIndex(anchor);
       if (timeChanged && view.time && index !== null) {
         controller.setLogicalRange({
@@ -80,7 +85,7 @@ export function installChartViewportHistory(
       label: "Change Chart View",
       execute: () => restore(after),
       undo: () => restore(before),
-    });
+    }, scope);
   }
 
   function scheduleCommit() {
@@ -90,15 +95,38 @@ export function installChartViewportHistory(
   }
 
   function start() {
-    if (pending?.market === marketKey()) return;
+    const scope = scopeKey();
+    if (pending?.market === marketKey() && pending.scope === scope) return;
+    unregister?.();
     const candidate = latestTime();
     const anchor = candidate !== undefined && timeScale.timeToIndex(candidate) !== null
       ? candidate
       : undefined;
-    const before = snapshot(anchor);
-    pending = before.time ? { market: marketKey(), anchor, before } : undefined;
+    const before = viewportSnapshot(chart, anchor);
+    pending = before.time ? { scope, market: marketKey(), anchor, before } : undefined;
+    unregister = pending && drawingCommandManager.registerPendingRecorder(commit, scope);
   }
 
+  const unsubscribe = controller.subscribe(({ cause }) => {
+    if (cause === "user") scheduleCommit();
+  });
+  const detach = listenForViewportInput(container, pointers, start, commit, scheduleCommit);
+  return () => {
+    disposed = true;
+    clearTimeout(timer);
+    unregister?.();
+    unsubscribe();
+    detach();
+  };
+}
+
+function listenForViewportInput(
+  container: HTMLElement,
+  pointers: Set<number>,
+  start: () => void,
+  commit: () => void,
+  scheduleCommit: () => void,
+) {
   function pointerDown(event: PointerEvent) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     commit();
@@ -120,10 +148,6 @@ export function installChartViewportHistory(
     scheduleCommit();
   }
 
-  const unregister = drawingCommandManager.registerPendingRecorder(commit);
-  const unsubscribe = controller.subscribe(({ cause }) => {
-    if (cause === "user") scheduleCommit();
-  });
   container.addEventListener("pointerdown", pointerDown, inputOptions);
   container.addEventListener("wheel", onDiscreteInput, inputOptions);
   container.addEventListener("dblclick", onDiscreteInput, inputOptions);
@@ -132,10 +156,6 @@ export function installChartViewportHistory(
   window.addEventListener("blur", onBlur);
 
   return () => {
-    disposed = true;
-    clearTimeout(timer);
-    unregister();
-    unsubscribe();
     container.removeEventListener("pointerdown", pointerDown, true);
     container.removeEventListener("wheel", onDiscreteInput, true);
     container.removeEventListener("dblclick", onDiscreteInput, true);

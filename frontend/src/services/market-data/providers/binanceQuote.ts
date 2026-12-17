@@ -13,7 +13,7 @@ export function normalizeBinanceQuote(symbol: string, frame: Record<string, unkn
       symbol, open, last, change, changePct,
       high: Number(frame.h),
       low: Number(frame.l),
-      prevClose: !mini && frame.x != null ? Number(frame.x) : undefined,
+      // A rolling ticker reference price is not the previous daily candle close.
       volume: Number(frame.v),
       timestamp: Number(frame.E) || Date.now(),
     },

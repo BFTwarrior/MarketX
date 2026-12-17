@@ -3,10 +3,11 @@ import { atom, useAtomValue, type Getter, type Setter } from "jotai";
 import { getDefaultStore } from "jotai";
 import {
   createWatchlist as createRemoteWatchlist,
-  setActiveWatchlist as setRemoteActiveWatchlist,
+  deleteWatchlist as deleteRemoteWatchlist,
   updateWatchlist as updateRemoteWatchlist,
 } from "@/services/api/resources/watchlistsApi";
 import { type SectionInsertMode, type WatchlistSectionMoveTarget } from "./watchlistLayout";
+import { OFFICIAL_DEFAULT_LIST_ID } from "./watchlistSyncCore";
 import {
   addWatchlistSectionAtom,
   moveWatchlistSectionAtom,
@@ -20,6 +21,7 @@ import {
   clearWatchlistAtom,
   copyWatchlistAtom,
   createWatchlistAtom,
+  isSymbolEditingLocked,
   removeWatchlistAtom,
   removeWatchlistSymbolAtom,
   renameWatchlistAtom,
@@ -33,21 +35,17 @@ import {
   cleanSortKey,
   cleanSortDir,
   type RemoteWatchlist,
-  remoteWatchlistToLocal,
-  EMPTY_REMOTE_LIST,
   activeList,
   persist,
 } from "./watchlistModel";
 import {
-  currentCatalogSet,
   sanitizeListsForCatalog,
   listLayoutChanged,
   syncSanitizedRemoteLayouts,
   replaceRemoteLayoutFromLocal,
 } from "./watchlistRemoteLayout";
+import { queueRemoteActiveList } from "./watchlistActiveSync";
 import {
-  officialDefaultList,
-  withBuiltInWatchlists,
   watchlistListsAtom,
   activeWatchlistIdAtom,
   watchlistSortKeyAtom,
@@ -60,6 +58,7 @@ import {
 } from "./watchlistState";
 
 export { OFFICIAL_DEFAULT_LIST_ID, DEFAULT_LIST_ID } from "./watchlistSyncCore";
+export { applyRemoteWatchlistsAtom } from "./watchlistRemoteApply";
 export type {
   SortKey, SortDir, WatchlistSection, WatchlistList, SymbolUpdate,
   AddSectionPayload, MoveSymbolPayload, MoveSectionPayload,
@@ -68,6 +67,7 @@ export { activeList, persist, updateActive } from "./watchlistModel";
 export { replaceRemoteLayoutFromLocal } from "./watchlistRemoteLayout";
 export {
   BINANCE_BTCUSDT_SYMBOL_ID,
+  OFFICIAL_DEFAULT_PAIRS,
   getWatchlistDisplayName,
   watchlistListsAtom,
   refreshPublicSpotWatchlistsAtom,
@@ -120,7 +120,10 @@ export async function createRemoteListFromLocal(
 ): Promise<void> {
   const remote = await createRemoteWatchlist(name);
   const synced = await replaceLocalListWithRemote(get, set, localId, remote);
-  if (!synced) return;
+  if (!synced) {
+    await deleteRemoteWatchlist(remote.id);
+    return;
+  }
   await replaceRemoteLayoutFromLocal(synced);
   if (synced.sortKey !== "symbol" || synced.sortDir !== "asc") {
     await updateRemoteWatchlist(synced.id, {
@@ -129,81 +132,9 @@ export async function createRemoteListFromLocal(
     });
   }
   if (get(activeWatchlistIdAtom) === synced.id) {
-    await setRemoteActiveWatchlist(synced.id);
+    queueRemoteActiveList(get, set, synced.id);
   }
 }
-
-/**
- * Replaces local state with the list layout the server just pushed.
- *
- * Payload is untrusted: entries missing an `id` or `name` are dropped rather
- * than throwing, and ordering follows the server's `position` field. Symbols
- * unknown to the current catalog are then stripped, because rendering them
- * would produce permanently empty rows.
- *
- * An empty remote payload becomes one empty list instead of an empty array —
- * the sidebar needs at least one drop target.
- */
-export const applyRemoteWatchlistsAtom = atom(
-  null,
-  (get, set, payload: unknown) => {
-    if (!Array.isArray(payload)) return;
-
-    const remoteLists = payload
-      .filter((item): item is RemoteWatchlist => {
-        return (
-          Boolean(item) &&
-          typeof item === "object" &&
-          typeof (item as RemoteWatchlist).id === "string" &&
-          typeof (item as RemoteWatchlist).name === "string"
-        );
-      })
-      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-      .map((item) => remoteWatchlistToLocal(item));
-
-    const rawLists = remoteLists.length
-      ? remoteLists
-      : [EMPTY_REMOTE_LIST];
-    const catalogSymbols = currentCatalogSet();
-    const userLists = catalogSymbols.size
-      ? sanitizeListsForCatalog(rawLists, catalogSymbols)
-      : rawLists;
-    const official = officialDefaultList();
-    const lists = withBuiltInWatchlists(userLists, official);
-
-    const previousActiveId = get(activeWatchlistIdAtom);
-    const remoteActive = payload.find(
-      (item): item is RemoteWatchlist =>
-        Boolean(item) &&
-        typeof item === "object" &&
-        (item as RemoteWatchlist).active === true &&
-        typeof (item as RemoteWatchlist).id === "string",
-    );
-    const requestedActiveId = remoteActive?.id ?? previousActiveId;
-    const requestedActiveList = lists.find(
-      (list) => list.id === requestedActiveId,
-    );
-    const activeId =
-      official && !requestedActiveList?.symbols.length
-        ? official.id
-        : requestedActiveList?.id ?? lists[0].id;
-    set(watchlistListsAtom, lists);
-    set(activeWatchlistIdAtom, activeId);
-    const nextActiveList = activeList(lists, activeId);
-    set(watchlistSortKeyAtom, nextActiveList.sortKey);
-    set(watchlistSortDirAtom, nextActiveList.sortDir);
-    persist(lists, activeId);
-    if (catalogSymbols.size) {
-      syncSanitizedRemoteLayouts(
-        get,
-        set,
-        rawLists,
-        lists,
-        "sanitize remote watchlist symbols",
-      );
-    }
-  },
-);
 
 /**
  * Drops watchlist symbols that the catalog no longer knows about.
@@ -273,6 +204,7 @@ export {
   clearWatchlistAtom,
   copyWatchlistAtom,
   createWatchlistAtom,
+  isSymbolEditingLocked,
   removeWatchlistAtom,
   removeWatchlistSymbolAtom,
   renameWatchlistAtom,

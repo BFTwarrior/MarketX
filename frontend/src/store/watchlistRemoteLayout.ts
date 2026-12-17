@@ -1,19 +1,14 @@
 "use client";
 import { type Getter, type Setter } from "jotai";
 import { replaceWatchlistLayout as replaceRemoteWatchlistLayout } from "@/services/api/resources/watchlistsApi";
-import { getAllMarketSymbols } from "@/services/market-data/symbols";
 import { legacySymbolAliases } from "@/services/market-data/symbolAliases";
-import { sanitizeListForCatalog } from "./watchlistLayout";
+import { sanitizeListForCatalog } from "./watchlistCatalog";
 import { WatchlistSyncQueue } from "./watchlistSyncQueue";
 import { createRemoteWatchlistLayoutPayload } from "./watchlistPersistence";
 import { isServerWatchlistId, runRemoteSync } from "./watchlistSyncCore";
 import { type WatchlistList } from "./watchlistModel";
 
 const remoteLayoutSyncQueue = new WatchlistSyncQueue();
-
-export function currentCatalogSet(): Set<string> {
-  return new Set(getAllMarketSymbols().map((symbol) => symbol.id.toUpperCase()));
-}
 
 export function sanitizeListsForCatalog(
   lists: WatchlistList[],

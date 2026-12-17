@@ -1,6 +1,6 @@
 "use client";
 import { atom } from "jotai";
-import { setActiveWatchlist as setRemoteActiveWatchlist } from "@/services/api/resources/watchlistsApi";
+import { queueRemoteActiveList } from "./watchlistActiveSync";
 import {
   getAllMarketSymbols,
   getMarketSymbol,
@@ -26,8 +26,116 @@ import {
 } from "./watchlistModel";
 import { replaceRemoteLayoutFromLocal } from "./watchlistRemoteLayout";
 
-/** The single symbol the official default list is seeded with. */
+/** Existence of this symbol gates the development-only official default. */
 export const BINANCE_BTCUSDT_SYMBOL_ID = "BINANCE:BTCUSDT";
+/**
+ * Popular pairs shown in the official default list, six per exchange.
+ *
+ * The ids follow each exchange's own naming (OKX separates base and quote with
+ * a dash). Symbols the catalog does not know yet are skipped at seed time and
+ * appear on the next refresh once their exchange catalog has loaded.
+ */
+export const OFFICIAL_DEFAULT_PAIRS: Readonly<Record<PublicSpotProvider, readonly string[]>> = {
+  binance: ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "BNBUSDT"],
+  okx: ["BTC-USDT", "ETH-USDT", "SOL-USDT", "XRP-USDT", "DOGE-USDT", "BNB-USDT"],
+  bybit: ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "BNBUSDT"],
+  bitget: ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "BNBUSDT"],
+  gate: ["BTC_USDT", "ETH_USDT", "SOL_USDT", "XRP_USDT", "DOGE_USDT", "BNB_USDT"],
+};
+
+/**
+ * Exchanges that get a built-in list and a heading in the official default.
+ *
+ * Bybit is omitted: its public API is region-blocked on this network, so its
+ * section could never show a price. Gate replaces it.
+ */
+const PUBLIC_SPOT_EXCHANGES: ReadonlyArray<{
+  provider: PublicSpotProvider;
+  name: string;
+}> = [
+  { provider: "binance", name: "Binance" },
+  { provider: "okx", name: "OKX" },
+  { provider: "bitget", name: "Bitget" },
+  { provider: "gate", name: "Gate" },
+];
+const PUBLIC_SPOT_WATCHLIST_IDS = new Set(
+  PUBLIC_SPOT_EXCHANGES.map(({ provider }) => "builtin:" + provider + "-spot"),
+);
+
+interface OfficialDefaultShape {
+  symbols: string[];
+  sections: WatchlistList["sections"];
+}
+
+/**
+ * Builds the official default's symbols and one heading per exchange.
+ *
+ * Each exchange heading is anchored at the number of symbols before its group,
+ * so the projection renders "Binance" above the six Binance pairs, then "OKX"
+ * above the OKX pairs, and so on. An exchange whose catalog is unavailable
+ * (Bybit is region-blocked on some networks) contributes no heading instead of
+ * an empty one.
+ */
+function officialDefaultShape(): OfficialDefaultShape {
+  const symbols: string[] = [];
+  const sections: WatchlistList["sections"] = [];
+  for (const { provider, name } of PUBLIC_SPOT_EXCHANGES) {
+    const start = symbols.length;
+    for (const pair of OFFICIAL_DEFAULT_PAIRS[provider]) {
+      const id = `${provider.toUpperCase()}:${pair}`;
+      if (!getMarketSymbol(id)) continue;
+      if (!symbols.includes(id)) symbols.push(id);
+    }
+    if (symbols.length > start) {
+      sections.push({
+        id: `official-section-${provider}`,
+        title: name,
+        index: start,
+      });
+    }
+  }
+  return { symbols, sections };
+}
+
+function sameOfficialShape(
+  list: WatchlistList,
+  shape: OfficialDefaultShape,
+): boolean {
+  return (
+    list.symbols.length === shape.symbols.length &&
+    list.symbols.every((symbol, index) => symbol === shape.symbols[index]) &&
+    list.sections.length === shape.sections.length &&
+    list.sections.every(
+      (section, index) =>
+        section.title === shape.sections[index]?.title &&
+        section.index === shape.sections[index]?.index,
+    )
+  );
+}
+
+/**
+ * Returns the official default list, re-seeding it only while untouched.
+ *
+ * Called from the catalog refresh and the remote-layout apply path. When the
+ * user has added or removed a pair the existing list wins, so a later refresh
+ * cannot resurrect removed rows or drop added ones.
+ */
+export const reconciledOfficialListAtom = atom(
+  null,
+  (get, set, lists: WatchlistList[]): WatchlistList | null => {
+    const existing = lists.find((list) => list.id === OFFICIAL_DEFAULT_LIST_ID);
+    // Snapshot before recomputing, since the new seed replaces it below.
+    const previousShape = get(officialSeedShapeAtom);
+    const seeded = officialDefaultList();
+    set(officialSeedShapeAtom, seeded ? officialDefaultShape() : null);
+    if (!seeded) return existing ?? null;
+    if (!existing) return seeded;
+    const untouched =
+      previousShape !== null && sameOfficialShape(existing, previousShape);
+    return untouched ? seeded : existing;
+  },
+);
+
 
 /**
  * Builds the seeded list used for local development only, or `null` outside it.
@@ -46,30 +154,18 @@ export function officialDefaultList(): WatchlistList | null {
   ) {
     return null;
   }
+  const shape = officialDefaultShape();
   return {
     id: OFFICIAL_DEFAULT_LIST_ID,
     name: "官方默认",
-    symbols: [BINANCE_BTCUSDT_SYMBOL_ID],
-    sections: [],
+    symbols: shape.symbols,
+    sections: shape.sections,
     shared: false,
     sortKey: "symbol",
     sortDir: "asc",
     builtIn: true,
   };
 }
-
-const PUBLIC_SPOT_EXCHANGES: ReadonlyArray<{
-  provider: PublicSpotProvider;
-  name: string;
-}> = [
-  { provider: "binance", name: "Binance" },
-  { provider: "okx", name: "OKX" },
-  { provider: "bybit", name: "Bybit" },
-  { provider: "bitget", name: "Bitget" },
-];
-const PUBLIC_SPOT_WATCHLIST_IDS = new Set(
-  PUBLIC_SPOT_EXCHANGES.map(({ provider }) => "builtin:" + provider + "-spot"),
-);
 
 function publicSpotWatchlists(): WatchlistList[] {
   const symbols = getAllMarketSymbols();
@@ -88,9 +184,16 @@ function publicSpotWatchlists(): WatchlistList[] {
   }));
 }
 
+/**
+ * Built-in lists followed by the user's own lists.
+ *
+ * `official` defaults to a freshly seeded official default; callers that hold a
+ * reconciled one (the catalog refresh, the remote-layout apply) pass it in so a
+ * user-edited list is not re-seeded.
+ */
 export function withBuiltInWatchlists(
   userLists: WatchlistList[],
-  official = officialDefaultList(),
+  official: WatchlistList | null = officialDefaultList(),
 ): WatchlistList[] {
   return [
     ...(official ? [official] : []),
@@ -128,13 +231,48 @@ const INITIAL_ACTIVE_WATCHLIST_ID =
   INITIAL_WATCHLISTS.find((list) => list.id === OFFICIAL_DEFAULT_LIST_ID)?.id ??
   DEFAULT_LIST_ID;
 
+/**
+ * Snapshot of the shape the very first official default was seeded with.
+ *
+ * `officialSeedShapeAtom` starts from this value so the initial list counts as
+ * untouched: a later catalog refresh is then allowed to expand it. Without it
+ * the first refresh would see "no snapshot" and treat the seeded list as a
+ * user edit, freezing it at whatever the catalog knew at module init.
+ */
+const INITIAL_OFFICIAL_SHAPE: OfficialDefaultShape | null =
+  INITIAL_WATCHLISTS.some((list) => list.id === OFFICIAL_DEFAULT_LIST_ID)
+    ? {
+        symbols:
+          INITIAL_WATCHLISTS.find((list) => list.id === OFFICIAL_DEFAULT_LIST_ID)
+            ?.symbols ?? [],
+        sections:
+          INITIAL_WATCHLISTS.find((list) => list.id === OFFICIAL_DEFAULT_LIST_ID)
+            ?.sections ?? [],
+      }
+    : null;
+
 /** All watchlist lists owned by the user, in sidebar order. */
 export const watchlistListsAtom = atom<WatchlistList[]>(INITIAL_WATCHLISTS);
+
+/**
+ * Last shape the official default was seeded with, per store.
+ *
+ * The seed is computed from whatever catalog is loaded at the time, so it grows
+ * as exchange catalogs arrive. Comparing the live list against this snapshot
+ * tells us whether the user has edited it: only an untouched list is re-seeded,
+ * otherwise their additions and removals would be silently discarded. Keeping
+ * it as an atom (rather than a module variable) gives every jotai store its own
+ * snapshot, so tests, HMR and extra windows cannot observe each other's state.
+ */
+const officialSeedShapeAtom = atom<OfficialDefaultShape | null>(
+  INITIAL_OFFICIAL_SHAPE,
+);
 
 /** Refreshes built-in exchange lists after the public instrument catalogs load. */
 export const refreshPublicSpotWatchlistsAtom = atom(null, (get, set) => {
   const previous = get(watchlistListsAtom);
-  const next = withBuiltInWatchlists(previous);
+  const official = set(reconciledOfficialListAtom, previous);
+  const next = withBuiltInWatchlists(previous, official);
   const unchanged =
     previous.length === next.length &&
     next.every((list, index) => {
@@ -237,10 +375,7 @@ export const setActiveWatchlistAtom = atom(null, (get, set, listId: string) => {
   set(watchlistSortDirAtom, nextList.sortDir);
   persist(lists, nextActive);
 
-  runRemoteSync(get, set, "set active list", async () => {
-    if (!isServerWatchlistId(nextActive)) return;
-    await setRemoteActiveWatchlist(nextActive);
-  });
+  queueRemoteActiveList(get, set, nextActive);
 });
 
 /**

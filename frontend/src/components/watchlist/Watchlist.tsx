@@ -1,8 +1,10 @@
 "use client";
-import { useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { getMarketDataState, marketQuoteAtom } from "@/store/marketDataStore";
 import { getAlertState } from "@/store/alertStore";
+import { unavailableExchangesAtom } from "@/store/marketSymbolStore";
+import { isSymbolEditingLocked } from "@/store/watchlistStore";
 import { useReplayClientProjection } from "@/store/replayClientStore";
 import { setAlertCenterAtom } from "@/store/uiStore";
 import { reportFrontendError } from "@/services/feedback/errorReporter";
@@ -13,6 +15,11 @@ import { SectionRow, WatchlistGroupRow, WatchRow } from "./watchlistRows";
 import { WatchlistSymbolDetails } from "./WatchlistSymbolDetails";
 import { useWatchlistView, type WatchlistView } from "./useWatchlistView";
 import { WatchlistToolbar, WatchlistHeader } from "./WatchlistToolbar";
+
+const AdvancedWatchlistView = lazy(async () => {
+  const module = await import("./AdvancedWatchlistView");
+  return { default: module.AdvancedWatchlistView };
+});
 
 function useRowMenu() {
   const replayActive = Boolean(useReplayClientProjection().snapshot);
@@ -76,6 +83,32 @@ function VisibleRows({ view, onRowContext }: {
     visibleColumns, gridTemplate, symbolDisplay } = view.display;
   const { dropTarget, dragState, startSymbolDrag } = view.drag;
   const { canDragSymbols, onRowClick, actions: { onRemove } } = view;
+  const unavailable = useAtomValue(unavailableExchangesAtom);
+  // Exchange headings whose catalog could not be reached, so a group with no
+  // rows explains itself instead of looking like a bug.
+  const unavailableSectionIds = new Set(
+    unavailable.length === 0
+      ? []
+      : rowsToRender.flatMap((row, position) => {
+          if (row.kind !== "section") return [];
+          const title = row.section.title.toLowerCase();
+          if (!unavailable.some((provider: string) => title.includes(provider))) return [];
+          const nextSection = rowsToRender
+            .slice(position + 1)
+            .find((candidate) => candidate.kind === "section");
+          const end =
+            nextSection?.kind === "section"
+              ? nextSection.section.index
+              : Number.POSITIVE_INFINITY;
+          const hasRows = rowsToRender.some(
+            (candidate) =>
+              candidate.kind === "symbol" &&
+              candidate.index >= row.section.index &&
+              candidate.index < end,
+          );
+          return hasRows ? [] : [row.section.id];
+        }),
+  );
   return rowsToRender.map((row) => {
     if (row.kind === "group") {
       return (
@@ -92,7 +125,14 @@ function VisibleRows({ view, onRowContext }: {
       );
     }
     if (row.kind === "section") {
-      return <VisibleSection key={`section-${row.section.id}`} section={row.section} view={view} />;
+      return (
+        <VisibleSection
+          key={`section-${row.section.id}`}
+          section={row.section}
+          view={view}
+          unavailable={unavailableSectionIds.has(row.section.id)}
+        />
+      );
     }
 
     return (
@@ -100,7 +140,7 @@ function VisibleRows({ view, onRowContext }: {
         key={row.ticker}
         ticker={row.ticker}
         active={row.ticker === activeSymbol}
-        readOnly={Boolean(activeList.builtIn)}
+        readOnly={isSymbolEditingLocked(activeList)}
         onSelect={onRowClick}
         onRemove={onRemove}
         onContextMenu={onRowContext}
@@ -130,6 +170,8 @@ function VisibleRows({ view, onRowContext }: {
 
 export function Watchlist() {
   const view = useWatchlistView();
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const { onRowClick } = view;
   const { activeSymbol, language, activeSessionStatus, activeList } = view.list;
   const { detailsCollapsed, setDetailsCollapsed } = view.display;
   const { dragState, dragGhostRef } = view.drag;
@@ -141,7 +183,7 @@ export function Watchlist() {
 
   return (
     <div className="flex h-full min-w-[300px] flex-col bg-terminal-panel">
-      <WatchlistToolbar view={view} />
+      <WatchlistToolbar view={view} advancedOpen={advancedOpen} onToggleAdvanced={() => setAdvancedOpen(previous => !previous)} />
       <WatchlistHeader view={view} />
       <div
         ref={watchlistBodyRef}
@@ -194,18 +236,28 @@ export function Watchlist() {
           onRemove={onRemove}
           onCreateAlert={onCreateAlert}
           disableAlertCreation={replayActive || !menuQuote || !Number.isFinite(menuQuote.last) || menuQuote.last <= 0}
-          disableSymbolRemoval={Boolean(activeList.builtIn)}
+          disableSymbolRemoval={isSymbolEditingLocked(activeList)}
         />
       )}
       {dialog}
+      {advancedOpen && (
+        <Suspense fallback={null}>
+          <AdvancedWatchlistView
+            open
+            onClose={() => setAdvancedOpen(false)}
+            onSelectSymbol={onRowClick}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
 
 
-function VisibleSection({ section, view }: {
+function VisibleSection({ section, view, unavailable = false }: {
   section: WatchlistView["list"]["sections"][number];
   view: WatchlistView;
+  unavailable?: boolean;
 }) {
   const { collapsedSections, setCollapsedSections } = view.display;
   const { dropTarget, dragState, startSectionDrag, consumeSuppressedClick } = view.drag;
@@ -248,6 +300,7 @@ function VisibleSection({ section, view }: {
       onRemove={() => removeSection(section.id)}
       onPointerDown={(e) => startSectionDrag(e, section)}
       consumeSuppressedClick={consumeSuppressedClick}
+      unavailable={unavailable}
     />
   );
 }

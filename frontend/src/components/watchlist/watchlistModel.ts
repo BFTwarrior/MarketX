@@ -76,10 +76,19 @@ export function priceParts(
   return pip && prec >= 1 ? [s.slice(0, -1), s.slice(-1)] : [s, ""];
 }
 
-/** Strips venue prefix (`BINANCE:BTCUSDT` -> `BTCUSDT`) for compact row display. */
+/**
+ * Strips the venue prefix (`BINANCE:BTCUSDT` -> `BTCUSDT`) and the separator
+ * exchanges put between base and quote (`OKX:BTC-USDT` -> `BTCUSDT`), matching
+ * TradingView's compact row label.
+ */
+/**
+ * Exchange-native id ("OKX:BTC-USDT", "GATE:BTC_USDT") → the compact ticker
+ * TradingView shows: no exchange prefix, no separator between base and quote.
+ */
 export function formatWatchlistTicker(ticker: string): string {
   const stripped = ticker.replace(/^[A-Za-z0-9._-]+:/, "");
-  return stripped || ticker;
+  const compact = stripped.replace(/[-_]/g, "");
+  return compact || ticker;
 }
 
 /** Formats volume compactly (K / M / B) for the watchlist symbol details card. */
