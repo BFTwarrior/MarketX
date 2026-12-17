@@ -34,17 +34,13 @@ export { CopyRoutingPanel };
 
 type WorkspaceTab = "positions" | "copy" | "activity";
 
-export function TradeWorkspace() {
-  const { language } = useI18n();
-  const copy = getTradeWorkspaceCopy(language);
-  const [tab, setTab] = useState<WorkspaceTab>("positions");
+function useWorkspaceMetrics() {
   const equity = useAtomValue(equityAtom);
   const startingEquity = useAtomValue(startingEquityAtom);
   const positions = useAtomValue(positionsAtom);
   const executionMode = useAtomValue(executionModeAtom);
   const mt5Account = useAtomValue(mt5AccountAtom);
   const mt5Positions = useAtomValue(mt5PositionsAtom);
-  const selectedExecutionAccount = useAtomValue(selectedExecutionAccountAtom);
 
   const openPnl =
     executionMode === "mt5"
@@ -58,6 +54,16 @@ export function TradeWorkspace() {
     executionMode === "simulator" && startingEquity > 0
       ? ((activeEquity - startingEquity) / startingEquity) * 100
       : undefined;
+
+  return { equity: activeEquity, openPnl, accountReturn, executionMode };
+}
+
+export function TradeWorkspace() {
+  const { language } = useI18n();
+  const copy = getTradeWorkspaceCopy(language);
+  const [tab, setTab] = useState<WorkspaceTab>("positions");
+  const { equity: activeEquity, openPnl, accountReturn, executionMode } = useWorkspaceMetrics();
+  const selectedExecutionAccount = useAtomValue(selectedExecutionAccountAtom);
 
   return (
     <main

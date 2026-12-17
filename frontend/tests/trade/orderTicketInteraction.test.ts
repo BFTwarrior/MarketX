@@ -106,6 +106,9 @@ function loadTicketRuntime() {
     onCancel: () => void; onConfirm: () => void;
   }> }>("LiveOrderConfirmDialog.tsx", load);
   stubs["./LiveOrderConfirmDialog"] = confirm;
+  stubs["./useOrderTicketDraft"] = compile("./useOrderTicketDraft.ts", load);
+  stubs["./useTicketPreview"] = compile("./useTicketPreview.ts", load);
+  stubs["./useOrderTicket"] = compile("./useOrderTicket.ts", load);
   const ticket = compile<{ OrderTicket: ComponentType }>("OrderTicket.tsx", load);
   return { ...ticket, ...confirm };
 }
