@@ -1,14 +1,7 @@
 "use client";
 
-/**
- * Write paths for the floating drawing toolbar: the single-object patch, the
- * four bulk colour / fill writes with their undo labels, the template actions,
- * clipboard copy, z-order, visibility, lock and remove.
- */
 import { useI18n } from "@/hooks/useI18n";
 import { useSetAtom } from "jotai";
-import { type Drawing } from "@/types";
-import type { DrawingTemplate } from "@/types/drawing";
 import {
   updateDrawingAtom,
   duplicateDrawingAtom,
@@ -20,18 +13,16 @@ import {
   applyTemplateAtom,
   deleteTemplateAtom,
 } from "@/store/chartStore";
-import { getDrawingSettingsSchema } from "../settings/drawingSettingsSchema";
-import { reportFrontendError } from "@/services/feedback/errorReporter";
-import { drawingClipboard } from "../history/ClipboardManager";
 import type { useDrawingBulkActions } from "../bulk/useDrawingBulkActions";
+import type { DrawingTemplate } from "@/types/drawing";
+import type { Drawing } from "@/types";
+import { createDrawingToolbarWriteActions } from "./drawingToolbarWriteActions";
 import type { DrawingToolbarTarget } from "./drawingToolbarSelection";
 
 type DrawingBulkActions = ReturnType<typeof useDrawingBulkActions>;
 
 export interface DrawingToolbarActionsInput {
-  /** Resolved selection; null when the toolbar renders nothing. */
   target: DrawingToolbarTarget | null;
-  /** The toolbar's single bulk-action instance, owned by the composing root. */
   bulk: DrawingBulkActions;
 }
 
@@ -55,15 +46,9 @@ export interface DrawingToolbarActions {
   remove: () => void;
 }
 
-/**
- * Returns the toolbar's write callbacks. The composing root calls this before
- * its early return, so `target` may be null: a callback then does nothing,
- * which is the same as its button being absent from the rendered toolbar.
- */
-export function useDrawingToolbarActions({
-  target,
-  bulk,
-}: DrawingToolbarActionsInput): DrawingToolbarActions {
+export function useDrawingToolbarActions(
+  input: DrawingToolbarActionsInput,
+): DrawingToolbarActions {
   const { t } = useI18n();
   const updateDrawing = useSetAtom(updateDrawingAtom);
   const duplicateDrawing = useSetAtom(duplicateDrawingAtom);
@@ -74,127 +59,20 @@ export function useDrawingToolbarActions({
   const saveTemplate = useSetAtom(saveTemplateAtom);
   const applyTemplate = useSetAtom(applyTemplateAtom);
   const deleteTemplate = useSetAtom(deleteTemplateAtom);
-
-  const patch = (p: Partial<Drawing>) => {
-    if (!target) return;
-    updateDrawing({ id: target.drawing.id, patch: p });
+  const commands = {
+    updateDrawing,
+    duplicateDrawing,
+    setBringToFront,
+    setSendToBack,
+    setBringForward,
+    setSendBackward,
+    saveTemplate,
+    applyTemplate,
+    deleteTemplate,
   };
-
-  const applyPrimaryColor = (color: string) => {
-    if (!target) return;
-    const { actionScope, actionTargets } = target;
-    bulk.applyPatch(
-      actionScope,
-      (item) => {
-        const settings = getDrawingSettingsSchema(item.tool);
-        if (settings.profile === "text") return { color, textColor: color };
-        // User reference: changing the line color leaves the text color intact.
-        return settings.hasFeature("text") && !item.textColor
-          ? { color, textColor: item.color }
-          : { color };
-      },
-      actionTargets.length > 1 ? "Change Drawing Colors" : "Change Drawing Color",
-    );
-  };
-  const applyTextColor = (color: string) => {
-    if (!target) return;
-    bulk.applyPatch(
-      target.actionScope,
-      () => ({ textColor: color }),
-      "Change Drawing Text Color",
-    );
-  };
-  const applyFillColor = (color: string | null) => {
-    if (!target) return;
-    const { actionScope, fillTargets } = target;
-    bulk.applyPatch(
-      actionScope,
-      (item) => getDrawingSettingsSchema(item.tool).hasFeature("fill")
-        ? { fillColor: color ?? undefined }
-        : null,
-      fillTargets.length > 1 ? "Change Fill Colors" : "Change Fill Color",
-    );
-  };
-  const applyFillOpacity = (opacity: number) => {
-    if (!target) return;
-    const { actionScope, fillTargets } = target;
-    bulk.applyPatch(
-      actionScope,
-      (item) => getDrawingSettingsSchema(item.tool).hasFeature("fill")
-        ? { opacity }
-        : null,
-      fillTargets.length > 1 ? "Change Fill Opacities" : "Change Fill Opacity",
-    );
-  };
-
-  const applyTemplateToSelection = (template: DrawingTemplate) => {
-    if (!target) return;
-    applyTemplate({ id: target.drawing.id, template });
-  };
-  const saveTemplateForSelection = (name: string) => {
-    if (!target) return;
-    saveTemplate({ id: target.drawing.id, name });
-  };
-  const deleteTemplateFromFamily = (template: DrawingTemplate) => {
-    deleteTemplate({ name: template.name, family: template.family });
-  };
-
-  const copy = () => {
-    if (!target) return;
-    void drawingClipboard.copy([target.drawing]).catch(error => {
-      reportFrontendError(error, { title: t("chartParity.copyFailed"), logPrefix: "Drawing copy" });
-    });
-  };
-  const duplicate = () => {
-    if (!target) return;
-    duplicateDrawing(target.drawing.id);
-  };
-  const bringToFront = () => {
-    if (!target) return;
-    setBringToFront(target.drawing.id);
-  };
-  const sendToBack = () => {
-    if (!target) return;
-    setSendToBack(target.drawing.id);
-  };
-  const bringForward = () => {
-    if (!target) return;
-    setBringForward(target.drawing.id);
-  };
-  const sendBackward = () => {
-    if (!target) return;
-    setSendBackward(target.drawing.id);
-  };
-  const toggleVisibility = () => {
-    if (!target) return;
-    bulk.toggleVisibility(target.actionScope);
-  };
-  const toggleLock = () => {
-    if (!target) return;
-    bulk.toggleLock(target.actionScope);
-  };
-  const remove = () => {
-    if (!target) return;
-    bulk.remove(target.actionScope);
-  };
-
-  return {
-    patch,
-    applyPrimaryColor,
-    applyTextColor,
-    applyFillColor,
-    applyFillOpacity,
-    applyTemplate: applyTemplateToSelection,
-    saveTemplate: saveTemplateForSelection,
-    deleteTemplate: deleteTemplateFromFamily,
-    copy,
-    duplicate,
-    bringToFront,
-    sendToBack,
-    bringForward,
-    sendBackward,
-    toggleVisibility,
-    toggleLock,
-    remove,
-  };
+  return createDrawingToolbarWriteActions(
+    input,
+    commands,
+    () => t("chartParity.copyFailed"),
+  );
 }

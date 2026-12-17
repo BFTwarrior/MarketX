@@ -1,22 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import type { RefObject } from "react";
 import type { UTCTimestamp } from "lightweight-charts";
 import type { Drawing, Point } from "@/types";
 import type { ChartCtx } from "../ChartContext";
 import type { DrawingToolPreferences } from "./settings/drawingToolPreferences";
 import { resolveDrawingCreationDefaults } from "./settings/drawingToolPreferences";
-import {
-  TextEditSession,
-  type TextEditOutcome,
-} from "./interaction/TextEditSession";
+import { TextEditSession } from "./interaction/TextEditSession";
 import {
   CreateDrawingCommand,
   PropertyChangeCommand,
 } from "./history/CommandManager";
 import { uid } from "@/utils/id";
 import { getDrawingToolManifestEntry } from "@/types/drawingToolManifest";
+import { useDrawingTextEditorSession } from "./useDrawingTextEditorSession";
 
 export type DrawingTextEditSession = TextEditSession | null;
 
@@ -36,72 +34,30 @@ export type DrawingTextEditorOptions = {
   toY: (price: number) => number | null;
 };
 
-export function useDrawingTextEditor({
-  ctx,
-  canvasRef,
-  stateRef,
-  drawingToolPreferences,
-  symbol,
-  addDrawing,
-  removeDrawing,
-  updateDrawing,
-  setEditingDrawing,
-  execute,
-  scheduleRedraw,
-  toX,
-  toY,
-}: DrawingTextEditorOptions) {
-  const [textEditSession, setTextEditSession] = useState<TextEditSession | null>(null);
-  const textEditSessionRef = useRef(textEditSession);
-  textEditSessionRef.current = textEditSession;
-
-  const applyTextEditOutcome = useCallback(
-    (outcome: TextEditOutcome) => {
-      if (outcome.kind === "create") {
-        removeDrawing(outcome.placeholderId);
-        execute(new CreateDrawingCommand(addDrawing, removeDrawing, outcome.drawing));
-      } else if (outcome.kind === "update") {
-        execute(
-          new PropertyChangeCommand(
-            updateDrawing,
-            outcome.drawingId,
-            { text: outcome.newText },
-            { text: outcome.oldText },
-          ),
-        );
-      } else if (outcome.kind === "cancel-create") {
-        removeDrawing(outcome.placeholderId);
-      }
-      setTextEditSession(null);
-      scheduleRedraw();
-    },
-    [addDrawing, execute, removeDrawing, scheduleRedraw, updateDrawing],
-  );
-
-  const commitTextEdit = useCallback(() => {
-    const session = textEditSessionRef.current;
-    if (!session) return false;
-    applyTextEditOutcome(session.finish(session.draftText, false));
-    return true;
-  }, [applyTextEditOutcome]);
-  const commitTextEditRef = useRef(commitTextEdit);
-  commitTextEditRef.current = commitTextEdit;
-
-  const previousSymbolRef = useRef(symbol);
-  useEffect(() => {
-    if (previousSymbolRef.current !== symbol && textEditSessionRef.current) {
-      applyTextEditOutcome(textEditSessionRef.current.cancel());
-    }
-    previousSymbolRef.current = symbol;
-  }, [applyTextEditOutcome, symbol]);
-
-  useEffect(
-    () => () => {
-      const session = textEditSessionRef.current;
-      if (session?.editorKind === "standalone") removeDrawing(session.drawingId);
-    },
-    [removeDrawing],
-  );
+export function useDrawingTextEditor(options: DrawingTextEditorOptions) {
+  const {
+    ctx,
+    canvasRef,
+    stateRef,
+    drawingToolPreferences,
+    symbol,
+    addDrawing,
+    removeDrawing,
+    updateDrawing,
+    setEditingDrawing,
+    execute,
+    scheduleRedraw,
+    toX,
+    toY,
+  } = options;
+  const session = useDrawingTextEditorSession({
+    symbol,
+    addDrawing,
+    removeDrawing,
+    updateDrawing,
+    execute,
+    scheduleRedraw,
+  });
 
   const handleTextPlace = useCallback(
     (tool: Drawing["tool"], point: Point, color: string) => {
@@ -121,9 +77,9 @@ export function useDrawingTextEditor({
         text: "",
       } as Drawing;
       addDrawing(drawing);
-      setTextEditSession(TextEditSession.standalone(drawing, { x, y }));
+      session.setTextEditSession(TextEditSession.standalone(drawing, { x, y }));
     },
-    [addDrawing, canvasRef, ctx, drawingToolPreferences.toolDefaults],
+    [addDrawing, canvasRef, ctx, drawingToolPreferences.toolDefaults, session.setTextEditSession],
   );
 
   const openDrawingSettings = useCallback((id: string) => {
@@ -139,7 +95,7 @@ export function useDrawingTextEditor({
       const x = point ? toX(point.time) : null;
       const y = point ? toY(point.price) : null;
       if (x != null && y != null) {
-        setTextEditSession(
+        session.setTextEditSession(
           drawing.tool === "callout"
             ? TextEditSession.attached(drawing, "shape-center")
             : TextEditSession.edit(drawing, { x, y }),
@@ -148,7 +104,7 @@ export function useDrawingTextEditor({
       }
     }
     setEditingDrawing(id);
-  }, [setEditingDrawing, setTextEditSession, stateRef, toX, toY]);
+  }, [setEditingDrawing, session.setTextEditSession, stateRef, toX, toY]);
 
   const handleToolbarTextEdit = useCallback((drawingId: string) => {
     const drawing = stateRef.current.drawings.find((item) => item.id === drawingId);
@@ -157,26 +113,23 @@ export function useDrawingTextEditor({
     const x = point ? toX(point.time) : null;
     const y = point ? toY(point.price) : null;
     if (drawing.tool === "callout") {
-      setTextEditSession(TextEditSession.attached(drawing, "shape-center"));
+      session.setTextEditSession(TextEditSession.attached(drawing, "shape-center"));
       return;
     }
     if (drawing.tool === "text" || drawing.tool === "note" || drawing.tool === "comment") {
-      if (x != null && y != null) setTextEditSession(TextEditSession.edit(drawing, { x, y }));
+      if (x != null && y != null) {
+        session.setTextEditSession(TextEditSession.edit(drawing, { x, y }));
+      }
       return;
     }
     const entry = getDrawingToolManifestEntry(drawing.tool);
     const editorKind = entry.selectionTextEditor ??
       (entry.styleFamily === "shape" ? "shape-center" : null);
-    if (editorKind) setTextEditSession(TextEditSession.attached(drawing, editorKind));
-  }, [setTextEditSession, stateRef, toX, toY]);
+    if (editorKind) session.setTextEditSession(TextEditSession.attached(drawing, editorKind));
+  }, [session.setTextEditSession, stateRef, toX, toY]);
 
   return {
-    textEditSession,
-    setTextEditSession,
-    textEditSessionRef,
-    applyTextEditOutcome,
-    commitTextEdit,
-    commitTextEditRef,
+    ...session,
     handleTextPlace,
     openDrawingSettings,
     handleToolbarTextEdit,

@@ -77,20 +77,28 @@ export interface DrawingToolbarTarget {
   hidden: boolean;
 }
 
-/** Resolves the toolbar's target; `null` when nothing is selected or hovered. */
-export function resolveDrawingToolbarTarget(
-  input: DrawingToolbarSelectionInput,
-): DrawingToolbarTarget | null {
-  const { drawings, selectedId, selectedIds, hoveredDrawingId, templates } = input;
-
+function resolveDrawingTargets(input: DrawingToolbarSelectionInput) {
+  const { drawings, selectedId, selectedIds, hoveredDrawingId } = input;
   const selectedDrawings = drawings.filter((item) => selectedIds.has(item.id));
   const drawing = drawings.find((item) => item.id === selectedId)
     ?? selectedDrawings[0]
     ?? drawings.find((item) => item.id === hoveredDrawingId)
     ?? null;
-  const multipleSelected = selectedDrawings.length > 1;
-  const selectionKey = drawingToolbarSelectionKey(selectedIds);
+  return {
+    selectedDrawings,
+    drawing,
+    multipleSelected: selectedDrawings.length > 1,
+    selectionKey: drawingToolbarSelectionKey(selectedIds),
+  };
+}
 
+/** Resolves the toolbar's target; `null` when nothing is selected or hovered. */
+export function resolveDrawingToolbarTarget(
+  input: DrawingToolbarSelectionInput,
+): DrawingToolbarTarget | null {
+  const { templates } = input;
+  const { selectedDrawings, drawing, multipleSelected, selectionKey } =
+    resolveDrawingTargets(input);
   if (!drawing) return null;
 
   const settings = getDrawingSettingsSchema(drawing.tool);
