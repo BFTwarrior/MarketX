@@ -32,23 +32,9 @@ export interface IndicatorQuickDropdownProps {
 }
 
 /** TradingView-style `indicators ∨` quick popover with `Indicators | Templates` tabs. */
-export function IndicatorQuickDropdown({
-  open,
-  anchorRef,
-  onClose,
-  favoriteDefinitions,
-  favoriteScripts,
-  templates,
-  hasActiveIndicators,
-  onAddDefinition,
-  onAddScript,
-  onRemoveFavoriteType,
-  onRemoveFavoriteScript,
-  onApplyTemplate,
-  onSaveTemplate,
-  onDeleteTemplate,
-}: IndicatorQuickDropdownProps) {
-  const { t, indicatorDisplayName } = useI18n();
+export function IndicatorQuickDropdown(props: IndicatorQuickDropdownProps) {
+  const { open, anchorRef, onClose } = props;
+  const { t } = useI18n();
   const [tab, setTab] = useState<QuickTab>("indicators");
   const [templateName, setTemplateName] = useState("");
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
@@ -91,8 +77,6 @@ export function IndicatorQuickDropdown({
 
   if (!open || typeof document === "undefined" || !coords) return null;
 
-  const hasFavorites = favoriteDefinitions.length > 0 || favoriteScripts.length > 0;
-
   return createPortal(
     <div
       ref={panelRef}
@@ -130,153 +114,177 @@ export function IndicatorQuickDropdown({
       </div>
 
       {tab === "indicators" ? (
-        <div className="max-h-[320px] overflow-auto p-1.5">
-          {!hasFavorites && (
-            <div className="flex min-h-[148px] items-center justify-center px-3 text-center text-sm text-ink-muted">
-              {t("indicatorMenu.noFavoriteIndicators")}
-            </div>
-          )}
-          {favoriteDefinitions.map((def) => {
-            const name = indicatorDisplayName(def.type, def.name);
-            return (
-              <div
-                key={`fav-def:${def.type}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  onAddDefinition(def);
-                  onClose();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.preventDefault();
-                  onAddDefinition(def);
-                  onClose();
-                }}
-                className="group flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-ink transition-colors hover:bg-terminal-hover"
-              >
-                <span className="min-w-0 flex-1 truncate">{name}</span>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  title={t("indicatorMenu.removeFromFavorites")}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onRemoveFavoriteType(def.type);
-                  }}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-choch hover:bg-terminal-pressed"
-                >
-                  <Star size={14} fill="currentColor" />
-                </button>
-              </div>
-            );
-          })}
-          {favoriteScripts.map((script) => (
-            <div
-              key={`fav-script:${script.id}`}
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                onAddScript(script);
-                onClose();
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                onAddScript(script);
-                onClose();
-              }}
-              className="group flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-ink transition-colors hover:bg-terminal-hover"
-            >
-              <span className="min-w-0 flex-1 truncate">{script.name}</span>
-              <button
-                type="button"
-                tabIndex={-1}
-                title={t("indicatorMenu.removeFromFavorites")}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onRemoveFavoriteScript(script.id);
-                }}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-choch hover:bg-terminal-pressed"
-              >
-                <Star size={14} fill="currentColor" />
-              </button>
-            </div>
-          ))}
-        </div>
+        <FavoriteIndicators {...props} />
       ) : (
-        <div className="max-h-[340px] overflow-auto p-2">
-          {hasActiveIndicators && (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!templateName.trim()) return;
-                onSaveTemplate(templateName);
-                setTemplateName("");
-              }}
-              className="mb-2 flex items-center gap-1.5 border-b border-terminal-border pb-2"
-            >
-              <input
-                value={templateName}
-                onChange={(event) => setTemplateName(event.target.value)}
-                placeholder={t("indicatorMenu.saveTemplatePlaceholder")}
-                className="h-8 min-w-0 flex-1 rounded-lg border border-terminal-border bg-terminal-panel-2 px-2.5 text-xs text-ink outline-hidden focus:border-brand"
-              />
-              <button
-                type="submit"
-                disabled={!templateName.trim()}
-                title={t("indicatorMenu.saveTemplate")}
-                className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-              >
-                <BookmarkPlus size={14} />
-              </button>
-            </form>
-          )}
-          {templates.length === 0 ? (
-            <div className="flex min-h-[144px] items-center justify-center px-3 text-center text-sm text-ink-muted">
-              {t("indicatorMenu.noTemplates")}
-            </div>
-          ) : (
-            templates.map((template) => (
-              <div
-                key={template.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  onApplyTemplate(template);
-                  onClose();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.preventDefault();
-                  onApplyTemplate(template);
-                  onClose();
-                }}
-                className="group flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-ink transition-colors hover:bg-terminal-hover"
-              >
-                <Layers size={14} className="shrink-0 text-ink-muted" />
-                <span className="min-w-0 flex-1 truncate">{template.name}</span>
-                <span className="text-xs text-ink-faint">
-                  {template.indicators.length}
-                </span>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  title={t("indicatorMenu.deleteTemplate")}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onDeleteTemplate(template.id);
-                  }}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 transition-opacity hover:bg-terminal-pressed hover:text-bear group-hover:opacity-100"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
+        <IndicatorTemplates {...props} templateName={templateName} setTemplateName={setTemplateName} />
       )}
     </div>,
     document.body,
+  );
+}
+
+function FavoriteIndicators({
+  favoriteDefinitions, favoriteScripts, onAddDefinition, onClose, onRemoveFavoriteType,
+  onAddScript, onRemoveFavoriteScript,
+}: IndicatorQuickDropdownProps) {
+  const { t, indicatorDisplayName } = useI18n();
+  const hasFavorites = favoriteDefinitions.length > 0 || favoriteScripts.length > 0;
+  return (
+    <div className="max-h-[320px] overflow-auto p-1.5">
+      {!hasFavorites && (
+        <div className="flex min-h-[148px] items-center justify-center px-3 text-center text-sm text-ink-muted">
+          {t("indicatorMenu.noFavoriteIndicators")}
+        </div>
+      )}
+      {favoriteDefinitions.map((def) => {
+        const name = indicatorDisplayName(def.type, def.name);
+        return (
+          <div
+            key={`fav-def:${def.type}`}
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              onAddDefinition(def);
+              onClose();
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              onAddDefinition(def);
+              onClose();
+            }}
+            className="group flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-ink transition-colors hover:bg-terminal-hover"
+          >
+            <span className="min-w-0 flex-1 truncate">{name}</span>
+            <button
+              type="button"
+              tabIndex={-1}
+              title={t("indicatorMenu.removeFromFavorites")}
+              onClick={(event) => {
+                event.stopPropagation();
+                onRemoveFavoriteType(def.type);
+              }}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-choch hover:bg-terminal-pressed"
+            >
+              <Star size={14} fill="currentColor" />
+            </button>
+          </div>
+        );
+      })}
+      {favoriteScripts.map((script) => (
+        <div
+          key={`fav-script:${script.id}`}
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            onAddScript(script);
+            onClose();
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            onAddScript(script);
+            onClose();
+          }}
+          className="group flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-ink transition-colors hover:bg-terminal-hover"
+        >
+          <span className="min-w-0 flex-1 truncate">{script.name}</span>
+          <button
+            type="button"
+            tabIndex={-1}
+            title={t("indicatorMenu.removeFromFavorites")}
+            onClick={(event) => {
+              event.stopPropagation();
+              onRemoveFavoriteScript(script.id);
+            }}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-choch hover:bg-terminal-pressed"
+          >
+            <Star size={14} fill="currentColor" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function IndicatorTemplates({
+  templateName, setTemplateName, templates, hasActiveIndicators, onApplyTemplate,
+  onSaveTemplate, onClose, onDeleteTemplate,
+}: IndicatorQuickDropdownProps & {
+  templateName: string;
+  setTemplateName: (name: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="max-h-[340px] overflow-auto p-2">
+      {hasActiveIndicators && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!templateName.trim()) return;
+            onSaveTemplate(templateName);
+            setTemplateName("");
+          }}
+          className="mb-2 flex items-center gap-1.5 border-b border-terminal-border pb-2"
+        >
+          <input
+            value={templateName}
+            onChange={(event) => setTemplateName(event.target.value)}
+            placeholder={t("indicatorMenu.saveTemplatePlaceholder")}
+            className="h-8 min-w-0 flex-1 rounded-lg border border-terminal-border bg-terminal-panel-2 px-2.5 text-xs text-ink outline-hidden focus:border-brand"
+          />
+          <button
+            type="submit"
+            disabled={!templateName.trim()}
+            title={t("indicatorMenu.saveTemplate")}
+            className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+          >
+            <BookmarkPlus size={14} />
+          </button>
+        </form>
+      )}
+      {templates.length === 0 ? (
+        <div className="flex min-h-[144px] items-center justify-center px-3 text-center text-sm text-ink-muted">
+          {t("indicatorMenu.noTemplates")}
+        </div>
+      ) : (
+        templates.map((template) => (
+          <div
+            key={template.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              onApplyTemplate(template);
+              onClose();
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              onApplyTemplate(template);
+              onClose();
+            }}
+            className="group flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-ink transition-colors hover:bg-terminal-hover"
+          >
+            <Layers size={14} className="shrink-0 text-ink-muted" />
+            <span className="min-w-0 flex-1 truncate">{template.name}</span>
+            <span className="text-xs text-ink-faint">
+              {template.indicators.length}
+            </span>
+            <button
+              type="button"
+              tabIndex={-1}
+              title={t("indicatorMenu.deleteTemplate")}
+              onClick={(event) => {
+                event.stopPropagation();
+                onDeleteTemplate(template.id);
+              }}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 transition-opacity hover:bg-terminal-pressed hover:text-bear group-hover:opacity-100"
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))
+      )}
+    </div>
   );
 }

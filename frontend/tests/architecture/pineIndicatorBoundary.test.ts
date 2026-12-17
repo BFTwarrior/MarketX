@@ -19,6 +19,12 @@ const files = {
   priceChart: "src/components/chart/PriceChart.tsx",
   indicatorLegend: "src/components/chart/IndicatorLegend.tsx",
   indicatorMenu: "src/components/toolbar/IndicatorMenu.tsx",
+  indicatorBrowser: "src/components/toolbar/useIndicatorBrowser.ts",
+  indicatorSections: "src/components/toolbar/IndicatorSections.tsx",
+  indicatorDialog: "src/components/toolbar/IndicatorBrowserDialog.tsx",
+  indicatorInputs: "src/components/toolbar/IndicatorInputGroups.tsx",
+  indicatorStyles: "src/components/toolbar/IndicatorStyleGroups.tsx",
+  indicatorFields: "src/components/toolbar/IndicatorFieldControls.tsx",
   indicatorSettings: "src/components/toolbar/IndicatorSettingsDialog.tsx",
   chartArea: "src/components/chart/ChartArea.tsx",
   benchmarkFixtures: "src/services/chartBenchmarkFixtures.ts",
@@ -106,6 +112,12 @@ const dynamicFrontend = [
   source.priceChart,
   source.indicatorLegend,
   source.indicatorMenu,
+  source.indicatorBrowser,
+  source.indicatorSections,
+  source.indicatorDialog,
+  source.indicatorInputs,
+  source.indicatorStyles,
+  source.indicatorFields,
   source.indicatorSettings,
   source.chartArea,
   source.benchmarkFixtures,
@@ -137,7 +149,8 @@ test("catalog and user indicators use the runtime API", () => {
 
   assert.match(source.runtimeApi, /\blistIndicatorRuntimeCatalog\b/);
   assert.match(source.definitions, /\bindicatorConfigFromDefinition\b/);
-  assert.match(source.indicatorMenu, /\bloadIndicatorCatalog\b/);
+  assert.match(source.indicatorMenu, /\buseIndicatorBrowser\b/);
+  assert.match(source.indicatorBrowser, /\bloadIndicatorCatalog\b/);
   assert.match(source.indicatorSettings, /\bloadIndicatorDefinition\b/);
 });
 

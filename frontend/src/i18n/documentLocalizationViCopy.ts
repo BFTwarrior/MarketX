@@ -8,6 +8,7 @@ import { viLegacyCopyQtoZ } from "./viLegacyCopyQtoZ";
  * accessibility attributes localized without translating market/user data.
  */
 export const VI_UI_COPY: Readonly<Record<string, string>> = {
+  "Indicator settings could not load. Close and reopen to retry.": "Không tải được cài đặt chỉ báo. Hãy đóng và mở lại để thử lại.",
   "This feature requires a backend connection.": "Tính năng này cần kết nối với dịch vụ máy chủ.",
   ...viLegacyCopyAtoH,
   ...viLegacyCopyItoP,
