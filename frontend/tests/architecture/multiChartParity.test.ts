@@ -42,7 +42,7 @@ test("multi-pane charts retain stable runtimes and use one shared footer host",(
 
 test("live-only short caches cannot suppress the initial history request in either pane path",()=>{
   const workspace=readFileSync("src/components/chart/ChartLayoutWorkspace.tsx","utf8");
-  const active=readFileSync("src/hooks/useMarketData.ts","utf8");
+  const active=readFileSync("src/hooks/useMarketSelection.ts","utf8");
   assert.match(workspace,/const historyLimit = initialHistoryBars\(pane.timeframe\)/);
   assert.match(workspace,/getCandles\(pane.symbol, pane.timeframe\).length < historyLimit/);
   assert.match(workspace,/if \(cached.length >= historyLimit\) return cached/);

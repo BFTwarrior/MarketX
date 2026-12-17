@@ -64,6 +64,14 @@ export function sanitizePushAlertForStorage(value: unknown): ServerPushAlert | n
     telegram: Boolean(alert.telegram),
     discord: Boolean(alert.discord),
   };
+  return sanitizeDeliveryFields(alert, sanitized);
+}
+
+/** Optional delivery metadata still fails closed when it is supplied but invalid. */
+function sanitizeDeliveryFields(
+  alert: Partial<ServerPushAlert>,
+  sanitized: ServerPushAlert,
+): ServerPushAlert | null {
   if (alert.expiryKind !== undefined) {
     if (
       alert.expiryKind !== "never" &&

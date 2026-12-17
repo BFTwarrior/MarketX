@@ -1,4 +1,5 @@
 import { duplicateScanPaths, ignoredPreviewFiles } from "./revision.mjs";
+import { auditTools } from "./tooling.mjs";
 import { audit } from "./audit.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -14,7 +15,7 @@ const legacyBaseline = JSON.parse(readFileSync(join(repoRoot, config.baseline.pa
 const ignoredDirectories = new Set(config.source.ignoredDirectories);
 const sourceExtensions = new Set(config.source.extensions);
 
-function collectSourceFiles(rootPath) {
+function collectSourceFiles(rootPath, extensions = sourceExtensions) {
   const files = [];
   const pending = [rootPath];
 
@@ -27,7 +28,7 @@ function collectSourceFiles(rootPath) {
         if (!ignoredDirectories.has(entry.name)) pending.push(absolutePath);
         continue;
       }
-      if (entry.isFile() && sourceExtensions.has(extname(entry.name).toLowerCase())) {
+      if (entry.isFile() && extensions.has(extname(entry.name).toLowerCase())) {
         files.push(absolutePath);
       }
     }
@@ -49,7 +50,7 @@ function reportFinding(relativePath, item) {
 const existingRoots = config.source.roots
   .map((root) => resolve(repoRoot, root))
   .filter((root) => existsSync(root));
-const candidates = existingRoots.flatMap(collectSourceFiles);
+const candidates = existingRoots.flatMap(root => collectSourceFiles(root));
 const localPreview = ignoredPreviewFiles(repoRoot, candidates.map(toRepoPath));
 const sourceFiles = candidates.filter(path => !localPreview.has(toRepoPath(path)));
 if (localPreview.size) console.log("Private untracked preview files:", localPreview.size);
@@ -74,6 +75,9 @@ for (const absolutePath of sourceFiles) {
 
 if (!sourceFiles.length) throw Error("Empty source inventory");
 audit(repoRoot, sources, config, legacyBaseline, record);
+const toolExtensions = new Set([...sourceExtensions, ".py", ".sh", ".ps1"]);
+const scripts = collectSourceFiles(join(repoRoot, "tools"), toolExtensions);
+auditTools(repoRoot, scripts, toRepoPath, config.lineCount, record);
 
 if (sourceFiles.length > 0) {
   const jscpdPath = join(repoRoot, "node_modules", "jscpd", "run-jscpd.js");

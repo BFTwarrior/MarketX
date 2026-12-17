@@ -201,7 +201,7 @@ test("grandfathers only exact approved legacy file hashes", () => {
 
   const exactMatch = inspectSourceFile("frontend/src/legacy.ts", source, config, baseline);
   assert.equal(exactMatch.some((finding) => finding.code === "banned-term"), false);
-  assert.equal(exactMatch.some((finding) => finding.code === "line-target"), false);
+  assert.equal(exactMatch.some((finding) => finding.code === "line-target"), true);
 
   const changedSource = inspectSourceFile("frontend/src/legacy.ts", source + "\n", config, baseline);
   assert.ok(changedSource.some((finding) => finding.code === "banned-term"));

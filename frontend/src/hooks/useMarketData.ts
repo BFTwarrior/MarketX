@@ -1,4 +1,21 @@
 "use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAtomValue, useSetAtom } from "jotai";
+import { symbolAtom, timeframeAtom, setCandlesAtom, setLoadingAtom } from "@/store/chartStore";
+import { getDefaultStore } from "jotai";
+import { logAtom } from "@/store/uiStore";
+import { getMarketDataState, MAX_CANDLES_PER_SERIES } from "@/store/marketDataStore";
+import { useCandles } from "@/hooks/useCandles";
+import { getHistoricalDataService } from "@/services/market-data/HistoricalDataService";
+import { TF_SECONDS, type Candle, type LoadMoreHistoryResult } from "@/types";
+import { findRecentCandleGap, nextGapAction, reconcileFilledGaps } from "@/services/market-data/candleSeries";
+import { getMarketSymbol } from "@/services/market-data/symbols";
+import { marketSymbolCatalogStatusAtom, marketSymbolsAtom } from "@/store/marketSymbolStore";
+import { historyPageBars } from "@/services/market-data/historyPolicy";
+import { isAbortError, useMarketSelection } from "./useMarketSelection";
+import { useMt5HistoryRefresh } from "./useMt5HistoryRefresh";
+
 /**
  * useMarketData (Phase 1, Step 11) — realtime chart feed.
  *
@@ -15,39 +32,7 @@
  *
  * No sockets are created here; the MarketDataService/providers own connections.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAtomValue, useSetAtom } from "jotai";
-import { symbolAtom, timeframeAtom, setCandlesAtom, setLoadingAtom } from "@/store/chartStore";
-import { getDefaultStore } from "jotai";
-import { logAtom } from "@/store/uiStore";
-import { getMarketDataState, MAX_CANDLES_PER_SERIES } from "@/store/marketDataStore";
-import { useCandles } from "@/hooks/useCandles";
-import { getMarketDataService } from "@/services/market-data/MarketDataService";
-import { getHistoricalDataService } from "@/services/market-data/HistoricalDataService";
-import { invalidateIndicatorHistoryContext } from "@/services/indicatorRuntimeCache";
-import { TF_SECONDS, type Candle, type LoadMoreHistoryResult, type Timeframe } from "@/types";
-import { findRecentCandleGap, hasDiscontinuousHistoryTail, nextGapAction, reconcileFilledGaps } from "@/services/market-data/candleSeries";
-import {
-  canPublishMt5HistoryPage,
-  mt5HistoryFreshnessError,
-} from "@/services/market-data/mt5HistoryFreshness";
-import { resolveHistoryRefreshRetry } from "@/services/market-data/historyRefreshRetryPolicy";
-import { getMarketSymbol } from "@/services/market-data/symbols";
-import { marketSymbolCatalogStatusAtom, marketSymbolsAtom } from "@/store/marketSymbolStore";
-import {
-  HISTORY_SELECTION_DEBOUNCE_MS,
-  historyPageBars,
-  initialHistoryBars,
-  mt5ActiveHistoryRequest,
-  mt5HistoryRefreshMs,
-  mt5RefreshBars,
-  mt5TailContinuitySeconds,
-} from "@/services/market-data/historyPolicy";
-
 const MAX_BACKFILL_MISSING_BARS = 50;
-const BINANCE_SELECTION_RETRY_DELAYS_MS = [1_000, 3_000] as const;
-const MT5_ACTIVE_REFRESH_RETRY_DELAYS_MS = [1_000, 3_000] as const;
-const MT5_PENDING_BACKFILL_POLL_MS = 750;
 
 export interface LoadedGoToHistory {
   candles: Candle[];
@@ -55,13 +40,7 @@ export interface LoadedGoToHistory {
   resolvedTime: number;
 }
 
-function isAbortError(error: unknown): boolean {
-  if (!error) return false;
-  if (error instanceof DOMException) return error.name === "AbortError";
-  return (error as { name?: string }).name === "AbortError";
-}
-
-export function useMarketData({ enabled = true }: { enabled?: boolean } = {}) {
+function useMarketSeries(enabled: boolean) {
   const symbol = useAtomValue(symbolAtom);
   const timeframe = useAtomValue(timeframeAtom);
   const setCandles = useSetAtom(setCandlesAtom);
@@ -69,7 +48,7 @@ export function useMarketData({ enabled = true }: { enabled?: boolean } = {}) {
   const catalogStatus = useAtomValue(marketSymbolCatalogStatusAtom);
   const catalogSize = useAtomValue(marketSymbolsAtom).length;
   const filledGapsRef = useRef<Set<string>>(new Set());
-const inFlightGapsRef = useRef<Set<string>>(new Set());
+  const inFlightGapsRef = useRef<Set<string>>(new Set());
   const mt5NeedsFullRefreshRef = useRef<string | null>(null);
   const mt5BackfillPendingRef = useRef<string | null>(null);
   const mt5RefreshSelectionRef = useRef<string | null>(null);
@@ -114,335 +93,23 @@ const inFlightGapsRef = useRef<Set<string>>(new Set());
     };
   }, [activeKey, enabled]);
 
-  // ---- Select market + load history on symbol/timeframe change ----
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    const key = `${symbol}:${timeframe}`;
-    setHistoryReadyKey(null);
-    setHistoryLoadError(null);
-    if (mt5RefreshSelectionRef.current !== key) {
-      mt5RefreshSelectionRef.current = key;
-      mt5NeedsFullRefreshRef.current = null;
-      mt5BackfillPendingRef.current = null;
-    }
+  return {
+    symbol, timeframe, setCandles, setLoading, catalogStatus, catalogSize, filledGapsRef,
+    inFlightGapsRef, mt5NeedsFullRefreshRef, mt5BackfillPendingRef, mt5RefreshSelectionRef,
+    olderHistoryInFlightRef, olderHistoryControllerRef, olderHistoryGenerationRef,
+    exhaustedOlderHistoryRef, activeKey, activeSelectionRef, historyReadyKey,
+    setHistoryReadyKey, historyLoadError, setHistoryLoadError, historyRetryToken,
+    setHistoryRetryToken, retryHistory, liveCandles, enabled,
+  };
+}
 
-    const meta = symbol ? getMarketSymbol(symbol) : undefined;
-    if (meta?.provider !== "mt5") {
-      mt5NeedsFullRefreshRef.current = null;
-      mt5BackfillPendingRef.current = null;
-    }
-    if (!symbol || !meta) {
-      // The MT5 registry is hydrated asynchronously from the backend. On a cold
-      // page load the chart can mount before /api/v1/mt5/symbols completes; do
-      // not clear the chart as "unknown symbol" while the catalog is still
-      // loading. The catalog atoms are dependencies below, so this effect runs
-      // again and loads history once the backend catalog is ready.
-      if (symbol && (catalogStatus === "idle" || catalogStatus === "loading")) {
-        setLoading(true);
-        return () => {
-          cancelled = true;
-        };
-      }
-      getMarketDataState().setCandles(symbol, timeframe, []);
-      setCandles([]);
-      setLoading(false);
-      setHistoryReadyKey(key);
-      setHistoryLoadError(null);
-      return () => {
-        cancelled = true;
-      };
-    }
+export type MarketSeries = ReturnType<typeof useMarketSeries>;
 
-    getMarketDataService(); // ensure the service exists + is bound to the store
-
-    const marketData = getMarketDataState();
-    const cached = marketData.getCandles(symbol, timeframe) as Candle[];
-    const hasCachedHistory = cached.length >= initialHistoryBars(timeframe);
-    if (cached.length > 0) {
-      // Timeframe caches remain in marketDataStore. Paint them synchronously and
-      // revalidate in the background instead of covering the chart with a
-      // spinner every time the user switches back to an already visited frame.
-      marketData.selectMarket(symbol, timeframe);
-      setCandles(cached);
-      setHistoryReadyKey(key);
-      setLoading(false);
-      setHistoryLoadError(null);
-    } else {
-      setLoading(true);
-    }
-
-    const historyLimit = initialHistoryBars(timeframe);
-
-    // The active-chart effect below immediately performs one authoritative
-    // latest-window refresh for an already painted cache. Do not race it with a
-    // second, larger refresh whose later response could regress the forming bar.
-    if (hasCachedHistory && meta.provider === "mt5") {
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const controller = new AbortController();
-
-    // Deferring one tick avoids React Strict Mode's mount/cleanup probe from
-    // issuing a real HTTP request. It also collapses rapid timeframe clicks so
-    // MT5 only receives work for the selection the user actually stopped on.
-    let retryAttempt = 0;
-    let requestTimer: number;
-    const loadSelectionHistory = () => {
-      getHistoricalDataService()
-        .loadHistoryPage(
-          {
-            symbol,
-            timeframe,
-            limit: historyLimit,
-            refresh: meta.provider === "mt5" ? undefined : hasCachedHistory || undefined,
-          },
-          {
-            signal: controller.signal,
-          },
-        )
-        .then((page) => {
-          if (cancelled || activeSelectionRef.current !== key) return;
-          const hist = page.candles;
-          const publishable = meta.provider !== "mt5" || canPublishMt5HistoryPage(page);
-          if (meta.provider === "mt5") {
-            // A cold read may expose a stale/unknown window while its native
-            // refresh is pending. Remember the recovery mode, but never publish
-            // that intermediate window: it can be missing the current bar and
-            // visibly shift both the time and price scales when replaced.
-            mt5NeedsFullRefreshRef.current =
-              !publishable
-                ? key
-                : null;
-            mt5BackfillPendingRef.current = page.refreshPending === true ? key : null;
-          }
-          getMarketDataState().selectMarket(symbol, timeframe);
-          if (!publishable) {
-            // Mark the selection ready so the active MT5 refresh effect below
-            // can poll/refresh it. Keep loading (and the keyed series empty)
-            // until a coherent authoritative window is available.
-            setHistoryReadyKey(key);
-            setLoading(true);
-            return;
-          }
-          // Seed history before subscribing. For MT5, candles must come from
-          // MT5 rates/history; ticks are used only for quotes/watchlist.
-          getMarketDataState().setCandles(symbol, timeframe, hist);
-          const nextCandles = getMarketDataState().getCandles(symbol, timeframe) as Candle[];
-          setCandles(nextCandles);
-          setHistoryReadyKey(key);
-          setLoading(false);
-          setHistoryLoadError(null);
-        })
-        .catch((err) => {
-          if (isAbortError(err)) return;
-          if (cancelled || activeSelectionRef.current !== key) return;
-          const retryDelay = BINANCE_SELECTION_RETRY_DELAYS_MS[retryAttempt];
-          if (meta.provider === "binance" && retryDelay !== undefined) {
-            retryAttempt += 1;
-            requestTimer = window.setTimeout(loadSelectionHistory, retryDelay);
-            return;
-          }
-          const available = getMarketDataState().getCandles(symbol, timeframe) as Candle[];
-          setCandles(available);
-          if (meta.provider === "mt5") {
-            // Let the bounded active refresh recover a cold/empty first load;
-            // otherwise historyReadyKey would remain null and no retry would run.
-            getMarketDataState().selectMarket(symbol, timeframe);
-            setHistoryReadyKey(key);
-          }
-          setHistoryLoadError(String(err?.message ?? err));
-          setLoading(false);
-          getDefaultStore().set(
-            logAtom,
-            available.length > 0 ? "warn" : "error",
-            `History load failed for ${symbol} ${timeframe}: ${String(err?.message ?? err)}`,
-          );
-        });
-    };
-    requestTimer = window.setTimeout(loadSelectionHistory, HISTORY_SELECTION_DEBOUNCE_MS);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(requestTimer);
-      controller.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, timeframe, catalogStatus, catalogSize, enabled, historyRetryToken]);
-
-  // ---- Mirror store candles → chartStore (drives chart/SMC/replay/trade) ----
-  useEffect(() => {
-    if (!enabled) return;
-    if (historyReadyKey !== activeKey) return;
-    const nextCandles = liveCandles as Candle[];
-    setCandles(nextCandles);
-  }, [activeKey, enabled, historyReadyKey, liveCandles, setCandles]);
-
-  // ---- MT5 active-chart refresh: update OHLC from MT5 rates, not bid/ask ticks ----
-  useEffect(() => {
-    if (!enabled) return;
-    const meta = symbol ? getMarketSymbol(symbol) : undefined;
-    if (!symbol || meta?.provider !== "mt5" || historyReadyKey !== activeKey) {
-      return;
-    }
-
-    let cancelled = false;
-    let inFlight = false;
-    let activeController: AbortController | null = null;
-    let retryAttempt = 0;
-    let retryTimer: number | null = null;
-
-    const refreshLatestBars = async () => {
-      if (cancelled || inFlight) return;
-      inFlight = true;
-      activeController = new AbortController();
-      try {
-        const needsFullRefresh = mt5NeedsFullRefreshRef.current === activeKey;
-        const waitsForBackfill = mt5BackfillPendingRef.current === activeKey;
-        const request = mt5ActiveHistoryRequest(timeframe, needsFullRefresh, waitsForBackfill);
-        const page = await getHistoricalDataService().loadHistoryPage(
-          {
-            symbol,
-            timeframe,
-            limit: request.limit,
-            // A cold first paint already owns a full-window background fill in
-            // the backend. Poll its in-memory snapshot instead of issuing an
-            // explicit refresh that cannot interrupt the native MT5 call and
-            // would only queue behind it.
-            refresh: request.refresh,
-          },
-          {
-            signal: activeController.signal,
-          },
-        );
-        if (cancelled) return;
-        if (waitsForBackfill && page.refreshPending) {
-          if (retryTimer === null) {
-            retryTimer = window.setTimeout(() => {
-              retryTimer = null;
-              void refreshLatestBars();
-            }, MT5_PENDING_BACKFILL_POLL_MS);
-          }
-          return;
-        }
-        if (!canPublishMt5HistoryPage(page)) {
-          // A pending cache can finish without becoming authoritative (for
-          // example after a bounded backend refresh is exhausted). Escalate the
-          // next attempt to an explicit full refresh instead of committing the
-          // stale window or polling it forever.
-          mt5BackfillPendingRef.current = null;
-          mt5NeedsFullRefreshRef.current = activeKey;
-          throw new Error(mt5HistoryFreshnessError(page, symbol, timeframe));
-        }
-        const hist = page.candles;
-        const marketData = getMarketDataState();
-        if (waitsForBackfill) {
-          // The background request used the original countBack window, so its
-          // completed snapshot is a safe full replacement for the viewport seed.
-          marketData.replaceCandles(symbol, timeframe, hist);
-          invalidateIndicatorHistoryContext(symbol, timeframe);
-          mt5BackfillPendingRef.current = null;
-          mt5NeedsFullRefreshRef.current = null;
-          retryAttempt = 0;
-          setHistoryLoadError(null);
-          setLoading(false);
-          return;
-        }
-        const current = marketData.getCandles(symbol, timeframe);
-        const discontinuous = hasDiscontinuousHistoryTail(
-          current,
-          hist,
-          mt5TailContinuitySeconds(timeframe),
-        );
-        if (discontinuous) {
-          // The first MT5 request can expose a stale terminal cache while the
-          // timeframe warms. A tiny latest-bars merge cannot remove that bad
-          // window, so re-fetch and authoritatively replace the active cache.
-          const replacement = await getHistoricalDataService().loadHistory(
-            {
-              symbol,
-              timeframe,
-              limit: Math.min(
-                MAX_CANDLES_PER_SERIES,
-                Math.max(initialHistoryBars(timeframe), current.length),
-              ),
-              refresh: true,
-            },
-            {
-              signal: activeController.signal,
-            },
-          );
-          if (cancelled) return;
-          marketData.replaceCandles(symbol, timeframe, replacement);
-          // A replacement can change the entire warm-up window. Drop the
-          // indicator context only after the authoritative replacement succeeds;
-          // ordinary tail updates already change the candle-signature cache key
-          // and should not force an expensive warm-up reload every poll.
-          invalidateIndicatorHistoryContext(symbol, timeframe);
-        } else {
-          marketData.setCandles(symbol, timeframe, hist);
-          if (current.length === 0) {
-            invalidateIndicatorHistoryContext(symbol, timeframe);
-          }
-        }
-        mt5NeedsFullRefreshRef.current = null;
-        retryAttempt = 0;
-        setHistoryLoadError(null);
-        setLoading(false);
-        if (retryTimer !== null) {
-          window.clearTimeout(retryTimer);
-          retryTimer = null;
-        }
-      } catch (err) {
-        if (isAbortError(err)) return;
-        if (cancelled) return;
-        const message = err instanceof Error ? err.message : String(err);
-        getDefaultStore().set(logAtom, "warn", `MT5 latest bars refresh failed for ${symbol} ${timeframe}: ${message}`);
-        const hasCandles = getMarketDataState().getCandles(symbol, timeframe).length > 0;
-        const retryDecision = resolveHistoryRefreshRetry(
-          retryAttempt,
-          MT5_ACTIVE_REFRESH_RETRY_DELAYS_MS,
-          hasCandles,
-        );
-        if (retryDecision.delayMs !== null && retryTimer === null) {
-          const retryDelay = retryDecision.delayMs;
-          retryAttempt += 1;
-          retryTimer = window.setTimeout(() => {
-            retryTimer = null;
-            void refreshLatestBars();
-          }, retryDelay);
-        } else if (retryDecision.terminalFailure) {
-          setHistoryLoadError(
-            `MT5 history refresh failed after ${retryAttempt + 1} attempts: ${message}`,
-          );
-          setLoading(false);
-        }
-      } finally {
-        activeController = null;
-        inFlight = false;
-      }
-    };
-
-    // Revalidate immediately on every active MT5 selection. This turns a fast
-    // stale/unknown first paint into an authoritative window without waiting
-    // for the timeframe's periodic interval (up to five minutes on 1W/1M).
-    void refreshLatestBars();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        retryAttempt = 0;
-        void refreshLatestBars();
-      }
-    }, mt5HistoryRefreshMs(timeframe));
-    return () => {
-      cancelled = true;
-      activeController?.abort();
-      if (retryTimer !== null) window.clearTimeout(retryTimer);
-      window.clearInterval(timer);
-    };
-  }, [activeKey, enabled, historyReadyKey, setLoading, symbol, timeframe]);
-
+function useGapRepair(series: MarketSeries) {
+  const {
+    symbol, timeframe, filledGapsRef, inFlightGapsRef, activeKey, activeSelectionRef,
+    liveCandles, enabled,
+  } = series;
   // ---- Repair short realtime gaps without a full page refresh ----
   //
   // The gap is memoised into a stable string identity so the effect below can
@@ -539,7 +206,13 @@ const inFlightGapsRef = useRef<Set<string>>(new Set());
       settle();
     };
   }, [activeKey, enabled, gapStep, recentGapKey, symbol, timeframe]);
+}
 
+function useOlderHistory(series: MarketSeries) {
+  const {
+    symbol, timeframe, olderHistoryInFlightRef, olderHistoryControllerRef,
+    olderHistoryGenerationRef, exhaustedOlderHistoryRef, activeKey, historyReadyKey, enabled,
+  } = series;
   const loadOlderCandles = useCallback(async (): Promise<LoadMoreHistoryResult> => {
     const retry = (): LoadMoreHistoryResult => ({ status: "retry" });
     if (!enabled) return retry();
@@ -620,7 +293,11 @@ const inFlightGapsRef = useRef<Set<string>>(new Set());
       }
     }
   }, [activeKey, enabled, historyReadyKey, symbol, timeframe]);
+  return loadOlderCandles;
+}
 
+function useHistoryNavigation(series: MarketSeries) {
+  const { symbol, timeframe, activeKey, historyReadyKey, enabled } = series;
   const loadCandlesAroundTime = useCallback(
     async (time: number): Promise<LoadedGoToHistory> => {
       if (!enabled || historyReadyKey !== activeKey) {
@@ -650,6 +327,25 @@ const inFlightGapsRef = useRef<Set<string>>(new Set());
     },
     [activeKey, enabled, historyReadyKey, symbol, timeframe],
   );
+  return loadCandlesAroundTime;
+}
 
+export function useMarketData({ enabled = true }: { enabled?: boolean } = {}) {
+  const series = useMarketSeries(enabled);
+  useMarketSelection(series);
+  const { setCandles, activeKey, historyReadyKey, liveCandles } = series;
+  // ---- Mirror store candles → chartStore (drives chart/SMC/replay/trade) ----
+  useEffect(() => {
+    if (!enabled) return;
+    if (historyReadyKey !== activeKey) return;
+    const nextCandles = liveCandles as Candle[];
+    setCandles(nextCandles);
+  }, [activeKey, enabled, historyReadyKey, liveCandles, setCandles]);
+
+  useMt5HistoryRefresh(series);
+  useGapRepair(series);
+  const loadOlderCandles = useOlderHistory(series);
+  const loadCandlesAroundTime = useHistoryNavigation(series);
+  const { historyLoadError, retryHistory } = series;
   return { loadOlderCandles, loadCandlesAroundTime, historyLoadError, retryHistory };
 }

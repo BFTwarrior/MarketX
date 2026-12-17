@@ -1,95 +1,21 @@
 "use client";
-/**
- * Alert Store (Phase 2) — TradingView-style price alerts.
- *
- * Converted from Zustand to Jotai atoms. Each state field is an individual
- * atom; each action is a write atom. A compatibility `useAlertStore` hook
- * and `getAlertState()` for non-React code keep the existing API.
- */
+
 import { atom, useAtomValue } from "jotai";
 import { getDefaultStore } from "jotai";
-import { uid } from "@/utils/id";
-import { localStore } from "@/services/storage";
 import {
-  alertsAtom,
-  clearedAlertLogKeysAtom,
-  editingAlertIdAtom,
-  expiredAlertsAtom,
-  historyAtom,
-  selectedAlertIdAtom,
-  settingsAtom,
-  triggeredAlertsAtom,
+  alertsAtom, clearedAlertLogKeysAtom, editingAlertIdAtom, expiredAlertsAtom, historyAtom,
+  selectedAlertIdAtom, settingsAtom, triggeredAlertsAtom,
 } from "./alertState";
-
-import {
-  alertTickAtom,
-  persist,
-  queueAlertSync,
-  queueHistoryClear,
-  queueSettingsSync,
-} from "./alertPersistence";
-import {
-  applyRemoteAlertsAtom,
-  applyRemoteNotificationSettingsAtom,
-  resetAlertsToDefaultsAtom,
-} from "./alertRemoteSync";
-
-import {
-  createAlert as createRemoteAlert,
-  deleteAlert as deleteRemoteAlert,
-  localAlertToCreate,
-  localAlertToPatch,
-  patchAlert as patchRemoteAlert,
-} from "@/services/api/resources/alertsApi";
-import {
-  hasAlertArmingChange,
-} from "@/services/alertConditions";
-import type { DrawingAlertSnapshot } from "@/components/chart/drawing/alerts/drawingAlertCapabilities";
-import type {
-  TechnicalAlertTarget,
-} from "@/types/technicalAlerts";
-import {
-  sanitizeTechnicalAlertEvidence,
-  sanitizeTechnicalAlertTarget,
-} from "@/services/dynamicAlertTargets";
+import { persist, queueAlertSync, queueHistoryClear, queueSettingsSync } from "./alertPersistence";
+import { deleteAlert as deleteRemoteAlert, localAlertToPatch, patchAlert as patchRemoteAlert } from "@/services/api/resources/alertsApi";
+import { hasAlertArmingChange } from "@/services/alertConditions";
 import type { BrowserAlertTriggerAttempt } from "@/services/notifications/browserAlertTriggerQueue";
-import { normalizeAlertSymbol } from "@/services/alertSymbols";
+import { setAlertChartOwnerAtom } from "./replayLayoutStore";
 import {
-  isAlertCondition,
-  sanitizeAlertMessage,
-  sanitizeAlertNote,
-  sanitizeAlertSource,
-} from "@/services/alertValidation";
-import {
-  activeChartSlotAtom,
-  alertChartOwnersAtom,
-  chartPanesAtom,
-  setAlertChartOwnerAtom,
-} from "./replayLayoutStore";
-
-// Re-exported so the 58 call sites that import alert vocabulary from this
-// keep working after the types moved to `alertModel.ts`.
-import {
-  ALERT_EXPIRY_KINDS,
-  CONDITION_LABEL,
-  CONDITION_SYMBOL,
-  DEFAULT_SETTINGS,
-  MAX_ALERT_MESSAGE_LENGTH,
-  MAX_ALERT_NOTE_LENGTH,
-  RECURRING_REARM_MS,
-  STORAGE_KEY,
-  alertLogSnapshotKey,
-  alertChannelFlags,
-  alertChannelsFromFlags,
-  expiresAtForExpiryKind,
-  type Alert,
-  type AlertChannel,
-  type AlertCondition,
-  type AlertExpiryKind,
-  type AlertSettings,
-  type CreateAlertInput,
-  type PersistShape,
+  alertLogSnapshotKey, alertChannelsFromFlags, type Alert,
+  type AlertCondition, type AlertSettings,
 } from "./alertModel";
+
 import { expireAlertAtom, resetAlertAtom, triggerAlertAtom } from "./alertLifecycle";
 export { expireAlertAtom, resetAlertAtom, triggerAlertAtom } from "./alertLifecycle";
 
@@ -143,127 +69,12 @@ export {
   resetAlertsToDefaultsAtom,
 } from "./alertRemoteSync";
 
-// ── Expiry / channel helpers ─────────────────────────────────────────────────
+import { validateAlertPatch } from "./alertPatch";
+import { hydrateAtom } from "./alertHydration";
+export { hydrateAtom };
 
-function resolveExpiresAt(
-  kind: AlertExpiryKind,
-  explicit: number | null | undefined,
-  nowMs: number,
-): number | null {
-  if (kind === "never") return null;
-  const resolved =
-    explicit === undefined || explicit === null
-      ? expiresAtForExpiryKind(kind, nowMs)
-      : explicit;
-  if (
-    resolved === null ||
-    !Number.isFinite(resolved) ||
-    resolved <= 0
-  ) {
-    throw new Error("Alert expiry is invalid.");
-  }
-  return resolved;
-}
-
-function defaultChannelsFromSettings(settings: AlertSettings): AlertChannel[] {
-  const channels: AlertChannel[] = [];
-  if (settings.toast) channels.push("popup");
-  if (settings.sound) channels.push("sound");
-  if (settings.browser) channels.push("browser");
-  if (settings.push) channels.push("push");
-  if (settings.telegram) channels.push("telegram");
-  if (settings.discord) channels.push("discord");
-  return channels;
-}
-
-// ── Write atoms: CRUD ────────────────────────────────────────────────────────
-
-export const createAlertAtom = atom(
-  null,
-  (get, set, input: CreateAlertInput): Alert => {
-    const settings = get(settingsAtom);
-    const symbol = normalizeAlertSymbol(input.symbol);
-    if (!symbol) throw new Error("Cannot create an alert without a symbol.");
-    if (!isAlertCondition(input.condition)) {
-      throw new Error("Cannot create an alert with an unsupported condition.");
-    }
-    if (!Number.isFinite(input.price) || input.price <= 0) {
-      throw new Error("Cannot create an alert with an invalid target price.");
-    }
-    const rawNote = input.note?.trim() || "";
-    if ([...rawNote].length > MAX_ALERT_NOTE_LENGTH) {
-      throw new Error(
-        `Alert note cannot exceed ${MAX_ALERT_NOTE_LENGTH} characters.`,
-      );
-    }
-    const note = sanitizeAlertNote(rawNote);
-    const rawMessage = input.message?.trim() || "";
-    if ([...rawMessage].length > MAX_ALERT_MESSAGE_LENGTH) {
-      throw new Error(
-        `Alert message cannot exceed ${MAX_ALERT_MESSAGE_LENGTH} characters.`,
-      );
-    }
-    const message = sanitizeAlertMessage(rawMessage) ?? "";
-    const messageCustom = input.messageCustom ?? message.length > 0;
-    const expiryKind = input.expiryKind ?? "never";
-    if (!ALERT_EXPIRY_KINDS.includes(expiryKind)) {
-      throw new Error("Alert expiry kind is unsupported.");
-    }
-    const nowMs = Date.now();
-    const expiresAt = resolveExpiresAt(expiryKind, input.expiresAt, nowMs);
-    if (expiresAt !== null && expiresAt * 1000 <= nowMs) {
-      throw new Error("Alert expiry must be in the future.");
-    }
-    const channels = input.channels ?? defaultChannelsFromSettings(settings);
-    const channelFlags = alertChannelFlags(channels);
-    const source = sanitizeAlertSource(input.source);
-    if (input.source !== undefined && !source) {
-      throw new Error("Cannot create an alert with invalid drawing provenance.");
-    }
-    const technicalTarget = sanitizeTechnicalAlertTarget(input.technicalTarget);
-    if (input.technicalTarget !== undefined && !technicalTarget) {
-      throw new Error("Cannot create an alert with an invalid technical target.");
-    }
-    const createdAt = nowMs / 1000;
-    const alert: Alert = {
-      id: uid("alert"),
-      symbol,
-      condition: input.condition,
-      price: input.price,
-      status: "active",
-      enabled: true,
-      locked: false,
-      createdAt,
-      updatedAt: createdAt,
-      armingRevision: 1,
-      note,
-      recurring: input.recurring ?? false,
-      expiryKind,
-      expiresAt,
-      message,
-      messageCustom,
-      channels: alertChannelsFromFlags(channelFlags),
-      notificationSchedule: input.notificationSchedule ?? { mode: "24/7" },
-      ...channelFlags,
-      source,
-      technicalTarget,
-    };
-    set(alertsAtom, [alert, ...get(alertsAtom)]);
-    const activeSlot = get(activeChartSlotAtom);
-    const activePane = get(chartPanesAtom).find(
-      (pane) => pane.slot === activeSlot,
-    );
-    set(setAlertChartOwnerAtom, {
-      alertId: alert.id,
-      chartId: activePane?.id,
-    });
-    persist();
-    queueAlertSync(get, alert.id, "create", () =>
-      createRemoteAlert(localAlertToCreate(alert)),
-    );
-    return alert;
-  },
-);
+import { createAlertAtom, duplicateAlertAtom } from "./alertCreation";
+export { createAlertAtom, duplicateAlertAtom };
 
 export const updateAlertAtom = atom(
   null,
@@ -273,96 +84,7 @@ export const updateAlertAtom = atom(
       get(triggeredAlertsAtom).find((alert) => alert.id === id) ??
       get(expiredAlertsAtom).find((alert) => alert.id === id);
     if (!existing) return;
-    let safePatch = { ...patch };
-    if (Object.prototype.hasOwnProperty.call(patch, "symbol")) {
-      const symbol = normalizeAlertSymbol(patch.symbol ?? "");
-      if (!symbol) throw new Error("Alert symbol cannot be empty.");
-      safePatch.symbol = symbol;
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "condition")) {
-      if (!isAlertCondition(patch.condition)) {
-        throw new Error("Alert condition is unsupported.");
-      }
-      safePatch.condition = patch.condition;
-    }
-    if (
-      Object.prototype.hasOwnProperty.call(patch, "price") &&
-      (typeof patch.price !== "number" ||
-        !Number.isFinite(patch.price) ||
-        patch.price <= 0)
-    ) {
-      throw new Error("Alert target price must be greater than zero.");
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "note")) {
-      const rawNote = patch.note?.trim() || "";
-      if ([...rawNote].length > MAX_ALERT_NOTE_LENGTH) {
-        throw new Error(
-          `Alert message cannot exceed ${MAX_ALERT_NOTE_LENGTH} characters.`,
-        );
-      }
-      safePatch.note = sanitizeAlertNote(rawNote);
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "message")) {
-      const rawMessage = patch.message?.trim() || "";
-      if ([...rawMessage].length > MAX_ALERT_MESSAGE_LENGTH) {
-        throw new Error(
-          `Alert message cannot exceed ${MAX_ALERT_MESSAGE_LENGTH} characters.`,
-        );
-      }
-      safePatch.message = sanitizeAlertMessage(rawMessage) ?? "";
-      safePatch.messageCustom = patch.messageCustom ?? true;
-    } else if (Object.prototype.hasOwnProperty.call(patch, "messageCustom")) {
-      safePatch.messageCustom = patch.messageCustom;
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "expiryKind")) {
-      const kind = patch.expiryKind;
-      if (!kind || !ALERT_EXPIRY_KINDS.includes(kind)) {
-        throw new Error("Alert expiry kind is unsupported.");
-      }
-      if (kind === "never") {
-        safePatch.expiresAt = null;
-      } else {
-        const nowMs = Date.now();
-        const expiresAt = resolveExpiresAt(kind, patch.expiresAt, nowMs);
-        if (expiresAt === null || expiresAt * 1000 <= nowMs) {
-          throw new Error("Alert expiry must be in the future.");
-        }
-        safePatch.expiresAt = expiresAt;
-      }
-    } else if (Object.prototype.hasOwnProperty.call(patch, "expiresAt")) {
-      const expiresAt = patch.expiresAt;
-      if (expiresAt === null) {
-        safePatch.expiryKind = "never";
-      } else if (
-        typeof expiresAt !== "number" ||
-        !Number.isFinite(expiresAt) ||
-        expiresAt * 1000 <= Date.now()
-      ) {
-        throw new Error("Alert expiry must be in the future.");
-      } else {
-        safePatch.expiryKind = "custom";
-      }
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "channels")) {
-      const flags = alertChannelFlags(patch.channels ?? []);
-      safePatch = {
-        ...safePatch,
-        ...flags,
-        channels: alertChannelsFromFlags(flags),
-      };
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "source")) {
-      // Provenance is immutable once an alert exists. Sending it in a patch
-      // would be ignored by the backend and leave the two stores divergent.
-      throw new Error("Alert drawing provenance cannot be edited.");
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "technicalTarget")) {
-      const technicalTarget = sanitizeTechnicalAlertTarget(patch.technicalTarget);
-      if (!technicalTarget) {
-        throw new Error("Cannot update an alert with an invalid technical target.");
-      }
-      safePatch = { ...safePatch, technicalTarget };
-    }
+    const safePatch = validateAlertPatch(patch);
     const rearm = hasAlertArmingChange(existing, safePatch);
     const applyPatch = (alert: Alert): Alert => {
       const merged = {
@@ -431,43 +153,6 @@ export const deleteAlertAtom = atom(null, (get, set, id: string) => {
   queueAlertSync(get, id, "delete", () => deleteRemoteAlert(id));
 });
 
-export const duplicateAlertAtom = atom(
-  null,
-  (get, set, id: string): Alert | undefined => {
-    const src =
-      get(alertsAtom).find((a) => a.id === id) ??
-      get(triggeredAlertsAtom).find((a) => a.id === id) ??
-      get(expiredAlertsAtom).find((a) => a.id === id);
-    if (!src) return undefined;
-    const clone: Alert = {
-      ...src,
-      id: uid("alert"),
-      status: "active",
-      createdAt: Date.now() / 1000,
-      updatedAt: Date.now() / 1000,
-      armingRevision: 1,
-      triggeredAt: undefined,
-      expiredAt: undefined,
-      triggerPrice: undefined,
-      evaluatedTargetPrice: undefined,
-      triggerEvidence: undefined,
-    };
-    set(alertsAtom, [clone, ...get(alertsAtom)]);
-    set(setAlertChartOwnerAtom, {
-      alertId: clone.id,
-      chartId: get(alertChartOwnersAtom)[src.id],
-    });
-    set(selectedAlertIdAtom, clone.id);
-    persist();
-    queueAlertSync(get, clone.id, "duplicate", () =>
-      createRemoteAlert(localAlertToCreate(clone)),
-    );
-    return clone;
-  },
-);
-
-// ── Write atoms: selection / editing ─────────────────────────────────────────
-
 export const selectAlertAtom = atom(null, (_get, set, id: string | null) => {
   set(selectedAlertIdAtom, id);
 });
@@ -521,129 +206,6 @@ export const setSettingsAtom = atom(
     queueSettingsSync(get);
   },
 );
-
-// ── Write atoms: hydration ───────────────────────────────────────────────────
-
-export const hydrateAtom = atom(null, (_get, set) => {
-  const saved = localStore.get<PersistShape | null>(STORAGE_KEY, null);
-  if (!saved) return;
-  const migrate = (a: Alert): Alert | undefined => {
-    const symbol = normalizeAlertSymbol(a.symbol ?? "");
-    if (
-      !symbol ||
-      !isAlertCondition(a.condition) ||
-      !Number.isFinite(a.price) ||
-      a.price <= 0
-    ) {
-      return undefined;
-    }
-    const technicalTarget = sanitizeTechnicalAlertTarget(a.technicalTarget);
-    if (a.technicalTarget !== undefined && !technicalTarget) return undefined;
-    const source = sanitizeAlertSource(a.source);
-    const triggerEvidence = sanitizeTechnicalAlertEvidence(a.triggerEvidence);
-    const note = sanitizeAlertNote(a.note);
-    const createdAt =
-      typeof a.createdAt === "number" && Number.isFinite(a.createdAt) && a.createdAt > 0
-        ? a.createdAt
-        : Date.now() / 1000;
-    const updatedAt =
-      typeof a.updatedAt === "number" && Number.isFinite(a.updatedAt) && a.updatedAt > 0
-        ? a.updatedAt
-        : createdAt;
-    let expiryKind: AlertExpiryKind = ALERT_EXPIRY_KINDS.includes(
-      a.expiryKind as AlertExpiryKind,
-    )
-      ? (a.expiryKind as AlertExpiryKind)
-      : "never";
-    let expiresAt =
-      typeof a.expiresAt === "number" &&
-      Number.isFinite(a.expiresAt) &&
-      a.expiresAt > 0
-        ? a.expiresAt
-        : null;
-    if (expiryKind === "never") {
-      expiresAt = null;
-    } else if (expiresAt === null) {
-      // A persisted preset without a concrete timestamp cannot be evaluated;
-      // fail closed to the legacy "never expires" behaviour.
-      expiryKind = "never";
-    }
-    const message = sanitizeAlertMessage(a.message) ?? "";
-    const messageCustom = a.messageCustom ?? message.length > 0;
-    const channelFlags = {
-      toast: a.toast ?? true,
-      sound: a.sound ?? true,
-      email: a.email ?? false,
-      emailPlain: a.emailPlain ?? false,
-      webhook: a.webhook ?? false,
-      browser: a.browser ?? false,
-      push: a.push ?? false,
-      telegram: a.telegram ?? false,
-      discord: a.discord ?? false,
-    };
-    return {
-      ...a,
-      symbol,
-      condition: a.condition,
-      enabled: a.enabled ?? true,
-      locked: a.locked ?? false,
-      createdAt,
-      updatedAt,
-      armingRevision: Math.max(
-        1,
-        Math.trunc(
-          typeof a.armingRevision === "number" && Number.isFinite(a.armingRevision)
-            ? a.armingRevision
-            : updatedAt,
-        ),
-      ),
-      expiryKind,
-      expiresAt,
-      message,
-      messageCustom,
-      ...channelFlags,
-      channels: alertChannelsFromFlags(channelFlags),
-      notificationSchedule:
-        a.notificationSchedule?.mode === "24/7" ||
-        a.notificationSchedule?.mode === "custom"
-          ? a.notificationSchedule
-          : { mode: "24/7" },
-      note,
-      source,
-      triggerEvidence,
-      technicalTarget,
-    };
-  };
-  const migrateAll = (alerts: Alert[]): Alert[] => alerts
-    .map(migrate)
-    .filter((alert): alert is Alert => Boolean(alert));
-  set(alertsAtom, migrateAll(saved.alerts ?? []));
-  set(triggeredAlertsAtom, migrateAll(saved.triggeredAlerts ?? []));
-  set(expiredAlertsAtom, migrateAll(saved.expiredAlerts ?? []));
-  set(
-    historyAtom,
-    (saved.history ?? [])
-      .map((entry) => ({
-        ...entry,
-        symbol: normalizeAlertSymbol(entry.symbol ?? ""),
-      }))
-      .filter(
-        (entry) =>
-          entry.symbol &&
-          isAlertCondition(entry.condition) &&
-          Number.isFinite(entry.targetPrice) &&
-          entry.targetPrice > 0 &&
-          Number.isFinite(entry.triggerPrice) &&
-          entry.triggerPrice > 0 &&
-          Number.isFinite(entry.triggerTime) &&
-          entry.triggerTime > 0,
-      ),
-  );
-  set(clearedAlertLogKeysAtom, Array.isArray(saved.clearedLogKeys)
-    ? saved.clearedLogKeys.filter((key): key is string => typeof key === "string")
-    : []);
-  set(settingsAtom, { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) });
-});
 
 export const addAlertAtom = atom(
   null,

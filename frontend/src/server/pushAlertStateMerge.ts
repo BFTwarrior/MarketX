@@ -73,16 +73,10 @@ function mergeMatchingDeliveryProgress(
   };
 }
 
-/**
- * Merge evaluator cursors instead of blindly replacing the whole device row.
- * PostgreSQL compare-and-swap writes can retry after a concurrent browser
- * sync; a retry must not re-install an older evaluator snapshot over the newer
- * alert definition/state.
- */
-export function mergeEvaluatorState(
+function mergeWorkerAlerts(
   existing: PushDeviceRecord,
   patch: EvaluatorStatePatch,
-): Pick<PushDeviceRecord, "lastPrices" | "alertState"> {
+): PushDeviceRecord["alertState"] {
   const expectedSignatures = new Map<string, string>(
     existing.alerts.map((alert) => [alert.id, alertStateSignature(alert)]),
   );
@@ -181,6 +175,20 @@ export function mergeEvaluatorState(
     };
   }
 
+  return alertState;
+}
+
+/**
+ * Merge evaluator cursors instead of blindly replacing the whole device row.
+ * PostgreSQL compare-and-swap writes can retry after a concurrent browser
+ * sync; a retry must not re-install an older evaluator snapshot over the newer
+ * alert definition/state.
+ */
+export function mergeEvaluatorState(
+  existing: PushDeviceRecord,
+  patch: EvaluatorStatePatch,
+): Pick<PushDeviceRecord, "lastPrices" | "alertState"> {
+  const alertState = mergeWorkerAlerts(existing, patch);
   // Evaluator snapshots are otherwise full state snapshots. A missing entry
   // is an intentional deletion only when the evaluator explicitly records the
   // canonical event it finished delivering. Matching the event id prevents a

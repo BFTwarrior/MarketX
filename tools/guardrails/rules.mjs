@@ -8,7 +8,6 @@ const LEGACY_BASELINE_FINDING_CODES = new Set([
   "banned-term",
   "comment-language",
   "line-hard",
-  "line-target",
 ]);
 
 export function countLines(source) {

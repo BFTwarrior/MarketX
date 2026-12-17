@@ -1,7 +1,8 @@
-import { atom } from "jotai";
+import { atom, type Getter, type Setter } from "jotai";
 import { uid } from "@/utils/id";
 import {
   backendAlertEventToLocal,
+  type BackendTriggerResponse,
   localAlertToPatch,
   patchAlert as patchRemoteAlert,
   triggerAlert as triggerRemoteAlert,
@@ -20,6 +21,65 @@ import {
 import { isRetryableTriggerError, persist, queueAlertSync } from "./alertPersistence";
 import { alertsAtom, expiredAlertsAtom, historyAtom, triggeredAlertsAtom } from "./alertState";
 import type { AlertExpireReason } from "./alertStoreTypes";
+
+
+type TriggerSnapshot = Alert & {
+  triggeredAt: number;
+  triggerPrice: number;
+  evaluatedTargetPrice: number;
+};
+
+/** Apply an accepted crossing only to the revision that generated it. */
+function commitTrigger(
+  get: Getter,
+  set: Setter,
+  fired: TriggerSnapshot,
+  response: BackendTriggerResponse | undefined,
+): BrowserAlertTriggerAttempt<Alert> {
+  const { id, triggeredAt, triggerPrice, evaluatedTargetPrice, triggerEvidence } = fired;
+  const current = get(alertsAtom).find(item => item.id === id);
+  const duplicate = Boolean(response?.alreadyTriggered);
+  const result = duplicate
+    ? { status: "discarded" as const }
+    : { status: "committed" as const, value: fired };
+  // An accepted crossing may still notify, but it cannot override a concurrent edit.
+  if (!current?.enabled || current.status !== "active" || current.armingRevision !== fired.armingRevision) {
+    return result;
+  }
+
+  const event = response?.event;
+  const entry: AlertHistoryEntry | undefined = duplicate
+    ? (event ? backendAlertEventToLocal(event) : undefined)
+    : {
+        id: event?.id ?? uid("alh"),
+        alertId: id,
+        symbol: fired.symbol,
+        condition: fired.condition,
+        targetPrice: evaluatedTargetPrice,
+        triggerPrice,
+        triggerTime: triggeredAt,
+        evidence: triggerEvidence,
+      };
+  if (entry && !get(historyAtom).some(item => item.id === entry.id)) {
+    set(historyAtom, [entry, ...get(historyAtom)].slice(0, MAX_HISTORY));
+  }
+
+  const updated: Alert = {
+    ...current,
+    status: current.recurring ? "active" : "triggered",
+    triggeredAt, triggerPrice, evaluatedTargetPrice, triggerEvidence,
+  };
+  if (current.recurring) {
+    set(alertsAtom, get(alertsAtom).map(item => item.id === id ? updated : item));
+  } else {
+    set(alertsAtom, get(alertsAtom).filter(item => item.id !== id));
+    const previous = get(triggeredAlertsAtom);
+    const retained = duplicate ? previous.filter(item => item.id !== id) : previous;
+    set(triggeredAlertsAtom, [updated, ...retained].slice(0, MAX_TRIGGERED));
+  }
+  persist();
+  return result;
+}
 
 export const triggerAlertAtom = atom(
   null,
@@ -91,11 +151,7 @@ export const triggerAlertAtom = atom(
       ? parsedCanonicalTime
       : fallbackTriggeredAtMs / 1000;
 
-    // The alert can be edited or deleted while the canonical request is in
-    // flight. Apply the local lifecycle only if the same arming revision is
-    // still active; the queued mutation order will reconcile later edits.
-    const currentAlert = get(alertsAtom).find((item) => item.id === id);
-    const fired: Alert = {
+    const fired: TriggerSnapshot = {
       ...alert,
       status: "triggered",
       triggeredAt: canonicalTime,
@@ -103,114 +159,7 @@ export const triggerAlertAtom = atom(
       evaluatedTargetPrice: canonicalTargetPrice,
       triggerEvidence: canonicalEvidence,
     };
-    if (
-      !currentAlert ||
-      !currentAlert.enabled ||
-      currentAlert.status !== "active" ||
-      currentAlert.armingRevision !== alert.armingRevision
-    ) {
-      if (canonicalResponse?.alreadyTriggered) {
-        return { status: "discarded" };
-      }
-      // The canonical event committed before a queued local edit/delete. The
-      // newer local mutation must win, but this immutable fired snapshot still
-      // owns one best-effort notification attempt for the accepted crossing.
-      return { status: "committed", value: fired };
-    }
-
-    if (canonicalResponse?.alreadyTriggered) {
-      // Another evaluator already committed this event (usually the closed
-      // browser worker). Converge local state without sending a second browser
-      // notification and without surfacing a false "400" sync error.
-      const canonicalHistory = canonicalEvent
-        ? backendAlertEventToLocal(canonicalEvent)
-        : undefined;
-      if (
-        canonicalHistory &&
-        !get(historyAtom).some((entry) => entry.id === canonicalHistory.id)
-      ) {
-        set(historyAtom, [canonicalHistory, ...get(historyAtom)].slice(0, MAX_HISTORY));
-      }
-      const currentFired: Alert = {
-        ...currentAlert,
-        status: currentAlert.recurring ? "active" : "triggered",
-        triggeredAt: canonicalTime,
-        triggerPrice: canonicalTriggerPrice,
-        evaluatedTargetPrice: canonicalTargetPrice,
-        triggerEvidence: canonicalEvidence,
-      };
-      if (currentAlert.recurring) {
-        set(
-          alertsAtom,
-          get(alertsAtom).map((item) => (item.id === id ? currentFired : item)),
-        );
-      } else {
-        set(alertsAtom, get(alertsAtom).filter((item) => item.id !== id));
-        set(
-          triggeredAlertsAtom,
-          [currentFired, ...get(triggeredAlertsAtom).filter((item) => item.id !== id)]
-            .slice(0, MAX_TRIGGERED),
-        );
-      }
-      persist();
-      return { status: "discarded" };
-    }
-
-    const currentFired: Alert = {
-      ...currentAlert,
-      status: "triggered",
-      triggeredAt: canonicalTime,
-      triggerPrice: canonicalTriggerPrice,
-      evaluatedTargetPrice: canonicalTargetPrice,
-      triggerEvidence: canonicalEvidence,
-    };
-    const entry: AlertHistoryEntry = {
-      id: canonicalEvent?.id ?? uid("alh"),
-      alertId: alert.id,
-      symbol: alert.symbol,
-      condition: alert.condition,
-      targetPrice: canonicalTargetPrice,
-      triggerPrice: canonicalTriggerPrice,
-      triggerTime: canonicalTime,
-      evidence: canonicalEvidence,
-    };
-
-    if (!get(historyAtom).some((item) => item.id === entry.id)) {
-      set(historyAtom, [entry, ...get(historyAtom)].slice(0, MAX_HISTORY));
-    }
-
-    if (currentAlert.recurring) {
-      // Stay armed; just stamp the last trigger time (engine re-arm gate).
-      set(
-        alertsAtom,
-        get(alertsAtom).map((a) =>
-          a.id === id
-            ? {
-                ...a,
-                triggeredAt: canonicalTime,
-                triggerPrice: canonicalTriggerPrice,
-                evaluatedTargetPrice: canonicalTargetPrice,
-                triggerEvidence: canonicalEvidence,
-              }
-            : a,
-        ),
-      );
-    } else {
-      // One-time: move active → triggered.
-      set(
-        alertsAtom,
-        get(alertsAtom).filter((a) => a.id !== id),
-      );
-      set(
-        triggeredAlertsAtom,
-        [currentFired, ...get(triggeredAlertsAtom)].slice(0, MAX_TRIGGERED),
-      );
-    }
-    persist();
-    return {
-      status: "committed",
-      value: fired,
-    };
+    return commitTrigger(get, set, fired, canonicalResponse);
   },
 );
 
