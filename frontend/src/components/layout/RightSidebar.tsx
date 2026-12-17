@@ -1,5 +1,7 @@
 "use client";
 
+import { lazy, Suspense } from "react";
+
 import { useAtomValue, useSetAtom } from "jotai";
 import {
   closeRightPanelTabAtom,
@@ -8,10 +10,15 @@ import {
 import { authStatusAtom } from "@/store/authStore";
 import { fallbackRightPanelTabForAuth } from "@/services/privateWorkspaceAccess";
 import { Watchlist } from "@/components/watchlist/Watchlist";
-import { ObjectTreePanel } from "@/components/chart/drawing/objectTree/ObjectTreePanel";
-import { PineEditor } from "@/components/pine/PineEditor";
 import { CustomDataSourcesPanel } from "./CustomDataSourcesPanel";
 import { useI18n } from "@/hooks/useI18n";
+
+const PineEditor = lazy(async () => ({
+  default: (await import("@/components/pine/PineEditor")).PineEditor,
+}));
+const ObjectTreePanel = lazy(async () => ({
+  default: (await import("@/components/chart/drawing/objectTree/ObjectTreePanel")).ObjectTreePanel,
+}));
 
 /**
  * Right-sidebar surfaces. Each tab is one panel; the compact icon rail
@@ -34,7 +41,9 @@ export function RightSidebar() {
         className="h-full min-h-0 bg-terminal-panel"
         data-right-panel-tab="pine"
       >
-        <PineEditor onClose={() => closeTab("pine")} />
+        <Suspense fallback={null}>
+          <PineEditor onClose={() => closeTab("pine")} />
+        </Suspense>
       </section>
     );
   }
@@ -60,7 +69,11 @@ export function RightSidebar() {
         {isWatchlist ? t("rightRail.watchlist") : t("rightRail.objectsAndData")}
       </h2>
       <div className="min-h-0 flex-1">
-        {isWatchlist ? <Watchlist /> : <ObjectTreePanel />}
+        {isWatchlist ? <Watchlist /> : (
+          <Suspense fallback={null}>
+            <ObjectTreePanel />
+          </Suspense>
+        )}
       </div>
     </section>
   );

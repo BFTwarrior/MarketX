@@ -56,6 +56,16 @@ upstream. It does not start a production backend or test WebSocket upgrades.
 Public market requests use their own route. Never substitute invented
 values or claim remote persistence from a local change.
 
+## Production loading
+
+The Vite startup groups capture only static imports. Chart settings, the object
+tree, Pine, journal and analytics load when opened. Chart settings remain mounted
+after the first opening so closing effects and local draft state still work. Push
+SDKs load only after checking configuration. The production chunk test builds
+in memory, follows static imports, checks for cycles and verifies optional panels
+are present but deferred. It checks both individual asset sizes and total initial
+JavaScript against the earlier 2,607,897-byte build. It does not time first paint.
+
 ## Saved layout preferences
 
 On first import the toolbar copies the previous autosave, list sort and name

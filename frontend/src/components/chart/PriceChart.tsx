@@ -38,7 +38,7 @@ import { ChartContextMenu } from "./ChartContextMenu";
 import { ChartLockedTimeLine } from "./ChartLockedTimeLine";
 import { ChartDataTable } from "./ChartDataTable";
 import { ChartAxisContextMenu } from "./ChartAxisContextMenu";
-import { ChartSettingsDialog } from "./settings/ChartSettingsDialog";
+import { ChartSettingsLauncher } from "./settings/ChartSettingsLauncher";
 import { chartSettingsAtom, saveChartSettingsAtom } from "@/store/chartSettingsStore";
 import { CHART_TRADE_BUTTONS_ENABLED } from "@/config/featureFlags";
 import { appLanguageAtom } from "@/store/localeStore";
@@ -473,7 +473,7 @@ export function PriceChart(props: PriceChartProps) {
           {interactive && axisMenu && rt.chart.current && (
             <ChartAxisContextMenu chart={rt.chart.current} state={axisMenu} quote={lastQuote} onClose={() => setAxisMenu(null)} />
           )}
-          {interactive && <ChartSettingsDialog chart={rt.chart.current} market={marketSymbol} symbol={symbol} quote={lastQuote} />}
+          {interactive && <ChartSettingsLauncher chart={rt.chart.current} market={marketSymbol} symbol={symbol} quote={lastQuote} />}
         </>
       )}
     </div>

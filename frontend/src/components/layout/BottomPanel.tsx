@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import {
   bottomTabAtom,
@@ -13,10 +13,15 @@ import {
 } from "@/services/privateWorkspaceAccess";
 import { cn } from "@/utils/cn";
 import { RuntimeLogsView } from "./RuntimeLogsView";
-import { JournalPanel } from "@/components/journal/JournalPanel";
-import { AnalyticsPanel } from "@/components/analytics/AnalyticsPanel";
 import { BookOpen, ChartNoAxesCombined, ScrollText, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/hooks/useI18n";
+
+const AnalyticsPanel = lazy(async () => ({
+  default: (await import("@/components/analytics/AnalyticsPanel")).AnalyticsPanel,
+}));
+const JournalPanel = lazy(async () => ({
+  default: (await import("@/components/journal/JournalPanel")).JournalPanel,
+}));
 
 // Replay is intentionally absent: TradingView owns Replay from the top toolbar
 // and the in-chart control bar, not from this dock. Pine is absent too: it is a
@@ -74,8 +79,10 @@ export function BottomPanel() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-hidden">
-        {effectiveTab === "journal" && <JournalPanel />}
-        {effectiveTab === "analytics" && <AnalyticsPanel />}
+        <Suspense fallback={null}>
+          {effectiveTab === "journal" && <JournalPanel />}
+          {effectiveTab === "analytics" && <AnalyticsPanel />}
+        </Suspense>
         {effectiveTab === "logs" && <RuntimeLogsView />}
       </div>
     </div>

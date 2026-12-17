@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy } from "react";
+import { OnDemand } from "@/components/ui/OnDemand";
 import { useAtomValue } from "jotai";
 import { editingDrawingIdAtom, editingIndicatorIdAtom } from "@/store/chartStore";
 import { integrationSettingsOpenAtom } from "@/store/integrationSettingsStore";
@@ -27,15 +28,6 @@ const AppSettingsDialog = lazy(async () => ({
 const DrawingAlertDialog = lazy(async () => ({
   default: (await import("@/components/chart/drawing/alerts/DrawingAlertDialog")).DrawingAlertDialog,
 }));
-
-/** Preserve each panel's close effects and local state after the first interaction. */
-function OnDemand({ active, children }: { active: boolean; children: ReactNode }) {
-  const [mounted, setMounted] = useState(active);
-  useEffect(() => {
-    if (active) setMounted(true);
-  }, [active]);
-  return active || mounted ? <Suspense fallback={null}>{children}</Suspense> : null;
-}
 
 export function TerminalDialogs() {
   const panelOpen = useAtomValue(alertCenterOpenAtom);

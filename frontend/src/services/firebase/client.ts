@@ -1,9 +1,4 @@
-import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import {
-  getMessaging,
-  isSupported,
-  type Messaging,
-} from "firebase/messaging";
+import type { Messaging } from "firebase/messaging";
 
 export interface FirebaseClientConfigStatus {
   configured: boolean;
@@ -35,9 +30,12 @@ export function getFirebaseVapidKey(): string {
   return process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ?? "";
 }
 
-export function getFirebaseApp(): FirebaseApp {
-  if (getApps().length > 0) return getApp();
-  return initializeApp(FIREBASE_CONFIG);
+async function initializeMessaging(): Promise<Messaging | null> {
+  const { getMessaging, isSupported } = await import("firebase/messaging");
+  if (!(await isSupported())) return null;
+  const { getApps, getApp, initializeApp } = await import("firebase/app");
+  const app = getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG);
+  return getMessaging(app);
 }
 
 export async function getFirebaseMessaging(): Promise<Messaging | null> {
@@ -46,13 +44,10 @@ export async function getFirebaseMessaging(): Promise<Messaging | null> {
   if (!config.configured) return null;
 
   if (!messagingPromise) {
-    messagingPromise = isSupported()
-      .then((supported) => {
-        if (!supported) return null;
-        return getMessaging(getFirebaseApp());
-      })
-      .catch(() => null);
+    messagingPromise = initializeMessaging().catch(() => {
+      messagingPromise = null;
+      return null;
+    });
   }
-
   return messagingPromise;
 }

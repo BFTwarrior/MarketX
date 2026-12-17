@@ -1,4 +1,3 @@
-import { deleteToken, getToken } from "firebase/messaging";
 import type { Alert } from "@/store/alertStore";
 import type { PushPermission, PushRegistration } from "@/store/notificationStore";
 import type {
@@ -172,6 +171,7 @@ export async function registerPushToken(
   );
   await registration.update().catch(() => undefined);
   const activeRegistration = await waitForServiceWorkerActive(registration);
+  const { getToken } = await import("firebase/messaging");
   const token = await getToken(messaging, {
     vapidKey: getFirebaseVapidKey(),
     serviceWorkerRegistration: activeRegistration,
@@ -215,6 +215,7 @@ export async function unregisterPushToken(): Promise<void> {
   const messaging = await getFirebaseMessaging();
   if (!messaging) return;
   try {
+    const { deleteToken } = await import("firebase/messaging");
     await deleteToken(messaging);
   } catch {
     /* Token may already be gone or unavailable. Local state is still cleared. */
