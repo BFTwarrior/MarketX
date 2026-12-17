@@ -1,11 +1,11 @@
 {
     "schema_version": 2,
     "commit": "943eb76265ff8e7af1e266742bb2c237e4769503",
-    "indexed_at": "2026-12-17T07:59:57Z",
+    "indexed_at": "2026-12-17T08:02:29Z",
     "project": "MarketX",
-    "nodes": 16658,
-    "edges": 61622,
-    "original_size": 46399488,
-    "compressed_size": 8710879,
+    "nodes": 16753,
+    "edges": 62062,
+    "original_size": 46858240,
+    "compressed_size": 8737598,
     "compression_level": 9
 }

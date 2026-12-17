@@ -36,13 +36,6 @@
       ]
     },
     {
-      "path": "frontend/src/components/security/TradeSecurityDialog.tsx",
-      "sha256": "fcd2e4383d27096c6b78f6a498d936795af30158bfbb4aef411a3352226c07e4",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
       "path": "frontend/src/components/toolbar/chartStyleCatalog.ts",
       "sha256": "8e601e2746a23bfe1b4f26519c17195edf3b36bd791f97fc9e952680c8dfc20a",
       "suppress": [
@@ -61,13 +54,6 @@
       "sha256": "f2db9f99e6d91d9127daca0b19b126b608975f0fa338be5c17f416664c313145",
       "suppress": [
         "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/components/trade/copierEditors.tsx",
-      "sha256": "4e1d86897bf0dea0d8d96126b7223f860005796d4ae716dbbc0a4c52224dd4f4",
-      "suppress": [
-        "line-hard"
       ]
     },
     {

@@ -7,7 +7,6 @@ const IDENTIFIER_PATTERN = /[$_\p{ID_Start}][$_\p{ID_Continue}]*/gu;
 const LEGACY_BASELINE_FINDING_CODES = new Set([
   "banned-term",
   "comment-language",
-  "line-hard",
 ]);
 
 export function countLines(source) {

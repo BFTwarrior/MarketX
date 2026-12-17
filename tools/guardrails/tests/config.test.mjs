@@ -40,7 +40,7 @@ test("pins the exact owner-authored X source baseline", () => {
   assert.ok(baseline.entries.length <= 150);
   assert.ok(!baseline.entries.some(entry => entry.path === "frontend/src/app/globals.css"));
 
-  const allowedCodes = new Set(["banned-term", "comment-language", "line-hard"]);
+  const allowedCodes = new Set(["banned-term", "comment-language"]);
   const paths = new Set();
   for (const entry of baseline.entries) {
     assert.match(entry.path, /^frontend\/(src|tests)\/[A-Za-z0-9._/-]+$/);

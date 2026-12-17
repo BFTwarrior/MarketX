@@ -286,3 +286,12 @@ test("checks CSS comments while allowing user-facing stylesheet strings", () => 
   );
   assert.equal(style.length, 0);
 });
+
+test("an exact legacy hash cannot suppress a hard size failure", () => {
+  const source = Array(801).fill("const chartValue = 1;").join("\n");
+  const path = "frontend/src/oversized.ts";
+  const sha256 = createHash("sha256").update(source, "utf8").digest("hex");
+  const entries = [{ path, sha256, suppress: ["line-hard"] }];
+  const result = inspectSourceFile(path, source, config, { schemaVersion: 1, entries });
+  assert.ok(result.some(issue => issue.code === "line-hard" && issue.severity === "error"));
+});
