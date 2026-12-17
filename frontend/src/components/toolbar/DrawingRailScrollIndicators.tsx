@@ -63,57 +63,80 @@ export function DrawingRailScrollIndicators({
     const y = Number(rail.dataset.pointerClientY);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const rect = rail.getBoundingClientRect();
-    const hovering =
-      x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    const hovering = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
     if (hovering === hoveredRef.current) return;
     hoveredRef.current = hovering;
     paint();
   }, [paint, railRef]);
 
-  const scrollRail = useCallback((direction: Direction) => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    if (animationRef.current !== null) {
-      cancelAnimationFrame(animationRef.current);
-      animationRef.current = null;
-    }
-    const maxScrollTop = Math.max(
-      0,
-      scroller.scrollHeight - scroller.clientHeight,
-    );
-    const step = Math.max(0, scroller.clientHeight - SCROLL_STEP_INSET);
-    const target = direction === "down"
-      ? Math.min(maxScrollTop, scroller.scrollTop + step)
-      : Math.max(0, scroller.scrollTop - step);
-    const start = scroller.scrollTop;
-    const distance = target - start;
-    if (distance === 0) {
-      scroller.scrollTop = target;
-      paint();
-      return;
-    }
-    activeRef.current = direction;
-    paint();
-    const startedAt = performance.now();
-    const tick = (now: number) => {
-      const elapsed = now - startedAt;
-      const progress = toolbarScrollProgress(elapsed);
-      const eased = easeToolbarScroll(progress);
-      scroller.scrollTop = progress === 1
-        ? target
-        : start + distance * eased;
-      paint();
-      if (elapsed < TOOLBAR_SCROLL_START_DELAY_MS + TOOLBAR_SCROLL_RUN_MS) {
-        animationRef.current = requestAnimationFrame(tick);
+  const scrollRail = useCallback(
+    (direction: Direction) => {
+      const scroller = scrollRef.current;
+      if (!scroller) return;
+      if (animationRef.current !== null) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
+      const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const step = Math.max(0, scroller.clientHeight - SCROLL_STEP_INSET);
+      const target =
+        direction === "down"
+          ? Math.min(maxScrollTop, scroller.scrollTop + step)
+          : Math.max(0, scroller.scrollTop - step);
+      const start = scroller.scrollTop;
+      const distance = target - start;
+      if (distance === 0) {
+        scroller.scrollTop = target;
+        paint();
         return;
       }
-      animationRef.current = null;
-      activeRef.current = null;
+      activeRef.current = direction;
       paint();
-    };
-    animationRef.current = requestAnimationFrame(tick);
-  }, [paint, scrollRef]);
+      const startedAt = performance.now();
+      const tick = (now: number) => {
+        const elapsed = now - startedAt;
+        const progress = toolbarScrollProgress(elapsed);
+        const eased = easeToolbarScroll(progress);
+        scroller.scrollTop = progress === 1 ? target : start + distance * eased;
+        paint();
+        if (elapsed < TOOLBAR_SCROLL_START_DELAY_MS + TOOLBAR_SCROLL_RUN_MS) {
+          animationRef.current = requestAnimationFrame(tick);
+          return;
+        }
+        animationRef.current = null;
+        activeRef.current = null;
+        paint();
+      };
+      animationRef.current = requestAnimationFrame(tick);
+    },
+    [paint, scrollRef],
+  );
 
+  useDrawingRailScrollObservers(railRef, scrollRef, paint, syncHover);
+
+  useEffect(
+    () => () => {
+      if (animationRef.current !== null) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    },
+    [],
+  );
+
+  return (
+    <>
+      <RailScrollButton buttonRef={upRef} direction="up" onClick={() => scrollRail("up")} />
+      <RailScrollButton buttonRef={downRef} direction="down" onClick={() => scrollRail("down")} />
+    </>
+  );
+}
+
+function useDrawingRailScrollObservers(
+  railRef: RefObject<HTMLDivElement | null>,
+  scrollRef: RefObject<HTMLDivElement | null>,
+  paint: () => void,
+  syncHover: () => void,
+) {
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
@@ -144,27 +167,6 @@ export function DrawingRailScrollIndicators({
       document.removeEventListener("pointermove", onPointerMove);
     };
   }, [railRef, syncHover]);
-
-  useEffect(() => () => {
-    if (animationRef.current !== null) {
-      cancelAnimationFrame(animationRef.current);
-    }
-  }, []);
-
-  return (
-    <>
-      <RailScrollButton
-        buttonRef={upRef}
-        direction="up"
-        onClick={() => scrollRail("up")}
-      />
-      <RailScrollButton
-        buttonRef={downRef}
-        direction="down"
-        onClick={() => scrollRail("down")}
-      />
-    </>
-  );
 }
 
 function RailScrollButton({
@@ -199,12 +201,7 @@ function RailScrollButton({
           isUp && "rotate-180",
         )}
       >
-        <svg
-          width="20"
-          height="10"
-          viewBox="0 0 20 10"
-          className="drawing-rail-scroll-icon shrink-0"
-        >
+        <svg width="20" height="10" viewBox="0 0 20 10" className="drawing-rail-scroll-icon shrink-0">
           <path fill="none" stroke="currentColor" strokeWidth="1.5" d="M2 1l8 8 8-8" />
         </svg>
       </span>

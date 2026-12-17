@@ -64,17 +64,15 @@ export function EmojiPickerPopover({
   onSelect,
   layoutMode,
 }: EmojiPickerPopoverProps) {
-  const copy = layoutMode && language === "zh"
-    ? { ...COPY.zh, recent: "最近使用", smileys: "笑脸&人像" }
-    : COPY[language];
+  const copy =
+    layoutMode && language === "zh"
+      ? { ...COPY.zh, recent: "最近使用", smileys: "笑脸&人像" }
+      : COPY[language];
   const showFullCatalog = useDeferredValue(true, false);
   const [activeTab, setActiveTab] = useState<EmojiPickerKind>(selection.kind);
-  const [activeCategory, setActiveCategory] =
-    useState<EmojiCategoryId>("recent");
+  const [activeCategory, setActiveCategory] = useState<EmojiCategoryId>("recent");
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const sectionRefs = useRef<
-    Partial<Record<EmojiCategoryId, HTMLElement | null>>
-  >({});
+  const sectionRefs = useRef<Partial<Record<EmojiCategoryId, HTMLElement | null>>>({});
   const selectedKey = selectionKey(selection);
   const recentItems = recents
     .filter((recent) => recent.kind === activeTab)
@@ -109,7 +107,8 @@ export function EmojiPickerPopover({
     scrollRef.current?.scrollTo({ top: 0 });
   };
 
-  const itemButton = (item: EmojiCatalogItem, mode: "emoji" | "sticker" | "icon") => renderPickerItem(item, mode, selectedKey, onSelect);
+  const itemButton = (item: EmojiCatalogItem, mode: "emoji" | "sticker" | "icon") =>
+    renderPickerItem(item, mode, selectedKey, onSelect);
 
   return (
     <div
@@ -118,31 +117,7 @@ export function EmojiPickerPopover({
       className="flex h-full min-h-0 flex-col overflow-hidden bg-terminal-raised"
     >
       {activeTab === "emoji" && (
-        <div
-          aria-label={copy.emoji}
-          className="grid shrink-0 grid-cols-9 border-b border-terminal-border bg-terminal-panel-2 px-2"
-        >
-          {CATEGORY_NAV.map(({ id, icon: CategoryIcon }) => (
-            <button
-              key={id}
-              type="button"
-              title={copy[id]}
-              aria-label={copy[id]}
-              aria-pressed={activeCategory === id}
-              onClick={() => chooseCategory(id)}
-              className={cn(
-                "relative flex h-11 items-center justify-center text-ink-muted outline-hidden transition-colors",
-                "hover:text-ink focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand",
-                activeCategory === id && "text-ink",
-              )}
-            >
-              <CategoryIcon size={19} strokeWidth={1.7} />
-              {activeCategory === id && (
-                <span className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-brand" />
-              )}
-            </button>
-          ))}
-        </div>
+        <EmojiCategoryNavigation copy={copy} activeCategory={activeCategory} onSelect={chooseCategory} />
       )}
 
       <div
@@ -154,91 +129,153 @@ export function EmojiPickerPopover({
         onScroll={updateActiveCategory}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5"
       >
-        {activeTab === "emoji" && <EmojiScrollSections copy={copy} layoutMode={layoutMode}
-          recentItems={recentItems} showFullCatalog={showFullCatalog} itemButton={itemButton}
-          setSection={(id, node) => { sectionRefs.current[id] = node; }} />}
-
-        {activeTab === "sticker" && (
-          <section
-            ref={(node) => {
-              sectionRefs.current.recent = node;
+        {activeTab === "emoji" && (
+          <EmojiScrollSections
+            copy={copy}
+            layoutMode={layoutMode}
+            recentItems={recentItems}
+            showFullCatalog={showFullCatalog}
+            itemButton={itemButton}
+            setSection={(id, node) => {
+              sectionRefs.current[id] = node;
             }}
-          >
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
-              {copy.sticker}
-            </h3>
-            {recentItems.length > 0 && (
-              <>
-                <p className="mb-2 text-xs font-medium text-ink-faint">
-                  {copy.recent}
-                </p>
-                <div className="mb-4 grid grid-cols-6 gap-1.5">
-                  {recentItems.map((item) => itemButton(item, "sticker"))}
-                </div>
-              </>
-            )}
-            <div className="grid grid-cols-6 gap-1.5">
-              {STICKER_CATALOG.map((item) => itemButton(item, "sticker"))}
-            </div>
-          </section>
+          />
         )}
 
-        {activeTab === "icon" && (
-          <section
-            ref={(node) => {
-              sectionRefs.current.recent = node;
+        {(activeTab === "sticker" || activeTab === "icon") && (
+          <EmojiCatalogTab
+            kind={activeTab}
+            copy={copy}
+            recentItems={recentItems}
+            itemButton={itemButton}
+            setSection={(id, node) => {
+              sectionRefs.current[id] = node;
             }}
-          >
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
-              {copy.icon}
-            </h3>
-            {recentItems.length > 0 && (
-              <>
-                <p className="mb-2 text-xs font-medium text-ink-faint">
-                  {copy.recent}
-                </p>
-                <div className="mb-4 grid grid-cols-8 gap-y-1">
-                  {recentItems.map((item) => itemButton(item, "icon"))}
-                </div>
-              </>
-            )}
-            <div className="grid grid-cols-8 gap-y-1">
-              {ICON_CATALOG.map((item) => itemButton(item, "icon"))}
-            </div>
-          </section>
+          />
         )}
       </div>
 
-      {!layoutMode && <div
-        role="tablist"
-      aria-label={copy.iconType}
-        className="grid shrink-0 grid-cols-3 border-t border-terminal-border bg-terminal-panel-2"
-      >
-        {TABS.map((kind) => (
-          <button
-            key={kind}
-            id={`emoji-picker-tab-${kind}`}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === kind}
-            aria-controls={`emoji-picker-panel-${kind}`}
-            tabIndex={activeTab === kind ? 0 : -1}
-            onClick={() => selectTab(kind)}
-            className={cn(
-              "h-10 text-xs font-semibold outline-hidden transition-colors",
-              "hover:bg-terminal-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand",
-              activeTab === kind ? "text-brand" : "text-ink-muted",
-            )}
-          >
-            {copy[kind]}
-          </button>
-        ))}
-      </div>}
+      {!layoutMode && <EmojiPickerTabs activeTab={activeTab} copy={copy} onSelect={selectTab} />}
     </div>
   );
 }
 
-function EmojiScrollSections({ copy, layoutMode, recentItems, showFullCatalog, itemButton, setSection }: {
+function EmojiCategoryNavigation({
+  copy,
+  activeCategory,
+  onSelect,
+}: {
+  copy: (typeof COPY)[AppLanguage];
+  activeCategory: EmojiCategoryId;
+  onSelect: (id: EmojiCategoryId) => void;
+}) {
+  return (
+    <div
+      aria-label={copy.emoji}
+      className="grid shrink-0 grid-cols-9 border-b border-terminal-border bg-terminal-panel-2 px-2"
+    >
+      {CATEGORY_NAV.map(({ id, icon: CategoryIcon }) => (
+        <button
+          key={id}
+          type="button"
+          title={copy[id]}
+          aria-label={copy[id]}
+          aria-pressed={activeCategory === id}
+          onClick={() => onSelect(id)}
+          className={cn(
+            "relative flex h-11 items-center justify-center text-ink-muted outline-hidden transition-colors",
+            "hover:text-ink focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand",
+            activeCategory === id && "text-ink",
+          )}
+        >
+          <CategoryIcon size={19} strokeWidth={1.7} />
+          {activeCategory === id && (
+            <span className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-brand" />
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function EmojiPickerTabs({
+  activeTab,
+  copy,
+  onSelect,
+}: {
+  activeTab: EmojiPickerKind;
+  copy: (typeof COPY)[AppLanguage];
+  onSelect: (kind: EmojiPickerKind) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={copy.iconType}
+      className="grid shrink-0 grid-cols-3 border-t border-terminal-border bg-terminal-panel-2"
+    >
+      {TABS.map((kind) => (
+        <button
+          key={kind}
+          id={"emoji-picker-tab-" + kind}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === kind}
+          aria-controls={"emoji-picker-panel-" + kind}
+          tabIndex={activeTab === kind ? 0 : -1}
+          onClick={() => onSelect(kind)}
+          className={cn(
+            "h-10 text-xs font-semibold outline-hidden transition-colors",
+            "hover:bg-terminal-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand",
+            activeTab === kind ? "text-brand" : "text-ink-muted",
+          )}
+        >
+          {copy[kind]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function EmojiCatalogTab({
+  kind,
+  copy,
+  recentItems,
+  itemButton,
+  setSection,
+}: {
+  kind: "sticker" | "icon";
+  copy: (typeof COPY)[AppLanguage];
+  recentItems: readonly EmojiCatalogItem[];
+  itemButton: (item: EmojiCatalogItem, mode: "emoji" | "sticker" | "icon") => ReactElement;
+  setSection: (id: EmojiCategoryId, node: HTMLElement | null) => void;
+}) {
+  const catalog = kind === "sticker" ? STICKER_CATALOG : ICON_CATALOG;
+  const gridClassName = kind === "sticker" ? "grid-cols-6 gap-1.5" : "grid-cols-8 gap-y-1";
+
+  return (
+    <section ref={(node) => setSection("recent", node)}>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">{copy[kind]}</h3>
+      {recentItems.length > 0 && (
+        <>
+          <p className="mb-2 text-xs font-medium text-ink-faint">{copy.recent}</p>
+          <div className={cn("mb-4 grid", gridClassName)}>
+            {recentItems.map((item) => itemButton(item, kind))}
+          </div>
+        </>
+      )}
+      <div className={cn("grid", gridClassName)}>{catalog.map((item) => itemButton(item, kind))}</div>
+    </section>
+  );
+}
+
+function EmojiScrollSections({
+  copy,
+  layoutMode,
+  recentItems,
+  showFullCatalog,
+  itemButton,
+  setSection,
+}: {
   copy: (typeof COPY)[AppLanguage];
   layoutMode: EmojiPickerPopoverProps["layoutMode"];
   recentItems: readonly EmojiCatalogItem[];
@@ -254,13 +291,16 @@ function EmojiScrollSections({ copy, layoutMode, recentItems, showFullCatalog, i
         }}
         className="pb-3"
       >
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
-          {copy.recent}
-        </h3>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">{copy.recent}</h3>
         {layoutMode ? (
           <div className="grid grid-cols-9 gap-y-1">
-            <button type="button" aria-label={layoutMode.clearLabel} title={layoutMode.clearLabel}
-              onClick={layoutMode.onClear} className="grid h-9 w-9 place-items-center rounded-md hover:bg-terminal-hover">
+            <button
+              type="button"
+              aria-label={layoutMode.clearLabel}
+              title={layoutMode.clearLabel}
+              onClick={layoutMode.onClear}
+              className="grid h-9 w-9 place-items-center rounded-md hover:bg-terminal-hover"
+            >
               <Ban size={24} strokeWidth={1.1} aria-hidden="true" />
             </button>
             {recentItems.slice(0, 17).map((item) => itemButton(item, "emoji"))}
@@ -325,16 +365,14 @@ function renderPickerItem(
         mode === "emoji" && "h-9 w-9 text-[25px] hover:bg-terminal-hover",
         mode === "sticker" &&
           "h-12 min-w-0 bg-terminal-panel-2 text-[21px] shadow-xs hover:bg-terminal-hover",
-        mode === "icon" &&
-          "h-9 w-9 font-sans text-[23px] text-ink hover:bg-terminal-hover",
+        mode === "icon" && "h-9 w-9 font-sans text-[23px] text-ink hover:bg-terminal-hover",
         selected && "bg-toolbar-active ring-1 ring-terminal-border-strong",
       )}
     >
       <span
         className={cn(
           "select-none leading-none",
-          mode === "sticker" &&
-            "transition-transform group-hover:scale-110",
+          mode === "sticker" && "transition-transform group-hover:scale-110",
         )}
       >
         {item.value}

@@ -56,6 +56,16 @@ upstream. It does not start a production backend or test WebSocket upgrades.
 Public market requests use their own route. Never substitute invented
 values or claim remote persistence from a local change.
 
+## Saved layout preferences
+
+On first import the toolbar copies the previous autosave, list sort and name
+emoji preferences from the existing favorites namespace to their corresponding
+`marketx.*` keys. Existing destination values win, including false or empty
+settings. The original keys remain available for rollback. A browser storage
+failure leaves the original untouched. If copying fails after a successful read,
+the toolbar continues using the earlier preference for this session. Local
+layout documents and favorite IDs keep their existing keys.
+
 ## Guardrail review
 
 Run `npm run test:guardrails` and `npm run guardrails` at the repository root.

@@ -9,26 +9,28 @@ function source(relativePath: string): string {
   return readFileSync(absolutePath, "utf8");
 }
 
+const timeframeGroups = source("src/components/toolbar/TimeframeMenuGroups.tsx");
 const timeframeSelector = source("src/components/toolbar/TimeframeSelector.tsx");
 const timeframeModel = source("src/components/toolbar/timeframeSelectorModel.ts");
 const chartControls = source("src/components/toolbar/TopToolbarChartControls.tsx");
 const layoutMenu = source("src/components/toolbar/TopToolbarLayoutMenu.tsx");
 
 test("interval menu matches the measured compact TradingView reference while keeping unsupported intervals unavailable", () => {
-  assert.match(timeframeSelector, /width=\{196\}/);
+  assert.match(timeframeSelector, /<TimeframeMenuGroups/);
+  assert.match(timeframeGroups, /width=\{196\}/);
   // Surface/text colours come from the theme tokens (`--surface-raised`,
   // `--text`, `--text-muted`), whose light values reproduce the measured
   // #ffffff / #0f0f0f-ish / #707070 contrast. The selected row keeps TV's
   // theme-independent dark pill, and the metrics below are the captured ones.
-  assert.match(timeframeSelector, /text-\[14px\] font-normal text-ink/);
-  assert.match(timeframeSelector, /h-8 w-\[calc\(100%-8px\)\]/);
-  assert.match(timeframeSelector, /text-xs font-normal text-ink-muted/);
-  assert.match(timeframeSelector, /rounded-\[8px\]/);
-  assert.match(timeframeSelector, /bg-\[#303030\] text-white/);
-  assert.match(timeframeSelector, /favorite\s*\?\s*"text-white"/);
-  assert.match(timeframeSelector, /panelClassName=/);
+  assert.match(timeframeGroups, /text-\[14px\] font-normal text-ink/);
+  assert.match(timeframeGroups, /h-8 w-\[calc\(100%-8px\)\]/);
+  assert.match(timeframeGroups, /text-xs font-normal text-ink-muted/);
+  assert.match(timeframeGroups, /rounded-\[8px\]/);
+  assert.match(timeframeGroups, /bg-\[#303030\] text-white/);
+  assert.match(timeframeGroups, /favorite\s*\?\s*"text-white"/);
+  assert.match(timeframeGroups, /panelClassName=/);
   assert.match(timeframeModel, /label: "1 second"[\s\S]*?\n\s*\{ label: "5 seconds"/);
-  assert.match(timeframeSelector, /disabled=\{!supported\}/);
+  assert.match(timeframeGroups, /disabled=\{!supported\}/);
   assert.match(timeframeModel, /label: "1 minute", timeframe: "1m"/);
   assert.match(timeframeModel, /label: "5 minutes", timeframe: "5m"/);
 });
@@ -37,11 +39,13 @@ test("interval group headers stay clickable so each section can be collapsed", (
   // Measured on TradingView Desktop 3.4.1: every group header row toggles its
   // section and flips the chevron. The header used to be a plain <div> with a
   // decorative icon, so the arrows could not be clicked at all.
-  assert.match(timeframeSelector, /data-timeframe-group=\{group\.label\}/);
-  assert.match(timeframeSelector, /aria-expanded=\{!collapsed\}/);
-  assert.match(timeframeSelector, /onClick=\{\(\) => toggleGroup\(group\.label\)\}/);
-  assert.match(timeframeSelector, /<ChevronDown[\s\S]*?!collapsed && "rotate-180"/);
-  assert.match(timeframeSelector, /\{collapsed \? null : \(/);
+  assert.match(timeframeGroups, /data-timeframe-group=\{group\.label\}/);
+  assert.match(timeframeGroups, /aria-expanded=\{!collapsed\}/);
+  assert.match(timeframeSelector, /toggleGroup=\{toggleGroup\}/);
+  assert.match(timeframeGroups, /onToggle=\{\(\) => props\.toggleGroup\(group\.label\)\}/);
+  assert.match(timeframeGroups, /onClick=\{onToggle\}/);
+  assert.match(timeframeGroups, /<ChevronDown[\s\S]*?!collapsed && "rotate-180"/);
+  assert.match(timeframeGroups, /\{collapsed \? null : \(/);
   assert.match(timeframeModel, /export function initiallyCollapsedTimeframeGroups/);
 });
 

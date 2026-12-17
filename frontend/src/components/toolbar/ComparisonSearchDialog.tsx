@@ -38,13 +38,42 @@ function recentComparisonSymbols(): MarketSymbol[] {
   }));
 }
 
-export function ComparisonSearchDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+function buildComparisonCandidates(catalog: readonly MarketSymbol[], query: string): MarketSymbol[] {
+  const recent = RECENT_COMPARISON_TICKERS.flatMap(({ providerSymbol }) => {
+    const match = catalog.find((item) => (item.providerSymbol ?? item.id).toUpperCase() === providerSymbol);
+    return match ? [match] : [];
+  });
+  const recentSymbols: MarketSymbol[] = recent.length > 0 ? recent : recentComparisonSymbols();
+  const needle = query.trim().toLowerCase();
+  if (!needle) return recentSymbols;
+  const matches = catalog.filter(
+    (item) => item.id.toLowerCase().includes(needle) || item.name.toLowerCase().includes(needle),
+  );
+  const ticker = query
+    .trim()
+    .toUpperCase()
+    .replace(/^BINANCE:/, "");
+  const binanceCandidate: MarketSymbol = {
+    id: "BINANCE:" + ticker,
+    name: ticker + " · Binance Spot",
+    provider: "binance",
+    assetClass: "crypto",
+    exchange: "Binance Spot",
+    pricePrecision: 2,
+    tickSize: 0.01,
+    providerSymbol: ticker,
+    streamable: true,
+  };
+  return TICKER_QUERY.test(ticker) &&
+    !matches.some((item) => (item.providerSymbol ?? item.id).toUpperCase() === ticker)
+    ? [binanceCandidate, ...matches.filter((item) => item.id.toUpperCase() !== binanceCandidate.id)].slice(
+        0,
+        12,
+      )
+    : matches;
+}
+
+export function ComparisonSearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const catalog = useMarketSymbols();
   const comparisons = useComparisonSymbols();
@@ -64,53 +93,7 @@ export function ComparisonSearchDialog({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, open]);
 
-  const candidates = useMemo(() => {
-    const recent = RECENT_COMPARISON_TICKERS.flatMap(({ providerSymbol }) => {
-      const match = catalog.find(
-        (item) =>
-          (item.providerSymbol ?? item.id).toUpperCase() === providerSymbol,
-      );
-      return match ? [match] : [];
-    });
-    const recentSymbols: MarketSymbol[] = recent.length > 0
-      ? recent
-      : recentComparisonSymbols();
-    const needle = query.trim().toLowerCase();
-    if (!needle) return recentSymbols;
-    const matches = catalog
-      .filter(
-        (item) =>
-          item.id.toLowerCase().includes(needle) ||
-          item.name.toLowerCase().includes(needle),
-      );
-    const ticker = query
-      .trim()
-      .toUpperCase()
-      .replace(/^BINANCE:/, "");
-    const binanceCandidate: MarketSymbol = {
-      id: `BINANCE:${ticker}`,
-      name: `${ticker} · Binance Spot`,
-      provider: "binance",
-      assetClass: "crypto",
-      exchange: "Binance Spot",
-      pricePrecision: 2,
-      tickSize: 0.01,
-      providerSymbol: ticker,
-      streamable: true,
-    };
-    return TICKER_QUERY.test(ticker) &&
-      !matches.some(
-        (item) =>
-          (item.providerSymbol ?? item.id).toUpperCase() === ticker,
-      )
-      ? [
-          binanceCandidate,
-          ...matches.filter(
-            (item) => item.id.toUpperCase() !== binanceCandidate.id,
-          ),
-        ].slice(0, 12)
-      : matches;
-  }, [catalog, query]);
+  const candidates = useMemo(() => buildComparisonCandidates(catalog, query), [catalog, query]);
 
   if (!open) return null;
 
@@ -156,9 +139,7 @@ export function ComparisonSearchDialog({
             <ComparisonResultRow
               key={item.id}
               item={item}
-              selected={comparisons.some(
-                (entry) => entry.symbol.toUpperCase() === item.id.toUpperCase(),
-              )}
+              selected={comparisons.some((entry) => entry.symbol.toUpperCase() === item.id.toUpperCase())}
               addedLabel={t("comparison.added")}
               onSelect={() => {
                 addComparison(item.id);
@@ -236,13 +217,8 @@ function SelectedComparisons({
           onClick={() => onRemove(entry.symbol)}
           className="flex h-12 w-full items-center gap-3 rounded-md px-2 text-left hover:bg-black/5 dark:hover:bg-terminal-hover"
         >
-          <span
-            className="size-2 rounded-full"
-            style={{ backgroundColor: entry.color }}
-          />
-          <span className="min-w-0 flex-1 truncate text-[14px]">
-            {formatCleanSymbol(entry.symbol)}
-          </span>
+          <span className="size-2 rounded-full" style={{ backgroundColor: entry.color }} />
+          <span className="min-w-0 flex-1 truncate text-[14px]">{formatCleanSymbol(entry.symbol)}</span>
           <span className="text-[12px] text-[#787b86] dark:text-ink-muted">{removeLabel}</span>
         </button>
       ))}
@@ -268,11 +244,7 @@ function ComparisonResultRow({
       onClick={onSelect}
       className="flex h-[60px] w-full items-center gap-3 rounded-md px-2 text-left hover:bg-black/5 dark:hover:bg-terminal-hover"
     >
-      <ExchangeLogo
-        provider={item.provider}
-        exchange={item.exchange}
-        size={28}
-      />
+      <ExchangeLogo provider={item.provider} exchange={item.exchange} size={28} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[14px] leading-5">
           {formatCleanSymbol(item.id, item.providerSymbol)}
@@ -284,9 +256,7 @@ function ComparisonResultRow({
       <span className="rounded-sm bg-black/5 px-1.5 py-0.5 text-xs uppercase text-[#787b86] dark:bg-terminal-hover dark:text-ink-muted">
         {item.exchange}
       </span>
-      {selected && (
-        <span className="text-[12px] text-[#2962ff] dark:text-brand">{addedLabel}</span>
-      )}
+      {selected && <span className="text-[12px] text-[#2962ff] dark:text-brand">{addedLabel}</span>}
     </button>
   );
 }

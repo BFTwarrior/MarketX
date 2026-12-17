@@ -4,6 +4,7 @@ import { Clock3, CornerDownLeft, X } from "lucide-react";
 import { useSetAtom } from "jotai";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { setTimeframeAtom } from "@/store/chartStore";
 import { resolveTimeframeShortcut } from "./timeframeSelectorModel";
 
@@ -87,6 +88,42 @@ export function QuickTimeframeSwitcher() {
       : "Try 1, 5, 15, 1H, 1D, 1W or 1M";
 
   return createPortal(
+    <QuickTimeframeDialog
+      inputRef={inputRef}
+      value={value}
+      setValue={setValue}
+      resolved={resolved}
+      hasValue={hasValue}
+      status={status}
+      close={close}
+      apply={apply}
+    />,
+    document.body,
+  );
+}
+
+type QuickTimeframeDialogProps = {
+  inputRef: RefObject<HTMLInputElement | null>;
+  value: string;
+  setValue: (value: string) => void;
+  resolved: ReturnType<typeof resolveTimeframeShortcut>;
+  hasValue: boolean;
+  status: string;
+  close: () => void;
+  apply: () => void;
+};
+
+function QuickTimeframeDialog({
+  inputRef,
+  value,
+  setValue,
+  resolved,
+  hasValue,
+  status,
+  close,
+  apply,
+}: QuickTimeframeDialogProps) {
+  return (
     <div
       data-chart-ui
       data-quick-timeframe-switcher
@@ -100,15 +137,10 @@ export function QuickTimeframeSwitcher() {
           <Clock3 size={18} aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
-          <div
-            id="quick-timeframe-title"
-            className="text-sm font-semibold text-ink"
-          >
+          <div id="quick-timeframe-title" className="text-sm font-semibold text-ink">
             Change interval
           </div>
-          <div className="text-xs text-ink-faint">
-            Number alone means minutes
-          </div>
+          <div className="text-xs text-ink-faint">Number alone means minutes</div>
         </div>
         <button
           type="button"
@@ -161,14 +193,11 @@ export function QuickTimeframeSwitcher() {
           id="quick-timeframe-status"
           role="status"
           aria-live="polite"
-          className={`mt-2 px-1 text-xs ${
-            hasValue && !resolved ? "text-(--bear)" : "text-ink-muted"
-          }`}
+          className={`mt-2 px-1 text-xs ${hasValue && !resolved ? "text-(--bear)" : "text-ink-muted"}`}
         >
           {status}
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }

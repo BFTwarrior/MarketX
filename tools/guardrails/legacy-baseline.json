@@ -50,13 +50,6 @@
       ]
     },
     {
-      "path": "frontend/src/components/toolbar/SavedLayoutToolbarMenu.tsx",
-      "sha256": "f2db9f99e6d91d9127daca0b19b126b608975f0fa338be5c17f416664c313145",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
       "path": "frontend/src/components/trade/Mt5EaSetupGuide.tsx",
       "sha256": "19acb4ad9bfdb01ee67f15c97563a5f0812de1febcc441bda1fb31f4a9162d32",
       "suppress": [
@@ -430,13 +423,6 @@
     {
       "path": "frontend/tests/chart/chartTimeframePersistence.test.ts",
       "sha256": "e3eb7f39e388b5b7f415425d201e50cd4a7339e5f7de39d439bb519534ff3224",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/tests/chart/localSavedLayoutPersistence.test.ts",
-      "sha256": "3d74c8e61be18ceb28ad41207552da6ab8dca2b1547f5d5b538791fec10d59ea",
       "suppress": [
         "banned-term"
       ]

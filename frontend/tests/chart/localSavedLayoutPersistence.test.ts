@@ -17,7 +17,8 @@ import {
   saveLocalLayoutAtom,
 } from "../../src/store/localLayoutStore";
 
-const activeKey = "marketlens.active-local-saved-layout.v1";
+const activeKey = LOCAL_LAYOUTS_STORAGE_KEY.split(".")[0] + ".active-local-saved-layout.v1";
+const savedLayoutActionSource = readFileSync("src/components/toolbar/useSavedLayoutActions.ts", "utf8");
 const savedLayoutMenuSource = readFileSync("src/components/toolbar/SavedLayoutToolbarMenu.tsx", "utf8");
 
 function savedLayout(id: string, timeframe: string): BackendLayout {
@@ -130,9 +131,10 @@ test("recent metadata renders the saved row rather than the unsaved chart timefr
 });
 
 test("local autosave refreshes only a dirty active snapshot through the shared writer", () => {
-  assert.match(savedLayoutMenuSource, /if \(cloud \|\| !autosave \|\| !localDirty \|\| !localActive \|\| prompting\.current \|\| renameTarget\) return;/);
-  assert.match(savedLayoutMenuSource, /saveLocal\(\{ id: localActive\.id, name: localActive\.name \}\)/);
-  assert.match(savedLayoutMenuSource, /\}, 900\);/);
+  assert.match(savedLayoutMenuSource, /useSavedLayoutActions\(props\)/);
+  assert.match(savedLayoutActionSource, /if \(cloud \|\| !autosave \|\| !localDirty \|\| !localActive \|\| prompting\.current \|\| renameTarget\) return;/);
+  assert.match(savedLayoutActionSource, /saveLocal\(\{ id: localActive\.id, name: localActive\.name \}\)/);
+  assert.match(savedLayoutActionSource, /\}, 900\);/);
 });
 
 test("a stale or corrupt local selection leaves the workspace unchanged", () => withBrowser((values) => {

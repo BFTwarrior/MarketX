@@ -40,7 +40,7 @@ test("comparison dialog keeps its measured geometry and supplies dark-theme surf
 test("only left toolbar menus opt into the shared TradingView surface", () => {
   for (const path of [
     "src/components/toolbar/SymbolSearch.tsx",
-    "src/components/toolbar/TimeframeSelector.tsx",
+    "src/components/toolbar/TimeframeMenuGroups.tsx",
     "src/components/toolbar/ChartStyleMenu.tsx",
   ]) {
     assert.match(source(path), /panelClassName="tv-toolbar-menu/);

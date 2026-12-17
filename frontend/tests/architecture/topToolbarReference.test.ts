@@ -13,6 +13,8 @@ const trailingControls = source("src/components/toolbar/TopToolbarTrailingContro
 const profileMenu = source("src/components/toolbar/TopToolbarProfileMenu.tsx");
 const layoutMenu = source("src/components/toolbar/TopToolbarLayoutMenu.tsx");
 const symbolSearch = source("src/components/toolbar/SymbolSearch.tsx");
+const timeframeGroups = source("src/components/toolbar/TimeframeMenuGroups.tsx");
+const customInterval = source("src/components/toolbar/CustomIntervalDialog.tsx");
 const timeframeSelector = source("src/components/toolbar/TimeframeSelector.tsx");
 const indicatorMenu = source("src/components/toolbar/IndicatorMenu.tsx");
 const settingsMenu = source("src/components/toolbar/ChartSettingsMenu.tsx");
@@ -76,8 +78,10 @@ test("toolbar keeps both workspace actions wired to the existing workspace store
 
 test("timeframe selection keeps its change callback, custom interval and favorites behavior", () => {
   assert.match(timeframeSelector, /onClick=\{\(\) => onChange\(tf\)\}/);
-  assert.match(timeframeSelector, /onChange\(item\.timeframe\)/);
-  assert.match(timeframeSelector, /toggleFavorite\(item\.timeframe!\)/);
+  assert.match(timeframeSelector, /<TimeframeMenuGroups[\s\S]*?onChange=\{onChange\}/);
+  assert.match(timeframeGroups, /onChange\(item\.timeframe\)/);
+  assert.match(timeframeSelector, /onToggleFavorite=\{toggleFavorite\}/);
+  assert.match(timeframeGroups, /onToggleFavorite\(item\.timeframe\)/);
   assert.match(timeframeSelector, /onAdd=\{\(nextTimeframe\) => \{/);
   assert.match(timeframeSelector, /addFavorite\(nextTimeframe\)/);
   assert.match(timeframeSelector, /onChange\(nextTimeframe\)/);
@@ -113,7 +117,8 @@ test("toolbar control geometry keeps measured sizes and a single outlined worksp
   assert.ok(symbolLabelStart >= 0 && symbolLabelEnd > symbolLabelStart, "missing symbol label span");
   assert.match(symbolSearch.slice(symbolLabelStart, symbolLabelEnd + 1), /text-sm font-semibold/);
   assert.match(timeframeSelector, /h-\[38px\]/);
-  assert.match(timeframeSelector, /h-7[\s\S]*?rounded-md/);
+  assert.match(timeframeSelector, /<CustomIntervalDialog/);
+  assert.match(customInterval, /h-7[\s\S]*?rounded-md/);
   assert.match(trailingControls, /h-7 min-w-\[52px\][^"]*rounded-full border border-toolbar-divider bg-transparent/);
   assert.match(settingsMenu, /ToolbarReferenceIcon name="settings" size=\{28\}/);
   assert.match(layoutMenu, /<ToolbarReferenceIcon name="layout" size=\{28\}/);
