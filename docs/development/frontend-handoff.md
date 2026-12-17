@@ -78,8 +78,10 @@ Run these commands from frontend under Ubuntu with Node 24.15 and installed depe
   test files, the retired Terminal entry, app routes, instrumentation, proxy and server
   directory. Imported dependencies remain checked. The test project covers src
   Vitest cases, Node test files, their helpers and dependencies. The TypeScript 6
-  API is reserved for tooling. Browser and operational specs require their original
-  runner types and stay outside these two programs.
+  API is reserved for tooling. The same test typecheck covers all 38 browser
+  specifications, their support modules and the isolated MT5 API specification.
+  The pinned development dependency supplies runner types. Typechecking
+  does not start a browser, execute a scenario or access an account.
 - `npm test` runs Vitest in src and the inherited Node test files under tests. Use `npm run test:chart` for the smaller chart subset. Do not add its count to the full suite.
 - The inherited tests use tsx, a CommonJS package boundary for TypeScript fixtures and explicit .mjs modules. The test-only tsconfig maps Next request and response types to Web API fixtures. Firebase Admin calls fail closed. These checks do not verify a deployed Next service, Firebase signatures or live trading.
 - Missing retired Go and Next sources are reported as explicit skips. Their assertions remain available with the original sources. Vite and frontend Pine boundary checks run here.

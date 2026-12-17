@@ -20,6 +20,7 @@ test("frontend manifest pins the approved Vite, Tailwind, and TypeScript toolcha
   const manifest = readManifest();
 
   assert.equal(manifest.dependencies?.next, undefined);
+  assert.equal(manifest.devDependencies?.["@playwright/test"], "1.61.1");
   assert.equal(manifest.devDependencies?.vite, "8.4.2");
   assert.equal(manifest.devDependencies?.["@vitejs/plugin-react"], "6.3.1");
   assert.equal(manifest.devDependencies?.tailwindcss, "4.3.3");
@@ -69,7 +70,10 @@ test("frontend config uses Tailwind v4 and checks types before the Vite build", 
   assert.ok(app.include.includes("src/**/*.ts"));
   assert.equal(tests.extends, "../tsconfig.json");
   assert.deepEqual(tests.exclude, []);
-  for (const glob of ["**/*.test.ts", "../src/**/*.test.ts", "../src/**/*.test.tsx"]) {
+  for (const glob of [
+    "**/*.test.ts", "../src/**/*.test.ts", "../src/**/*.test.tsx",
+    "browser/**/*.ts", "api/**/*.ts", "../src/components/chart/chartInteractionTestHarness.ts",
+  ]) {
     assert.ok(tests.include.includes(glob), glob);
   }
 });

@@ -18,3 +18,9 @@ export async function drawingSnapshot(page: Page) {
     return window.__drawingInteractionTest.snapshot();
   });
 }
+
+export async function activateCrosshair(page: Page, activeTool: string): Promise<void> {
+  if (activeTool === "crosshair") return;
+  await page.getByRole("button", { name: "Cursor", exact: true }).click();
+  await page.getByRole("button", { name: /^Cross\b/ }).last().click();
+}

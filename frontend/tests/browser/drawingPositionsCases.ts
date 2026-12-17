@@ -1,11 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { drawingSnapshot } from "./drawingInteractionsTestSupport";
-
-async function activateCrosshair(page: Page, activeTool: string): Promise<void> {
-  if (activeTool === "crosshair") return;
-  await page.getByRole("button", { name: "Cursor", exact: true }).click();
-  await page.getByRole("button", { name: /^Cross\b/ }).last().click();
-}
+import { expect, test } from "@playwright/test";
+import { activateCrosshair, drawingSnapshot } from "./drawingInteractionsTestSupport";
 
 test("compact one-click Long position moves from the overlapping entry handles without changing its geometry", async ({ page }) => {
   await page.evaluate(() => window.__chartInteractionTest!.setBarSpacing(1.5));
@@ -190,75 +184,3 @@ test("one-click Long position stays visible near the pane right and top edges", 
   expect(stop.y).toBeGreaterThanOrEqual(pane.y);
   expect(stop.y).toBeLessThanOrEqual(pane.y + pane.height);
 });
-
-async function exerciseTrendlineTransaction(page: Page) {
-  await page.evaluate(() => window.__drawingInteractionTest!.clear());
-  const chart = await page.evaluate(() => window.__chartInteractionTest!.snapshot());
-  const pane = chart.paneBoxes[0];
-  const start = { x: pane.x + pane.width * 0.3, y: pane.y + pane.height * 0.65 };
-  const end = { x: pane.x + pane.width * 0.62, y: pane.y + pane.height * 0.35 };
-
-  await page.getByRole("button", { name: "Trend line", exact: true }).click();
-  await page.getByRole("button", { name: /^Trendline\b/ }).click();
-  await page.mouse.click(start.x, start.y);
-  await page.mouse.click(end.x, end.y);
-
-  await expect.poll(async () => (await drawingSnapshot(page)).drawings.length).toBe(1);
-  const created = await drawingSnapshot(page);
-  expect(created.drawings[0].tool).toBe("trendline");
-  const projected = await page.evaluate(
-    (id) => window.__drawingInteractionTest!.projectDrawing(id),
-    created.drawings[0].id,
-  );
-  expect(projected).not.toBeNull();
-  const [projectedStart, projectedEnd] = projected!;
-  const selectionPoint = {
-    x: projectedStart.x + (projectedEnd.x - projectedStart.x) * 0.75,
-    y: projectedStart.y + (projectedEnd.y - projectedStart.y) * 0.75,
-  };
-
-  await activateCrosshair(page, created.activeTool);
-  // The midpoint owns inline text editing, so selection and drag deliberately
-  // use body points away from that overlay.
-  await page.mouse.click(selectionPoint.x, selectionPoint.y);
-  await expect.poll(async () => (await drawingSnapshot(page)).selectedDrawingId)
-    .not.toBeNull();
-
-  const selectedProjection = await page.evaluate(
-    (id) => window.__drawingInteractionTest!.projectDrawing(id),
-    created.drawings[0].id,
-  );
-  const [selectedStart, selectedEnd] = selectedProjection!;
-  const dragPoint = {
-    x: selectedStart.x + (selectedEnd.x - selectedStart.x) * 0.18,
-    y: selectedStart.y + (selectedEnd.y - selectedStart.y) * 0.18,
-  };
-  const pointInspection = await page.evaluate(
-    ({ x, y }) => window.__drawingInteractionTest!.inspectClientPoint(x, y),
-    dragPoint,
-  );
-  expect(pointInspection.insideCanvas).toBe(true);
-  expect(pointInspection.overDrawingUi).toBe(false);
-  expect(pointInspection.hits.some((hit) => hit.id === created.drawings[0].id)).toBe(true);
-
-  const beforeMove = (await drawingSnapshot(page)).drawings[0].points;
-  await page.mouse.move(dragPoint.x, dragPoint.y);
-  await page.mouse.down();
-  await expect.poll(async () => (await drawingSnapshot(page)).machineState)
-    .toBe("MovingDrawing");
-  await page.mouse.move(dragPoint.x + 48, dragPoint.y + 24, { steps: 4 });
-  await page.mouse.up();
-  await expect.poll(async () => (await drawingSnapshot(page)).drawings[0].points)
-    .not.toEqual(beforeMove);
-  const afterMove = (await drawingSnapshot(page)).drawings[0].points;
-
-  await page.keyboard.press("Control+z");
-  await expect.poll(async () => (await drawingSnapshot(page)).drawings[0].points)
-    .toEqual(beforeMove);
-  await page.keyboard.press("Control+Shift+z");
-  await expect.poll(async () => (await drawingSnapshot(page)).drawings[0].points)
-    .toEqual(afterMove);
-
-  await page.keyboard.press("Delete");
-  await expect.poll(async () => (await drawingSnapshot(page)).drawings.length).toBe(0);
-}
