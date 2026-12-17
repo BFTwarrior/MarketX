@@ -64,6 +64,9 @@ test("settings schema derives family tabs and fields from manifest capabilities"
   assert.equal(sectorSchema.hasField("lineStyle"), false, "Sector border does not expose an unsupported line-style control");
   assert.equal(sectorSchema.hasField("text"), false, "Sector has no text settings or text rendering");
   assert.equal(sectorSchema.hasField("extend"), false, "Sector is a bounded projection and exposes no line extension");
+});
+
+test("data-driven tools and channels retain their configurable fields", () => {
   assert.deepEqual(getDrawingSettingsSchema("barsPattern").tabs, ["style", "coordinates", "visibility"]);
   assert.deepEqual(getDrawingSettingsSchema("ghostFeed").tabs, ["inputs", "style", "coordinates", "visibility"]);
   assert.equal(getDrawingSettingsSchema("ghostFeed").hasField("ghostFeedAverageHL"), true);
@@ -111,6 +114,9 @@ test("settings schema derives family tabs and fields from manifest capabilities"
   ]);
   assert.equal(getDrawingSettingsSchema("regressionTrend").coordinatePriceEditable, false);
   assert.equal(getDrawingSettingsSchema("trendline").coordinatePriceEditable, true);
+});
+
+test("volume profiles and coordinate editors retain capability-specific fields", () => {
   for (const tool of ["fixedVolumeProfile", "anchoredVolumeProfile"] as const) {
     const schema = getDrawingSettingsSchema(tool);
     assert.deepEqual(schema.tabs, ["inputs", "style", "coordinates", "visibility"]);
@@ -150,7 +156,7 @@ test("settings schema derives family tabs and fields from manifest capabilities"
 });
 
 test("shape border style controls follow schema capabilities while retaining width", () => {
-  const panel = readFileSync("src/components/chart/ObjectSettingsStylePanel.tsx", "utf8");
+  const panel = readFileSync("src/components/chart/ObjectSettingsShapeStyleSection.tsx", "utf8");
   const widget = readFileSync("src/components/chart/drawing/settings/DrawingSettingsFields.tsx", "utf8");
   const borderRow = /<Row label="Border">([\s\S]*?)<\/Row>/.exec(panel)?.[1];
   assert.ok(borderRow, "shape Border row exists");

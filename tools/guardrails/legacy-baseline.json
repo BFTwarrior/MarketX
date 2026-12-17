@@ -22,28 +22,6 @@
       ]
     },
     {
-      "path": "frontend/src/components/chart/drawing/renderer/CanvasRenderer.ts",
-      "sha256": "79783dcfb4b0570e334ded439b1368c88355891b968c52b8875cd139bc7da7c3",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
-      "path": "frontend/src/components/chart/drawing/tools/plugins/DataDrivenTools.ts",
-      "sha256": "d855fcd93bab1a31166a07198ef67ed1c3ea6d8ff6cd250d400b5e849a625446",
-      "suppress": [
-        "line-hard"
-      ]
-    },
-    {
-      "path": "frontend/src/components/chart/ObjectSettingsStylePanel.tsx",
-      "sha256": "267a67bc914b2d9961f213a3adf15a9368c9c6af2575d4355625b22e0a450cd0",
-      "suppress": [
-        "banned-term",
-        "line-hard"
-      ]
-    },
-    {
       "path": "frontend/src/components/chart/settings/useChartSettingsDialogState.ts",
       "sha256": "33c37a1a4dea9b2787a70e32cfa20cdf4317aec00b800200a19071c7bc4fdde7",
       "suppress": [
@@ -118,13 +96,6 @@
       "sha256": "9311be6efdbe2656f3b4b2d88550b50f378b213ee74f2a9a738f9a1b87f8edfe",
       "suppress": [
         "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/src/server/pushAlertEvaluator.ts",
-      "sha256": "8f7ac3ab44b28a97fa504405ba629dcf1ac4f75fcdb4dd9f55b9a5a3ac2110ae",
-      "suppress": [
-        "line-hard"
       ]
     },
     {
@@ -321,14 +292,6 @@
       "sha256": "4029c73ffd28eb73a40ae0f8999454bbcf57e1d3dbc5c44c5b9ffed9a36a5109",
       "suppress": [
         "banned-term"
-      ]
-    },
-    {
-      "path": "frontend/tests/browser/drawingInteractions.spec.ts",
-      "sha256": "2c20a6d91efc4dc2cac43516f560b5da58b569e9f0d07eef721083450b4f8c1a",
-      "suppress": [
-        "banned-term",
-        "line-hard"
       ]
     },
     {
