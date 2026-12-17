@@ -5,13 +5,7 @@ import { fmtPrice } from "@/utils/format";
 /** TV's operator list: two-way crossing first, then the directional variants. */
 export type OperatorValue = "cross" | "crossUp" | "crossDown" | "above" | "below";
 
-const OPERATORS: readonly OperatorValue[] = [
-  "cross",
-  "crossUp",
-  "crossDown",
-  "above",
-  "below",
-];
+const OPERATORS: readonly OperatorValue[] = ["cross", "crossUp", "crossDown", "above", "below"];
 
 export const OPERATOR_LABEL: Record<OperatorValue, string> = {
   cross: "Crossing",
@@ -80,97 +74,21 @@ export function AlertFormCondition({
         </div>
 
         {rows.map((row, index) => (
-          <div key={row.key} className="space-y-2" data-testid="alert-condition-row">
-            <div className="relative min-w-0">
-              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint">
-                <CrossingGlyph />
-              </span>
-              <select
-                aria-label="Condition operator"
-                data-testid={index === 0 ? "alert-operator-select" : undefined}
-                value={row.operator}
-                disabled={channelLocked}
-                onChange={(event) =>
-                  updateRow(row.key, {
-                    operator: event.target.value as OperatorValue,
-                  })
-                }
-                className="h-[34px] w-full appearance-none rounded-lg border border-terminal-border bg-terminal-panel-2 pl-8 pr-8 text-sm text-ink outline-hidden hover:bg-terminal-hover focus:border-[#2962ff] focus:ring-2 focus:ring-[#2962ff]/15 disabled:opacity-60"
-              >
-                {OPERATORS.map((value) => (
-                  <option key={value} value={value}>
-                    {copy(OPERATOR_LABEL[value])}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={14}
-                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
-              />
-            </div>
-            <div className="relative min-w-0">
-              <input
-                aria-label="Target price"
-                data-testid={index === 0 ? "alert-price-input" : `alert-price-input-${index}`}
-                type="text"
-                inputMode="decimal"
-                autoFocus={index === 0}
-                value={row.price}
-                disabled={geometryLocked && index === 0}
-                onChange={(event) => {
-                  priceEditedRef.current = true;
-                  updateRow(row.key, { price: event.target.value });
-                }}
-                onBlur={() => {
-                  const parsed = parseTargetPrice(row.price);
-                  if (Number.isFinite(parsed) && parsed > 0) {
-                    updateRow(row.key, {
-                      price: formatTargetPrice(parsed, precision),
-                    });
-                  }
-                }}
-                placeholder={
-                  livePrice != null
-                    ? `Live ${formatTargetPrice(livePrice, precision)}`
-                    : "Price"
-                }
-                className="h-[34px] w-full rounded-lg border border-terminal-border bg-terminal-panel-2 px-2 pr-7 text-sm tabular-nums text-ink outline-hidden placeholder:text-ink-faint focus:border-[#2962ff] focus:ring-2 focus:ring-[#2962ff]/15 disabled:opacity-60"
-              />
-              {rows.length === 1 && (
-                <div className="absolute right-1 top-1/2 flex h-[32px] w-[18px] -translate-y-1/2 flex-col items-center justify-center">
-                  <button
-                    type="button"
-                    aria-label={copy("Increase price")}
-                    title={copy("Increase price")}
-                    onClick={() => stepPrice(row.key, 1)}
-                    className="flex h-4 w-full items-center justify-center rounded-[3px] text-ink-faint outline-hidden hover:bg-terminal-hover hover:text-ink"
-                  >
-                    <ChevronUp size={11} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={copy("Decrease price")}
-                    title={copy("Decrease price")}
-                    onClick={() => stepPrice(row.key, -1)}
-                    className="flex h-4 w-full items-center justify-center rounded-[3px] text-ink-faint outline-hidden hover:bg-terminal-hover hover:text-ink"
-                  >
-                    <ChevronDown size={11} />
-                  </button>
-                </div>
-              )}
-              {rows.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeRow(row.key)}
-                  aria-label={copy("Remove condition")}
-                  title={copy("Remove condition")}
-                  className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-ink-faint hover:bg-terminal-hover hover:text-bear"
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          </div>
+          <AlertFormConditionRow
+            key={row.key}
+            copy={copy}
+            row={row}
+            index={index}
+            rowCount={rows.length}
+            channelLocked={channelLocked}
+            geometryLocked={geometryLocked}
+            priceEditedRef={priceEditedRef}
+            precision={precision}
+            livePrice={livePrice}
+            updateRow={updateRow}
+            stepPrice={stepPrice}
+            removeRow={removeRow}
+          />
         ))}
 
         <div className="flex items-center gap-2 pt-2">
@@ -197,6 +115,126 @@ export function AlertFormCondition({
             ?
           </span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+interface AlertFormConditionRowProps {
+  copy: (text: string) => string;
+  row: ConditionRow;
+  index: number;
+  rowCount: number;
+  channelLocked: boolean;
+  geometryLocked: boolean;
+  priceEditedRef: RefObject<boolean>;
+  precision: number;
+  livePrice: number | undefined;
+  updateRow: (key: string, patch: Partial<ConditionRow>) => void;
+  stepPrice: (key: string, direction: 1 | -1) => void;
+  removeRow: (key: string) => void;
+}
+
+function AlertFormConditionRow({
+  copy,
+  row,
+  index,
+  rowCount,
+  channelLocked,
+  geometryLocked,
+  priceEditedRef,
+  precision,
+  livePrice,
+  updateRow,
+  stepPrice,
+  removeRow,
+}: AlertFormConditionRowProps) {
+  return (
+    <div className="space-y-2" data-testid="alert-condition-row">
+      <div className="relative min-w-0">
+        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint">
+          <CrossingGlyph />
+        </span>
+        <select
+          aria-label="Condition operator"
+          data-testid={index === 0 ? "alert-operator-select" : undefined}
+          value={row.operator}
+          disabled={channelLocked}
+          onChange={(event) =>
+            updateRow(row.key, {
+              operator: event.target.value as OperatorValue,
+            })
+          }
+          className="h-[34px] w-full appearance-none rounded-lg border border-terminal-border bg-terminal-panel-2 pl-8 pr-8 text-sm text-ink outline-hidden hover:bg-terminal-hover focus:border-[#2962ff] focus:ring-2 focus:ring-[#2962ff]/15 disabled:opacity-60"
+        >
+          {OPERATORS.map((value) => (
+            <option key={value} value={value}>
+              {copy(OPERATOR_LABEL[value])}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={14}
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
+        />
+      </div>
+      <div className="relative min-w-0">
+        <input
+          aria-label="Target price"
+          data-testid={index === 0 ? "alert-price-input" : `alert-price-input-${index}`}
+          type="text"
+          inputMode="decimal"
+          autoFocus={index === 0}
+          value={row.price}
+          disabled={geometryLocked && index === 0}
+          onChange={(event) => {
+            priceEditedRef.current = true;
+            updateRow(row.key, { price: event.target.value });
+          }}
+          onBlur={() => {
+            const parsed = parseTargetPrice(row.price);
+            if (Number.isFinite(parsed) && parsed > 0) {
+              updateRow(row.key, {
+                price: formatTargetPrice(parsed, precision),
+              });
+            }
+          }}
+          placeholder={livePrice != null ? `Live ${formatTargetPrice(livePrice, precision)}` : "Price"}
+          className="h-[34px] w-full rounded-lg border border-terminal-border bg-terminal-panel-2 px-2 pr-7 text-sm tabular-nums text-ink outline-hidden placeholder:text-ink-faint focus:border-[#2962ff] focus:ring-2 focus:ring-[#2962ff]/15 disabled:opacity-60"
+        />
+        {rowCount === 1 && (
+          <div className="absolute right-1 top-1/2 flex h-[32px] w-[18px] -translate-y-1/2 flex-col items-center justify-center">
+            <button
+              type="button"
+              aria-label={copy("Increase price")}
+              title={copy("Increase price")}
+              onClick={() => stepPrice(row.key, 1)}
+              className="flex h-4 w-full items-center justify-center rounded-[3px] text-ink-faint outline-hidden hover:bg-terminal-hover hover:text-ink"
+            >
+              <ChevronUp size={11} />
+            </button>
+            <button
+              type="button"
+              aria-label={copy("Decrease price")}
+              title={copy("Decrease price")}
+              onClick={() => stepPrice(row.key, -1)}
+              className="flex h-4 w-full items-center justify-center rounded-[3px] text-ink-faint outline-hidden hover:bg-terminal-hover hover:text-ink"
+            >
+              <ChevronDown size={11} />
+            </button>
+          </div>
+        )}
+        {rowCount > 1 && (
+          <button
+            type="button"
+            onClick={() => removeRow(row.key)}
+            aria-label={copy("Remove condition")}
+            title={copy("Remove condition")}
+            className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-ink-faint hover:bg-terminal-hover hover:text-bear"
+          >
+            <X size={13} />
+          </button>
+        )}
       </div>
     </div>
   );

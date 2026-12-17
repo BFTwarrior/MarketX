@@ -134,7 +134,9 @@ describe("alert panel model", () => {
     expect(times.get("historical")).toBe(1_700_000_000_000);
     expect(times.has("new")).toBe(false);
   });
+});
 
+describe("alert matching and filtering", () => {
   it("filters active, inactive, current-symbol, and matching text records", () => {
     expect(
       filterAlertPanelRows([btc, eth], {
@@ -194,7 +196,9 @@ describe("alert panel model", () => {
       }),
     ).toEqual([btc]);
   });
+});
 
+describe("alert event history, CSV and localization", () => {
   it("shows one event for a one-time trigger and hides cleared snapshots", () => {
     const triggered = { id: "one", triggeredAt: 1_700_000_000, updatedAt: 1_700_000_000 } as Alert;
     const expired = { id: "expired", expiredAt: 1_700_000_100, updatedAt: 1_700_000_100 } as Alert;

@@ -182,7 +182,9 @@ describe("alert panel controls", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "重启所有不活动警报" }));
     expect(props.onRestartInactive).toHaveBeenCalledTimes(1);
   });
+});
 
+describe("alert log filters and CSV export", () => {
   it("disables clear on an empty log and exports only rows visible under the symbol filter", () => {
     const empty = makeProps({ tab: "log", logRows: [] });
     const emptyView = render(<AlertPanelContent {...empty} />);
@@ -238,7 +240,9 @@ describe("alert panel controls", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "下载日志为 CSV" }));
     expect(onDownloadLog).toHaveBeenCalledWith([price]);
   });
+});
 
+describe("alert row actions and unsupported filters", () => {
   it("keeps every bulk alert action disabled when the alert list is empty", () => {
     render(
       <AlertPanelContent
