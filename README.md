@@ -15,6 +15,10 @@ npm run dev
 
 在浏览器访问 [本机预览](http://127.0.0.1:1420/)。[ETHUSDT 15 分钟预览](http://127.0.0.1:1420/?marketxPreview=binance-ethusdt) 需要能访问 Binance 的公开行情接口。
 
+构建后可在 `frontend` 运行 `npm exec -- vite preview --host 127.0.0.1 --port 4173 --strictPort`。开发服务和 Vite 预览服务均提供只读公共行情代理。仅托管 `dist` 静态文件时，需要另行提供同源行情接口。
+
+本地告警在页面打开时评估。模拟交易只使用当前品种的有效行情，未接入实盘。没有后端会话时，可以编辑或删除自定义数据源，测试连接和启用功能不可用。自选列表中的财报、分红和新闻功能尚未接入。
+
 ## 验证
 
 在 frontend 目录运行 `npm run build` 和 `npm test`。在仓库根目录运行 `npm run test:guardrails` 及 `npm run guardrails`。开发者的本地浏览器工具不随应用分发，普通预览不需要安装这些工具。

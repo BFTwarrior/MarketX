@@ -16,6 +16,18 @@ root when citing inherited evidence. Verify their current equivalents.
 
 The target shell presents chart state and input. Follow [AGENTS.md](../../AGENTS.md) and the [founding charter](../founding-charter.md) for the Rust/kernel boundary and Tauri `invoke` interface. Do not carry over legacy Go/HTTP routes or the old browser-storage key as target interfaces. Market-data transport belongs to the shared [market-data contract](market-data.md); chart components consume its current series projection.
 
+## MarketX verification boundary
+
+The object tree routes drawing changes to the owning pane. Undo and redo keep
+the originating layout, pane and symbol even when a viewport change is waiting
+for the 140 ms settling timer. A pane switch must clear stale crosshair details
+for the same symbol and timeframe. Test both immediate and delayed undo.
+
+The renderer exposes redraw, immediate render and cleanup callbacks. React
+can store them in refs and call them without the original receiver. Keep the
+detached callback regression alongside cache and geometry tests. In Edge,
+also check the initial chart after a clean development load.
+
 ## Chart interaction contract
 
 - A symbol or timeframe selection changes the active chart identity and loads that series. When the first authoritative non-empty series for a changed identity is ready, the chart returns to its latest-data region and normal price autoscale. The old browser acceptance test also checks that timeframe changes reconcile indicator panes in one viewport transaction.
@@ -35,14 +47,11 @@ frontend/src/components/chart/ChartTimeToolbar.tsx applies the viewport without
 switching the series. The unit test
 frontend/tests/chart/timeNavigationShortcutTimeframe.test.ts corroborates this.
 
-The older CHART_TIME_NAVIGATION_ARCHITECTURE.md claim that 1Y changes timeframe is
-stale relative to current code. The browser scenario
-frontend/tests/browser/chartTimeNavigationBehavior.spec.ts has a switch-oriented
-title and a response fixture with timeframe metadata, but its assertions do not
-verify that the selected chart timeframe changes. Treat those documents and tests
-as supporting evidence, not authority. The mismatch is confirmed against current
-code; correct stale tests and documentation rather than changing the
-implementation to satisfy an unverified expectation.
+An archived architecture note described a switch to daily bars for 1Y.
+The scenario uses the loopback Vite development server specified by
+`MARKETX_CHART_TEST_ORIGIN` and needs Binance connectivity. It checks the interval before and
+after choosing 1Y. The live Edge check retained 15m on ETHUSDT. This
+checks interval selection only. It does not establish one year of history.
 
 ## Drawing control points and properties
 

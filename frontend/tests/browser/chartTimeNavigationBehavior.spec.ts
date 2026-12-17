@@ -1,54 +1,25 @@
 import { expect, test } from "@playwright/test";
-import { gotoMarketLens, waitForMarketLens } from "./marketLensFixture";
 
-test("one-year range switches to daily candles like TradingView", async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.route("**/api/push/**", async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
-  });
-  await page.route("**/api/v1/chart/time-navigation/shortcuts", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        shortcuts: [
-          ["1D", "1m"], ["5D", "5m"], ["1M", "30m"], ["3M", "1H"],
-          ["6M", "2H"], ["YTD", "1D"], ["1Y", "1D"], ["5Y", "1W"], ["All", "1M"],
-        ].map(([id, timeframe]) => ({ id, timeframe, tooltip: id })),
-        goTo: { hotkey: { label: "Alt+G", key: "g", altKey: true }, specificTimeTimeframes: [] },
-        timeZone: { exchange: "UTC", data: "UTC" },
-      }),
-    });
-  });
-  await page.route("**/api/v1/chart/time-navigation/resolve", async (route) => {
-    const { shortcut, anchorTime } = route.request().postDataJSON() as {
-      shortcut: string;
-      anchorTime: number;
-    };
-    const frame = shortcut === "1Y" ? "1D" : "1W";
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        shortcut,
-        timeframe: frame,
-        tooltip: shortcut,
-        mode: "range",
-        from: anchorTime - 365 * 86400,
-        to: anchorTime,
-      }),
-    });
-  });
+test("one-year range preserves the selected intraday interval", async ({ page }) => {
+  const base = process.env.MARKETX_CHART_TEST_ORIGIN;
+  if (!base || !/^http:\/\/127[.]0[.]0[.]1:[0-9]+$/.test(base)) {
+    throw new Error("Set a dedicated loopback chart development origin");
+  }
+  const target = new URL("/?marketxPreview=binance-ethusdt", base);
+  const response = await page.goto(target.href, { waitUntil: "domcontentloaded" });
+  expect(response?.ok()).toBe(true);
+  await expect(page).toHaveURL(target.href);
+  await expect(page).toHaveTitle("Market X");
+  await expect(page.locator('script[src="/@vite/client"]')).toHaveCount(1);
 
-  await gotoMarketLens(page, "/?chartFixture=400&chartFixtureTail=120", {
-    waitUntil: "domcontentloaded",
-    timeout: 45_000,
-  });
-  await waitForMarketLens(page, "chart", { state: "ready", timeoutMs: 30_000 });
-  await expect(page.getByTestId("chart-loading-overlay")).toBeHidden({ timeout: 45_000 });
-
-  await page.getByRole("button", { name: "1Y", exact: true }).click();
+  const selected = page.locator('[data-toolbar-control="timeframes"] button[aria-pressed="true"]');
+  await expect(selected).toHaveCount(1);
+  await expect(selected).toHaveText(/^(15m|15分)$/);
   const timeToolbar = page.getByTestId("chart-time-toolbar");
-  await expect(timeToolbar.getByRole("button", { name: "1D", exact: true })).toBeVisible();
-  await expect(timeToolbar.getByRole("button", { name: "1Y", exact: true })).toHaveClass(/text-brand/);
+  const year = timeToolbar.getByRole("button", { name: /^(1Y|1年)$/ });
+  await expect(year).toBeEnabled({ timeout: 45_000 });
+  await year.click();
+  await expect(year).toHaveClass(/bg-toolbar-active/);
+  await expect(timeToolbar.getByRole("button", { name: /^(1D|1天)$/ })).toBeVisible();
+  await expect(selected).toHaveText(/^(15m|15分)$/);
 });

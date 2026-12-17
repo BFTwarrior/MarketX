@@ -1,8 +1,7 @@
 # Drawing Tests
 
 This folder contains TypeScript tests for shared drawing-tool behavior. The
-current production catalog has 87 persistent adapters (plus seven non-persistent
-manifest modes).
+tool registry and manifest tests define persistent adapters and transient modes.
 
 The current suite covers shared geometry plus Phase 0 characterization contracts:
 
@@ -64,22 +63,15 @@ The current suite covers shared geometry plus Phase 0 characterization contracts
 
 ## Run
 
-Use the repo-level script:
+From `frontend` under Ubuntu WSL with Node 24.15 and installed dependencies, run
 
 ```bash
-npm run test:drawing
+TSX_TSCONFIG_PATH=tests/tsconfig.json node --import tsx --test "tests/drawing/**/*.test.{ts,mjs}"
 ```
 
-The script compiles these `.ts` tests with `tsconfig.test.json` into
-`.test-build/`, then runs them with Node's built-in test runner. `.test-build/`
-is ignored because it is generated output; the test source and config are kept
-in git.
-
-Run only the persistence boundary/outbox contracts with:
-
-```bash
-npm run test:drawing-persistence
-```
+Use `npm test` for Vitest and the full inherited Node suite. See the
+[frontend handoff](../../../docs/development/frontend-handoff.md) for browser
+scope and [current results](../../../STATUS.md) for acceptance evidence.
 
 ## Add Cases
 
@@ -112,53 +104,12 @@ Add tests here when changing:
 
 ## Browser contracts
 
-Run the drawing browser suite with:
+`tests/browser/drawingInteractions.spec.ts` registers the drawing scenarios
+and shared setup. The source expects an explicit loopback Vite development
+origin in `MARKETX_DRAWING_TEST_ORIGIN`, the Market X title, the Vite client
+and ready interaction hooks. A production preview cannot supply this harness.
 
-```bash
-npm run test:chart-browser -- drawingInteractions.spec.ts
-```
-
-The suite uses semantic development-only harnesses; it does not inspect source
-text or depend on canvas screenshots for state assertions.
-
-The focused mobile rectangle contract can be run with:
-
-```bash
-npx playwright test tests/browser/mobileDrawing.spec.ts
-```
-
-It creates, moves, and resizes a rectangle through touch input and verifies that
-the chart viewport does not move while the drawing owns the gesture.
-
-The browser visual matrix is intentionally opt-in:
-
-```powershell
-$env:DRAWING_VISUAL_MATRIX = "1"
-npm.cmd run test:chart-browser -- drawingSnapshotMatrix.spec.ts
-```
-
-Use `$env:DRAWING_VISUAL_MATRIX = "representative"` for one case per visual
-family; with no flag the browser matrix is skipped.
-
-See `docs/DRAWING_TOOLS_VISUAL_SNAPSHOT_MATRIX.md` for the artifact naming and
-TradingView review workflow.
-
-## Last verified gates (2026-07-17)
-
-- `npm run typecheck`: pass
-- `npm run lint`: pass
-- `npm run test:drawing`: 229/229 pass
-- Focused browser regressions for Rectangle click-click, press-drag-release, Keep Drawing release
-  isolation, and captured `buttons = 0` pointer movement: pass
-- `npm run test:drawing-persistence`: 18/18 pass
-- `npm run test:position`: 41/41 pass
-- `npm run check:drawing-viewport`: 7/7 pass
-- `npm run build`: pass
-- Last full `npm run test:chart-browser -- drawingInteractions.spec.ts`: 23/23 pass
-  (verified before the 2026-07-17 gesture follow-up; current changes were verified with the focused
-  cases above)
-- Focused dense-zoom regression `compact one-click Long position`: pass; the
-  initial box is at least 158 CSS pixels wide and target/stop stay in the pane
-  before any move or resize
-- Focused right/top-edge creation regression: pass; available width is honored
-  and both target/stop remain inside the pane
+Treat the scenarios as a checklist for BrowserYDJ here. Check creation,
+moving, resizing, snapping, visibility, undo, text and pointer ownership.
+The separate `drawingSnapshotMatrix.spec.ts` describes opt-in visual comparisons.
+A passing Node suite does not establish these visual results.

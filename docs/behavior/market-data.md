@@ -2,6 +2,24 @@
 
 Scope: this document records target architecture rules and verified market-data behavior from the legacy archive as candidate requirements. Use the owner's frontend for existing behavior. Keep the target transport boundary below.
 
+## Current Vite behavior
+
+The [handoff](../development/frontend-handoff.md) specifies public endpoints,
+request limits and retry behavior for development and preview. The same-origin
+route is implemented in Vite. The archived Next route is excluded. Neither the
+desktop kernel nor a custom feed server runs in this preview.
+
+- Binance, Bybit, OKX, Bitget and Gate spot catalogs can recover independently.
+  A partial catalog must never be used to remove valid remote watchlist entries.
+- Gate candle timestamps and page cursors use seconds. Historical pages exclude
+  the cursor. Aggregate Gate 3m and 2H and Bitget 2H from smaller supported bars.
+- Quote and candle failures remain distinct. A fresh quote cannot clear a failed
+  candle subscription. Keep retained quote age separate from transport health.
+- Previous close comes from the last completed daily bar. Leave it unavailable
+  without a reference bar. A rolling 24-hour open cannot supply that value.
+- Remote selection writes preserve the final selection. Deletion during creation
+  requires cleanup after the create response. Remote tests use controlled clients.
+
 ## Target boundary
 
 - The Rust kernel owns the market-data store, chart computation, MT5 data path, and persistence. The React shell handles presentation and interaction and communicates with the kernel through Tauri `invoke` only. There is no Go backend, sidecar, or local HTTP service. See `AGENTS.md` and `docs/founding-charter.md` in the target repository.
@@ -35,7 +53,7 @@ Scope: this document records target architecture rules and verified market-data 
 - Do not reuse the Next server routes `/api/market-data/public-exchange` or `/api/market-data/custom`. They are local HTTP proxy paths. Archived sources: `frontend/src/app/api/market-data/public-exchange/route.ts`, `frontend/src/app/api/market-data/custom/route.ts`, `frontend/src/services/market-data/publicExchangeData.ts`, and `frontend/src/services/market-data/customDataClient.ts`.
 - In `a18f976`, `frontend/tests/market-data/historyRequestFlight.test.ts` explicitly asserts that browser Binance history requests go through the same-origin `/api/market-data/public-exchange` route. That assertion describes the archived web app and conflicts with the target desktop boundary; it is not a target acceptance requirement.
 
-## Known freshness and health gaps
+## Archived freshness and health gaps
 
 - `useQuote` filters invalid or non-positive prices but applies no quote-age limit. Quotes retain their source timestamp in the store and are not cleared on provider disconnect, so the watchlist can keep showing an old quote without identifying it as stale. No stale-quote threshold or display rule is defined by the archive tests.
 - The archived aggregate connection status reports `connected` when any active provider is connected. A disconnected provider can therefore be obscured while another provider remains connected. The archived UI does not establish a per-provider or per-symbol health contract.

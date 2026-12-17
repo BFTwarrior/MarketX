@@ -1,10 +1,14 @@
 # UI Test Coverage
 
-Run pure UI/model tests:
+From `frontend` under Ubuntu WSL with Node 24.15 and installed dependencies, run
 
 ```bash
-npm run test:ui
+TSX_TSCONFIG_PATH=tests/tsconfig.json node --import tsx --test "tests/ui/**/*.test.{ts,mjs}"
 ```
+
+Use `npm test` for Vitest and the full inherited Node suite. See the
+[frontend handoff](../../../docs/development/frontend-handoff.md) for browser
+scope and [current results](../../../STATUS.md) for acceptance evidence.
 
 Covered contracts include:
 
@@ -20,13 +24,11 @@ Covered contracts include:
 - Private workspace access and bottom-workspace defaults.
 - Indicator inline-row grouping, user-facing errors and session recovery.
 
-Run rendered browser coverage:
+## Inherited browser scenarios
 
-```bash
-npm run test:chart-browser
-```
+Check desktop cases with BrowserYDJ. Mobile cases need a suitable device or viewport.
 
-`tests/browser/platformUi.spec.ts` verifies:
+`tests/browser/platformUi.spec.ts` describes
 
 - Mobile and desktop mount mutually exclusive presentation roots.
 - Five-screen mobile navigation and selected-state semantics.
@@ -38,7 +40,7 @@ npm run test:chart-browser
 - Draggable chart surfaces remain error-free across mobile viewport and keyboard-style resizes.
 - Desktop command bar, drawing rail and market sidebar presence.
 
-`tests/browser/desktopOverlayRegression.spec.ts` verifies:
+`tests/browser/desktopOverlayRegression.spec.ts` describes
 
 - Indicator search renders one stable focus treatment and restores focus.
 - Chart Settings is portaled, visible, inside the viewport and topmost over the
@@ -50,7 +52,7 @@ npm run test:chart-browser
 - Go To exposes only the supported single-date flow; Custom range remains
   absent.
 
-`tests/browser/timeframeHotkey.spec.ts` verifies:
+`tests/browser/timeframeHotkey.spec.ts` describes
 
 - Digit and comma activation of the quick interval prompt.
 - Continued multi-digit input, valid alias application, and invalid states.

@@ -246,13 +246,6 @@
       ]
     },
     {
-      "path": "frontend/tests/browser/chartTimeNavigationBehavior.spec.ts",
-      "sha256": "934701c64dc3dbb60cf51f64e8b883316401a0dcd8a57430c672f2250027ceb0",
-      "suppress": [
-        "banned-term"
-      ]
-    },
-    {
       "path": "frontend/tests/browser/chartToolSwitchViewport.spec.ts",
       "sha256": "9992a225aad9564ca29a107a05bd50f6ae4be927fa8fcc587805e4ae0ed1c0fd",
       "suppress": [

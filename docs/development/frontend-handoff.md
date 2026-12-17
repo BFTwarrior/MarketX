@@ -33,6 +33,31 @@ are bounded to 16 MiB. The runtime allows eight in-flight and 32 waiting request
 - The trading workspace and secondary dialogs load on demand. Their state is retained
   after first use. Chart settings still open from their original store actions.
 
+## Data and editing boundaries
+
+Watchlist previous close uses the previous completed daily candle. A missing
+reference leaves a gap. Earnings, dividends and news remain disabled. Custom
+source editing and deletion are local in the preview. Testing, enabling and
+activation require a backend session. Session loss invalidates pending results.
+The indicator catalog still requires a backend. Never substitute invented
+values or claim remote persistence from a local change.
+
+## Guardrail review
+
+Run `npm run test:guardrails` and `npm run guardrails` at the repository root.
+Keep the 400-line target visible. Review 401–800 lines by responsibility. No
+legacy entry may suppress a file target or hard failure. The 1,200-line limit
+applies to qualifying tests only. A helper or production export cannot borrow
+that limit from a directory name. Compare every remaining legacy entry by
+path, content hash and finding. Remove obsolete records. Do not renew a hash
+to accommodate changes. Unchanged historical long functions remain visible.
+Check [the root policy](../../AGENTS.md#exception-review-before-commit-or-merge)
+for the complete list of permitted exceptions and required evidence.
+
+The tool inventory checks local scripts and verifies unchanged third-party
+files against pinned blobs. The [upstream record](../../tools/agent-skills/UPSTREAM.md)
+identifies the source revision. Recheck each vendor change individually.
+
 ## Test scope
 
 Run these commands from frontend under Ubuntu with Node 24.15 and installed dependencies.
@@ -40,7 +65,7 @@ Run these commands from frontend under Ubuntu with Node 24.15 and installed depe
 - Install the frontend lockfile with `npm ci` after dependency changes. `npm run build`
   runs `typecheck:app` and `typecheck:tests` with the pinned TypeScript 7 CLI before
   Vite. The application includes the Vite config and all client TypeScript modules except
-  test files, the retired Next entry, app routes, instrumentation, proxy and server
+  test files, the retired Terminal entry, app routes, instrumentation, proxy and server
   directory. Imported dependencies remain checked. The test project covers src
   Vitest cases, Node test files, their helpers and dependencies. The TypeScript 6
   API is reserved for tooling. Browser and operational specs require their original
@@ -65,3 +90,24 @@ environment. Do not run the legacy MT5 operational spec against a live
 terminal. It requires a dedicated test account, worker and explicit scope.
 
 See [status](../../STATUS.md) for current counts and outstanding verification.
+
+
+## Browser acceptance inventory
+
+The table groups all 38 inherited spec filenames without `.spec.ts`. A row
+can contain partial checks. A successful mouse action does not satisfy all
+assertions in a file. Use the [status](../../STATUS.md) for observed behavior.
+
+| Scope | Scenarios | Remaining evidence |
+| --- | --- | --- |
+| Chart navigation | chartAxisContextMenus, chartGridZoom, chartHoverFeedback, chartTimeNavigationBehavior, chartToolSwitchViewport, chartViewportSync | Repeated pan, scale cancellation, history prepend and viewport invariants |
+| Layout | chartLayoutWorkspace, chartTaskTabs, rightSidebarWidth, terminalFramePolish | All presets, responsive sizing, layout restoration and pixel comparison |
+| Menus | chartSettingsDialog, chartSettingsMigration, chartStyleBaseline, chartStyleMenu, comparisonMenuVisual, desktopOverlayRegression, intervalMenuParity | Save, migration, focus, disabled states and reference measurements |
+| Drawings | drawingInteractions, drawingPriceLabelEvidence, drawingSnapshotMatrix, drawingToolbarPanel, midpointHandles, missingDrawingTools | Full tool matrix, geometry, labels, pointer ownership and persistence |
+| Properties | objectSettingsPanels, objectSettingsStylePanel, trendLineSettingsTabs, trendLineSettingsWindow | Dialog variants, tab navigation and field transactions |
+| Platform and language | additionalLocales, i18nCanvasReplayEvidence, localizationEvidence, platformUi, timeframeHotkey | Language changes, mobile layouts, keyboard and touch |
+| Replay | replayFirstDay, replayMultiChartAvailability, replayToolbarParity | Dedicated replay data and service fixtures |
+| Dependencies | marketLensReadiness, mt5HistoryPublication, tradeWorkspaceSmoke | Compatible readiness harness, history service and isolated trading adapter |
+
+The separate operational API file `mt5VmPhase2Operational.spec.ts` is outside
+the table. Keep it isolated from frontend verification and real accounts.

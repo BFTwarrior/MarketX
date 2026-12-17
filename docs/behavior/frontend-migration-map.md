@@ -22,30 +22,28 @@ Check for replacements, renamed files and deliberate exclusions before
 claiming parity or importing anything. This inventory compares paths only.
 Do not restore the legacy proxy or backend.
 
-### December 16 reconciliation against MarketX at f415ea3
+### Current reconciliation
 
-At f415ea3 all 11 paths were absent under those names. Comparing the listed
-reference files to a18f9762 with CR at line ends ignored found no content
-differences. Keep these distinctions when planning acceptance work.
+The 11 path differences above describe an earlier checkout. They are not a
+list of files to copy into MarketX. The reference checkout can contain local
+edits, so check behavior against the selected source before using commit history.
 
 | Reference group | Current evidence and disposition |
 | --- | --- |
-| nativeTimeGrid and its test | MarketX uses time-scale marks. The three cases in components/chart/runtime/useChartPresentation.test.ts check grid ownership, style and viewport preservation. Do not layer the old bar-index grid on top. |
-| exchangeLogoAssets, its test and binance.svg | components/chart/ExchangeLogo.tsx draws Binance inline. Conflicting provider and exchange names, fallback branding and icon parity still need checks. |
-| publicExchangeUpstream | The old helper launches curl via Node. It belongs outside the frontend. The browser path in services/market-data/publicExchangeData.ts still expects a same-origin handler. No live proxy was verified. |
-| monthlyVolumeRanking and publicExchangeData tests | Four of five reference cases failed at f415ea3. After the follow-up fix all five passed offline. New tests at the two original paths check cache versions, Reality exclusion, venue turnover including zero and 100 versus 1,000 bar page limits. Live venue behavior remains unverified. |
-| Three watchlist tests | components/watchlist/watchlistProjection.test.ts covers section ordering, collapse, virtualization and quote sorting. Warm-cache reuse, linear membership checks, read-only bypass and exact provider lookup versus alias fallback still need dedicated coverage. |
+| nativeTimeGrid and its test | MarketX uses time-scale marks. The presentation tests check grid ownership, style and viewport preservation. Keep the old bar-index grid out. |
+| exchangeLogoAssets, its test and binance.svg | ExchangeLogo reads local SVG assets for Binance, Bybit, OKX, Bitget, Gate and KuCoin. A logo alone does not establish venue support or verified branding. |
+| publicExchangeUpstream | The archived Node helper launches curl. MarketX uses a bounded, read-only Vite handler in development and preview. No Next service is required. |
+| monthlyVolumeRanking and publicExchangeData tests | Coverage at the original test paths includes versioned cache behavior, venue turnover, pagination limits and Gate timestamps. See the status for live checks. |
+| Three watchlist tests | MarketX checks projection, sorting, section visibility, subscriptions and search in src and remote consistency under tests/watchlist. Keep exact alias, cache and read-only parity separate from those results. |
 
 ## Runtime boundary
 
-The Vite entry mounts X's desktop terminal,
-toolbars, drawing rail, sidebars, chart, and dialogs through a Vite-only wrapper
-and X's globals.css. The wrapper omits GlobalRuntime and its backend/auth/data
-bootstrap; an uninitialized workspace remains empty and no market bars or quotes
-are fabricated. This is a frontend-only phase: do not implement a backend today.
-Native Tauri validation is outside this milestone. In development,
-when no explicit API base is configured, legacy API requests stay on the Vite
-origin, where no API handler is installed; they do not reach localhost:8080.
+The Vite entry mounts DesktopTerminal with the chart, toolbars, drawing rail,
+sidebars and on-demand dialogs. The entry omits the archived authentication
+and server bootstrap. The public exchange route is available on both Vite
+servers. Custom data feeds require a backend session. Local alert evaluation
+and simulated execution run only within their supported frontend scope.
+See the [handoff](../development/frontend-handoff.md) for operational limits.
 
 ## Verified behavior references
 
@@ -65,20 +63,13 @@ verified interactions, and existing presentation, including the blue accent
 styling. Maintain the one-folder structure for future drawing tools and
 candlestick patterns without forcing a wholesale reshuffle of X's implementation.
 
-## Proposed dependency order
+## Next integration work
 
-1. Reconcile the inventory above and map dependencies and runtime boundaries without dropping modules.
-2. In a later owner-authorized backend phase, keep the Tauri shell command
-   boundary and adapt the Next.js entry and browser-only assumptions in thin
-   slices. Backend work is out of scope for the current frontend milestone.
-3. Move durable settings and workspace state behind Tauri commands, preserving
-   existing X user data and migrating old storage keys explicitly.
-4. Bring over real market state, history, and realtime lifecycle; never seed
-   product UI with sample bars or quotes.
-5. Integrate X's chart runtime and viewport behavior, then indicators and
-   overlays, retaining its measured visuals.
-6. Migrate drawing tools, replay, alerts, Pine, and trading surfaces against
-   explicit kernel command contracts and their required data.
+1. Check remaining visual and interaction differences against the reference.
+2. Keep the frontend public preview separate from native desktop transport.
+3. When backend work is authorized, define Tauri commands, durable settings,
+   workspace migration and command contracts for the existing surfaces.
+4. Verify each data source and recovery path with its own environment.
 
 ## Unresolved decisions
 
@@ -89,4 +80,7 @@ candlestick patterns without forcing a wholesale reshuffle of X's implementation
 
 ## Current Vite preview data boundary
 
-The ordinary Vite route mounts X's terminal without backend/auth bootstrap and without generated candles or quotes. The explicit development query `?marketxPreview=binance-ethusdt` loads 100 real Binance ETHUSDT 15-minute candles from the public Binance market-data host. A display-only gate exposes that nonempty series in the mounted chart pane while `workspaceReady` remains false; history/auth/backend startup stays disabled. Edge verified the candles and both axes. See [status](../../STATUS.md) for axis checks and their limits.
+The development-only query `?marketxPreview=binance-ethusdt` requests real Binance ETHUSDT
+15-minute candles. The matching series can appear before workspace readiness.
+The ordinary entry supports public market selection. Neither route generates
+fallback market data. See [status](../../STATUS.md) for acceptance limits.

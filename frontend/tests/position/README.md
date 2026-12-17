@@ -1,8 +1,7 @@
 # Position Tests
 
 This folder contains TypeScript tests for the Long / Short Position drawing tool.
-See `docs/POSITION_TOOL_ARCHITECTURE.md` for the full rendering and interaction
-contract.
+See the [drawing contract](../../../docs/behavior/chart-and-drawing.md).
 
 The current suite focuses on shared tick/price math because the settings dialog,
 canvas labels, and future position-template code must all agree on the same
@@ -24,16 +23,15 @@ TradingView-style contract:
 
 ## Run
 
-Use the repo-level script:
+From `frontend` under Ubuntu WSL with Node 24.15 and installed dependencies, run
 
 ```bash
-npm run test:position
+TSX_TSCONFIG_PATH=tests/tsconfig.json node --import tsx --test "tests/position/**/*.test.{ts,mjs}"
 ```
 
-The script compiles these `.ts` tests with `tsconfig.test.json` into
-`.test-build/`, then runs them with Node's built-in test runner.  `.test-build/`
-is ignored because it is generated output; the test source and config are kept
-in git.
+Use `npm test` for Vitest and the full inherited Node suite. See the
+[frontend handoff](../../../docs/development/frontend-handoff.md) for browser
+scope and [current results](../../../STATUS.md) for acceptance evidence.
 
 ## Add Cases
 

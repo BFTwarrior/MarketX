@@ -3,13 +3,19 @@
 This folder contains cloneable TypeScript tests for chart-level behavior that
 does not need a browser.
 
-Run:
+From `frontend` under Ubuntu WSL with Node 24.15 and installed dependencies, run
 
 ```bash
-npm run test:chart
+TSX_TSCONFIG_PATH=tests/tsconfig.json node --import tsx --test "tests/chart/**/*.test.{ts,mjs}"
 ```
 
-Current coverage:
+Use `npm test` for Vitest and the full inherited Node suite. See the
+[frontend handoff](../../../docs/development/frontend-handoff.md) for browser
+scope and [current results](../../../STATUS.md) for acceptance evidence.
+
+The smaller `npm run test:chart` selection also includes architecture cases.
+
+Full folder coverage includes
 
 - bottom time-toolbar range shortcut math,
 - TradingView-like chart visual profile margins, candle palette, initial
@@ -40,13 +46,7 @@ Current coverage:
 Keep browser/visual assertions out of this folder. Pure chart math belongs here;
 DOM rendering and pointer interaction should use a separate browser test suite.
 
-The browser suite is `tests/browser/chartViewportSync.spec.ts`:
-
-```bash
-npm run test:chart-browser
-```
-
-It runs one deterministic chart fixture through crosshair movement across
-native panes, wheel zoom, repeated plot pan, cancelled and repeated price-axis
-scaling, double-click auto-scale reset, pane resize, and history prepend with
-visible timestamp-range preservation.
+The inherited `tests/browser/chartViewportSync.spec.ts` describes crosshair
+movement across panes, wheel zoom, repeated pan, cancelled and repeated
+price scaling, autoscale reset, pane resize and history prepend. Verify
+interactions through BrowserYDJ separately from the Node selection.
