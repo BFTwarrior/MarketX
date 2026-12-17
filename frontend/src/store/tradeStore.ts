@@ -8,11 +8,10 @@ import {
   checkPendingTrigger,
   computeRisk,
   realizedFor,
-  rMultiple,
   unrealized,
 } from "@/services/tradeEngine";
 import { uid } from "@/utils/id";
-import { addJournalEntryAtom } from "./journalStore";
+import { journalize } from "./tradeJournal";
 import { logAtom } from "./uiStore";
 import {
   positionToWrite,
@@ -84,18 +83,29 @@ function syncPosition(accountId: string | undefined, position: Position, immedia
 
 // ── Write atoms (actions) ────────────────────────────────────────────────────
 
+export const clearTradeMarketAtom = atom(null, (_get, set) => {
+  set(priceAtom, 0);
+  set(timeAtom, 0);
+  set(tradeSymbolAtom, "");
+});
+
 /** Feed the latest candle: refresh marks and process pending/exit triggers. */
 export const setTradeMarketAtom = atom(
   null,
   (get, set, payload: { symbol: string; candle: Candle }) => {
     const { symbol, candle } = payload;
+    if (!symbol || ![candle.close, candle.time, candle.high, candle.low].every(
+      value => Number.isFinite(value) && value > 0,
+    )) return;
+    if (get(tradeSymbolAtom) === symbol && candle.time < get(timeAtom)) return;
     const price = candle.close;
 
-    const positions = get(positionsAtom).map((p) => ({ ...p }));
+    const positions = get(positionsAtom).map((p) => p.symbol === symbol ? { ...p, fills: [...p.fills] } : p);
     const justClosed: Position[] = [];
     let equityDelta = 0;
 
     for (const p of positions) {
+      if (p.symbol !== symbol || p.openTime > candle.time) continue;
       if (p.status === "pending") {
         const trig = checkPendingTrigger(p, candle);
         if (trig?.type === "fill") {
@@ -151,6 +161,7 @@ export const setTradeMarketAtom = atom(
     set(equityAtom, get(equityAtom) + equityDelta);
     const accountId = get(activeSimAccountAtom)?.id;
     for (const position of positions) {
+      if (position.symbol !== symbol) continue;
       if (position.status === "open" || position.status === "pending" || justClosed.includes(position)) {
         syncPosition(accountId, position, position.status === "closed");
       }
@@ -163,10 +174,12 @@ export const placeOrderAtom = atom(null, (get, set, order: OrderRequest) => {
   const time = get(timeAtom);
   const equity = get(equityAtom);
   const symbol = get(tradeSymbolAtom);
-  const entryPrice = order.price ?? price;
-  if (!entryPrice) return;
-  const risk = computeRisk(order, price, equity);
+  if (!symbol || !price || !time || (order.symbol && order.symbol !== symbol)) return;
   const isMarket = order.type === "market";
+  const entryPrice = isMarket ? price : order.price ?? 0;
+  if (!Number.isFinite(entryPrice) || entryPrice <= 0) return;
+  const risk = computeRisk({ ...order, price: entryPrice }, price, equity);
+  if (!Number.isFinite(risk.positionSize) || risk.positionSize <= 0) return;
 
   const pos: Position = {
     id: uid("pos"),
@@ -205,9 +218,10 @@ export const closePositionAtom = atom(
     const { id, fraction = 1 } = payload;
     const price = get(priceAtom);
     const time = get(timeAtom);
-    const positions = get(positionsAtom).map((p) => ({ ...p }));
+    const positions = get(positionsAtom).map((p) => p.id === id ? { ...p, fills: [...p.fills] } : p);
     const p = positions.find((x) => x.id === id);
-    if (!p || p.status !== "open") return;
+    if (!p || p.status !== "open" || p.symbol !== get(tradeSymbolAtom)) return;
+    if (!price || time < p.openTime || !Number.isFinite(fraction) || fraction <= 0) return;
 
     const qty = Math.min(p.remaining, p.remaining * fraction);
     const pnl = realizedFor(p, price, qty);
@@ -220,7 +234,6 @@ export const closePositionAtom = atom(
       kind: p.remaining > 1e-9 ? "partial" : "close",
     });
 
-    let equityDelta = pnl;
     if (p.remaining <= 1e-9) {
       p.remaining = 0;
       p.status = "closed";
@@ -232,7 +245,7 @@ export const closePositionAtom = atom(
     }
 
     set(positionsAtom, positions);
-    set(equityAtom, get(equityAtom) + equityDelta);
+    set(equityAtom, get(equityAtom) + pnl);
     syncPosition(get(activeSimAccountAtom)?.id, p, true);
     getDefaultStore().set(
       logAtom,
@@ -265,9 +278,7 @@ export const closeAllAtom = atom(null, (get, set) => {
 export const resetTradeAtom = atom(null, (get, set) => {
   set(positionsAtom, []);
   set(equityAtom, get(startingEquityAtom));
-  set(priceAtom, 0);
-  set(timeAtom, 0);
-  set(tradeSymbolAtom, "");
+  set(clearTradeMarketAtom);
   set(orderPrefillAtom, null);
   set(orderPrefillVersionAtom, get(orderPrefillVersionAtom) + 1);
 });
@@ -318,34 +329,6 @@ export const setOrderPrefillAtom = atom(
     set(orderPrefillAtom, { ...prefill, version });
   },
 );
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-/** Persist a closed position as a journal entry. */
-function journalize(p: Position) {
-  if (p.status !== "closed") return;
-  const closeFills = p.fills.filter((f) => f.kind !== "open");
-  const exitQty =
-    closeFills.reduce((s, f) => s + Math.abs(f.quantity), 0) || p.quantity;
-  const exitPrice =
-    closeFills.reduce((s, f) => s + f.price * Math.abs(f.quantity), 0) /
-    (exitQty || 1);
-
-  getDefaultStore().set(addJournalEntryAtom, {
-    id: uid("jrn"),
-    symbol: p.symbol,
-    side: p.side,
-    entryTime: p.openTime,
-    exitTime: p.closeTime ?? p.openTime,
-    entryPrice: p.entry,
-    exitPrice,
-    quantity: p.quantity,
-    pnl: p.realizedPnl,
-    rr: rMultiple(p.realizedPnl, p.riskAmount),
-    riskAmount: p.riskAmount,
-    notes: p.notes,
-  });
-}
 
 // ── Combined state (read-only derived atom) ──────────────────────────────────
 export interface TradeState {
@@ -402,9 +385,7 @@ export function useTradeStore<T>(
   selector?: (state: TradeStoreInterface) => T,
 ): TradeStoreInterface | T {
   const combined = useAtomValue(tradeCombinedAtom);
-  if (!selector) return combined;
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  return useMemo(() => selector(combined), [combined, selector]);
+  return useMemo(() => selector ? selector(combined) : combined, [combined, selector]);
 }
 
 // ── Non-React accessor ───────────────────────────────────────────────────────

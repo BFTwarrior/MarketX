@@ -1,3 +1,4 @@
+import { getHistoricalDataService } from "@/services/market-data/HistoricalDataService";
 import {
   subscriptionKey,
   TF_SECONDS,
@@ -30,9 +31,6 @@ export type VolumeProfileHistoryLoader = (request: {
 async function loadFromChartHistory(
   input: Parameters<VolumeProfileHistoryLoader>[0],
 ): Promise<readonly Candle[]> {
-  const { getHistoricalDataService } = await import(
-    "@/services/market-data/HistoricalDataService"
-  );
   return getHistoricalDataService().loadHistory(input);
 }
 

@@ -1,3 +1,4 @@
+import { marketSymbolFromPublicSpot } from "../../src/services/market-data/symbols";
 import { deepStrictEqual, equal, ok } from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import {
@@ -51,9 +52,7 @@ test("Gate tickers map to quotes and recover the open from the 24h percentage", 
     },
     { currency_pair: "ETH_USDT", last: "0", change_percentage: "-3" },
   ]);
-  const symbols = [
-    { id: "GATE:BTC_USDT", providerSymbol: "BTC_USDT" },
-  ] as Parameters<typeof fetchPublicExchangeQuotes>[1];
+  const symbols = [marketSymbolFromPublicSpot("gate", "BTC_USDT")];
   const quotes = await fetchPublicExchangeQuotes("gate", symbols);
   const quote = quotes.get("GATE:BTC_USDT");
   equal(quote?.last, 110);

@@ -1,111 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { createPortal } from "react-dom";
-import {
-  Bell,
-  Hash,
-  Monitor,
-  Send,
-  Smartphone,
-  Volume2,
-  X,
-} from "lucide-react";
-import { useAtomValue, useSetAtom } from "jotai";
-import {
-  alertCenterOpenAtom,
-  createAlertDialogOpenAtom,
-  setAlertCenterAtom,
-  themeAtom,
-} from "@/store/uiStore";
-import { setSymbolAtom, symbolAtom } from "@/store/chartStore";
+import { X } from "lucide-react";
 import { getMarketDataState } from "@/store/marketDataStore";
-import { useReplayClientProjection } from "@/store/replayClientStore";
-import {
-  useAlertStore,
-  CONDITION_LABEL,
-  CONDITION_SYMBOL,
-  type Alert,
-} from "@/store/alertStore";
-import { integrationSettingsOpenAtom } from "@/store/integrationSettingsStore";
+import { CONDITION_LABEL, CONDITION_SYMBOL, type Alert } from "@/store/alertStore";
 import { CreateAlertDialog } from "./CreateAlertDialog";
-import { chartAlertTargetAtom } from "@/store/chartContextUiStore";
 import { getMarketSymbol } from "@/services/market-data/symbols";
-import {
-  getBrowserPermission,
-  requestBrowserPermission,
-  type BrowserPermission,
-} from "@/services/notifications/browser";
-import { usePushNotifications } from "@/hooks/usePushNotifications";
-import {
-  getExternalNotificationCapabilities,
-  type ExternalNotificationCapabilities,
-} from "@/services/notifications/external";
 import { fmtPrice } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import { targetAt } from "@/services/dynamicAlertTargets";
-import { usePlatformDialog } from "@/components/ui/PlatformDialog";
-import { useI18n } from "@/hooks/useI18n";
-import { translateLegacyCopy } from "@/i18n/documentLocalization";
+import { type AlertPanelCopyKey } from "./alertPanelCopy";
 import {
-  getAlertPanelCopy,
-  type AlertPanelCopyKey,
-} from "./alertPanelCopy";
-import {
-  DEFAULT_ALERT_PANEL_SORT,
-  filterAlertPanelRows,
-  isPriceAlert,
-  isPriceAlertHistoryEntry,
-  latestAlertTriggerTimes,
-  selectAlertLogEntries,
-  serializeAlertLogCsv,
-  sortAlertPanelRows,
-  type AlertPanelLogRow,
-  type AlertPanelSort,
-  type AlertPanelStatusFilter,
+  filterAlertPanelRows, isPriceAlert, isPriceAlertHistoryEntry, latestAlertTriggerTimes,
+  selectAlertLogEntries, serializeAlertLogCsv, sortAlertPanelRows, type AlertPanelLogRow,
 } from "./alertPanelModel";
-import {
-  AlertPanelContent,
-} from "./AlertPanelContent";
-import type {
-  AlertDisplayOptions,
-  LogDisplayOptions,
-} from "./AlertPanelRows";
-
-function useAlertPanelHost(open: boolean): {
-  resolved: boolean;
-  host: HTMLElement | null;
-} {
-  const [state, setState] = useState<{
-    resolved: boolean;
-    host: HTMLElement | null;
-  }>({ resolved: false, host: null });
-
-  useEffect(() => {
-    if (!open) {
-      setState({ resolved: false, host: null });
-      return;
-    }
-    let frame = 0;
-    let attempts = 0;
-    const find = () => {
-      const element = document.querySelector<HTMLElement>("[data-alert-panel-host]");
-      if (element) {
-        setState({ resolved: true, host: element });
-        return;
-      }
-      if (attempts++ > 8) {
-        setState({ resolved: true, host: null });
-        return;
-      }
-      frame = window.requestAnimationFrame(find);
-    };
-    find();
-    return () => window.cancelAnimationFrame(frame);
-  }, [open]);
-
-  return state;
-}
+import { AlertPanelContent } from "./AlertPanelContent";
+import { useAlertPanelState, type AlertPanelState } from "./useAlertPanelState";
+import { AlertNotificationSettings } from "./AlertNotificationSettings";
 
 function pricePrecision(symbol: string): number {
   return getMarketSymbol(symbol)?.pricePrecision ?? 2;
@@ -179,191 +91,11 @@ function logTime(value: number): string {
   );
 }
 
-function SettingRow({
-  label,
-  icon,
-  on,
-  onToggle,
-  disabled = false,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  on: boolean;
-  onToggle: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onToggle}
-      aria-pressed={on}
-      className={cn(
-        "flex h-[32px] w-full items-center gap-2 rounded-md px-2 text-left text-[14px]",
-        disabled
-          ? "cursor-default text-ink-faint opacity-60"
-          : "text-ink hover:bg-terminal-hover",
-      )}
-    >
-      <span className={cn("shrink-0", on ? "text-[#2962ff]" : "text-ink-faint")}>
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span
-        className={cn(
-          "flex h-[18px] w-8 items-center rounded-full border px-[2px]",
-          on
-            ? "border-[#2962ff] bg-[#2962ff]"
-            : "border-terminal-border-strong bg-terminal-panel-2",
-        )}
-      >
-        <span
-          className={cn(
-            "h-3 w-3 rounded-full bg-white shadow-sm transition-transform",
-            on ? "translate-x-[13px]" : "translate-x-0",
-          )}
-        />
-      </span>
-    </button>
-  );
-}
-
-export function AlertCenter() {
-  const open = useAtomValue(alertCenterOpenAtom);
-  const theme = useAtomValue(themeAtom);
-  const setOpen = useSetAtom(setAlertCenterAtom);
-  const createOpen = useAtomValue(createAlertDialogOpenAtom);
-  const chartAlertTarget = useAtomValue(chartAlertTargetAtom);
-  const setChartAlertTarget = useSetAtom(chartAlertTargetAtom);
-  const setCreateOpen = useSetAtom(createAlertDialogOpenAtom);
-  const setSettingsOpen = useSetAtom(integrationSettingsOpenAtom);
-  const { resolved: hostResolved, host: panelHost } = useAlertPanelHost(open);
-  const replayActive = Boolean(useReplayClientProjection().snapshot);
-  const currentSymbol = useAtomValue(symbolAtom);
-  const setChartSymbol = useSetAtom(setSymbolAtom);
-
-  const alerts = useAlertStore((state) => state.alerts);
-  const triggered = useAlertStore((state) => state.triggeredAlerts);
-  const expired = useAlertStore((state) => state.expiredAlerts);
-  const history = useAlertStore((state) => state.history);
-  const clearedLogKeys = useAlertStore((state) => state.clearedLogKeys);
-  const settings = useAlertStore((state) => state.settings);
-  const updateAlert = useAlertStore((state) => state.updateAlert);
-  const deleteAlert = useAlertStore((state) => state.deleteAlert);
-  const clearAlerts = useAlertStore((state) => state.clear);
-  const resetAlert = useAlertStore((state) => state.resetAlert);
-  const clearHistory = useAlertStore((state) => state.clearHistory);
-  const setSettings = useAlertStore((state) => state.setSettings);
-  const editAlert = useAlertStore((state) => state.editAlert);
-
-  const push = usePushNotifications();
-  const { refresh: refreshPush } = push;
-  const { requestConfirm, dialog } = usePlatformDialog();
-  const { language } = useI18n();
-  const copy = useCallback(
-    (text: string) => translateLegacyCopy(language, text),
-    [language],
-  );
-  const panelCopy = useCallback(
-    (key: AlertPanelCopyKey, variables?: Record<string, string | number>) =>
-      getAlertPanelCopy(language, key, variables),
-    [language],
-  );
-
-  const [tab, setTab] = useState<"alerts" | "log">("alerts");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<AlertPanelSort>(DEFAULT_ALERT_PANEL_SORT);
-  const [statusFilter, setStatusFilter] = useState<AlertPanelStatusFilter>("all");
-  const [currentSymbolOnly, setCurrentSymbolOnly] = useState(false);
-  const [kindFilter, setKindFilter] = useState<"all" | "price">("all");
-  const [logCurrentSymbolOnly, setLogCurrentSymbolOnly] = useState(false);
-  const [logKindFilter, setLogKindFilter] = useState<"all" | "price">("all");
-  const [display, setDisplayState] = useState<AlertDisplayOptions>({
-    customName: true,
-    message: false,
-    sourceIcon: true,
-    symbolLogo: true,
-    lastTriggered: false,
-  });
-  const [logDisplay, setLogDisplayState] = useState<LogDisplayOptions>({
-    customName: true,
-    message: false,
-    symbolLogo: true,
-    webhookStatus: true,
-  });
-  const [perm, setPerm] = useState<BrowserPermission>("unsupported");
-  const [externalCaps, setExternalCaps] =
-    useState<ExternalNotificationCapabilities | null>(null);
-
-  const setDisplay = (key: keyof AlertDisplayOptions) =>
-    setDisplayState((value) => ({ ...value, [key]: !value[key] }));
-  const setLogDisplay = (key: keyof LogDisplayOptions) =>
-    setLogDisplayState((value) => ({ ...value, [key]: !value[key] }));
-
-  useEffect(() => {
-    if (open) setPerm(getBrowserPermission());
-  }, [open]);
-
-  useEffect(() => {
-    if (open) void refreshPush();
-  }, [open, refreshPush]);
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    getExternalNotificationCapabilities()
-      .then((caps) => {
-        if (!cancelled) setExternalCaps(caps);
-      })
-      .catch(() => {
-        if (!cancelled) setExternalCaps(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (document.querySelector('[data-testid="create-alert-dialog"]')) return;
-      setOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, setOpen]);
-
-  const enableBrowser = async () => {
-    if (!settings.browser) {
-      if (perm === "denied") return;
-      const result = await requestBrowserPermission();
-      setPerm(result);
-      setSettings({ browser: result === "granted" });
-    } else {
-      setSettings({ browser: false });
-    }
-  };
-
-  const togglePush = async () => {
-    if (settings.push) {
-      await push.disable();
-      setSettings({ push: false });
-      return;
-    }
-    if (push.registration) {
-      setSettings({ push: true });
-      return;
-    }
-    try {
-      await push.enable();
-      setSettings({ push: true });
-    } catch {
-      setSettings({ push: false });
-    }
-  };
-
+function useAlertRows(panel: AlertPanelState) {
+  const {
+    currentSymbol, alerts, triggered, expired, history, clearedLogKeys, copy, panelCopy,
+    query, sort, statusFilter, currentSymbolOnly, kindFilter,
+  } = panel;
   const activeCount = alerts.filter((alert) => alert.enabled).length;
   const inactiveCount = alerts.length - activeCount;
 
@@ -451,6 +183,14 @@ export function AlertCenter() {
     );
   }, [alerts, history, triggered]);
 
+  return { activeCount, inactiveCount, filteredAlerts, logRows, latestTriggerTimeByAlert };
+}
+
+function alertActions(panel: AlertPanelState) {
+  const {
+    alerts, updateAlert, deleteAlert, clearAlerts, clearHistory,
+    requestConfirm, panelCopy,
+  } = panel;
   const clearLog = () => {
     clearHistory();
   };
@@ -522,57 +262,21 @@ export function AlertCenter() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const notificationMenu = (
-    <div data-testid="alert-notification-settings" className="p-2">
-      <SettingRow
-        label={panelCopy("appPopup")}
-        icon={<Bell size={14} />}
-        on={settings.toast}
-        onToggle={() => setSettings({ toast: !settings.toast })}
-      />
-      <SettingRow
-        label={panelCopy("sound")}
-        icon={<Volume2 size={14} />}
-        on={settings.sound}
-        onToggle={() => setSettings({ sound: !settings.sound })}
-      />
-      <SettingRow
-        label={panelCopy("browser")}
-        icon={<Monitor size={14} />}
-        on={settings.browser && perm === "granted"}
-        disabled={perm === "unsupported" || perm === "denied"}
-        onToggle={() => void enableBrowser()}
-      />
-      <SettingRow
-        label={panelCopy("push")}
-        icon={<Smartphone size={14} />}
-        on={settings.push && push.status === "enabled"}
-        disabled={
-          push.status === "registering" ||
-          push.status === "unsupported" ||
-          push.status === "unconfigured" ||
-          push.status === "denied"
-        }
-        onToggle={() => void togglePush()}
-      />
-      <SettingRow
-        label={panelCopy("telegram")}
-        icon={<Send size={14} />}
-        on={settings.telegram && Boolean(externalCaps?.telegram.enabled)}
-        disabled={!externalCaps?.telegram.enabled}
-        onToggle={() => setSettings({ telegram: !settings.telegram })}
-      />
-      <SettingRow
-        label={panelCopy("discord")}
-        icon={<Hash size={14} />}
-        on={settings.discord && Boolean(externalCaps?.discord.enabled)}
-        disabled={!externalCaps?.discord.enabled}
-        onToggle={() => setSettings({ discord: !settings.discord })}
-      />
-    </div>
-  );
+  return { clearLog, restartInactive, pauseAll, deleteAllAlerts, deleteInactive, downloadLog };
+}
 
-  const panelBody = (
+function AlertBody({ panel }: { panel: AlertPanelState }) {
+  const { activeCount, inactiveCount, filteredAlerts, logRows, latestTriggerTimeByAlert } = useAlertRows(panel);
+  const { clearLog, restartInactive, pauseAll, deleteAllAlerts, deleteInactive, downloadLog } = alertActions(panel);
+  const {
+    theme, setOpen, setCreateOpen, setSettingsOpen, panelHost, replayActive, currentSymbol,
+    setChartSymbol, alerts, updateAlert, deleteAlert, resetAlert, editAlert, copy,
+    panelCopy, tab, setTab, searchOpen, setSearchOpen, query, setQuery, sort, setSort,
+    statusFilter, setStatusFilter, currentSymbolOnly, setCurrentSymbolOnly, kindFilter,
+    setKindFilter, logCurrentSymbolOnly, setLogCurrentSymbolOnly, logKindFilter,
+    setLogKindFilter, display, logDisplay, setDisplay, setLogDisplay,
+  } = panel;
+  return (
     <aside
       data-chart-ui
       data-testid="alert-center"
@@ -623,7 +327,7 @@ export function AlertCenter() {
         query={query}
         setQuery={setQuery}
         replayActive={replayActive}
-        notificationSettings={notificationMenu}
+        notificationSettings={<AlertNotificationSettings panel={panel} />}
         onCreate={() => setCreateOpen(true)}
         onClearLog={clearLog}
         onRestartInactive={restartInactive}
@@ -655,7 +359,15 @@ export function AlertCenter() {
       </button>
     </aside>
   );
+}
 
+export function AlertCenter() {
+  const panel = useAlertPanelState();
+  const body = <AlertBody panel={panel} />;
+  const {
+    open, setOpen, createOpen, chartAlertTarget, setChartAlertTarget, setCreateOpen,
+    hostResolved, panelHost, dialog,
+  } = panel;
   return (
     <>
       {open && hostResolved && !panelHost && (
@@ -666,7 +378,7 @@ export function AlertCenter() {
         />
       )}
       {open &&
-        (!hostResolved ? null : panelHost ? createPortal(panelBody, panelHost) : panelBody)}
+        (!hostResolved ? null : panelHost ? createPortal(body, panelHost) : body)}
       <CreateAlertDialog
         open={createOpen}
         initialSymbol={chartAlertTarget?.symbol}

@@ -18,6 +18,7 @@ vi.mock("jotai", () => ({
     candles: [],
   })[atom],
 }));
+vi.mock("@/store/authStore", () => ({ backendSessionAtom: "backend" }));
 vi.mock("@/store/chartStore", () => ({ symbolAtom: "symbol" }));
 vi.mock("@/store/uiStore", () => ({ themeAtom: "theme" }));
 vi.mock("@/store/marketDataStore", () => ({
@@ -44,7 +45,7 @@ vi.mock("@/hooks/useI18n", () => ({
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("create alert dialog", () => {
   it("cancels without creating an alert", () => {
@@ -130,4 +131,19 @@ describe("create alert dialog", () => {
     expect((screen.getByTestId("alert-price-input") as HTMLInputElement).value).toBe("");
     expect(actions.createAlert).not.toHaveBeenCalled();
   });
+});
+
+it("exposes only local delivery actions in a session without a backend", () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  render(<CreateAlertDialog open initialPrice={123} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByTestId("alert-notifications-trigger"));
+  for (const name of ["App", "Sound", "Popup"]) {
+    expect((screen.getByRole("checkbox", { name }) as HTMLInputElement).disabled).toBe(false);
+  }
+  for (const name of ["Email", "Plain-text email", "Webhook", "Push", "Telegram", "Discord"]) {
+    const input = screen.getByRole("checkbox", { name }) as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+    input.click();
+    expect(input.checked).toBe(false);
+  }
 });

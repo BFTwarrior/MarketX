@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { candlesAtom, symbolAtom } from "@/store/chartStore";
-import { setTradeMarketAtom } from "@/store/tradeStore";
+import { clearTradeMarketAtom, setTradeMarketAtom } from "@/store/tradeStore";
 import { useReplayClientProjection } from "@/store/replayClientStore";
 
 /**
@@ -14,11 +14,12 @@ export function useTradeRuntime() {
   const candles = useAtomValue(candlesAtom);
   const symbol = useAtomValue(symbolAtom);
   const replay = useReplayClientProjection();
+  const clearMarket = useSetAtom(clearTradeMarketAtom);
   const setMarket = useSetAtom(setTradeMarketAtom);
 
   useEffect(() => {
-    if (replay.snapshot) return;
     const last = candles[candles.length - 1];
-    if (last) setMarket({ symbol, candle: last });
-  }, [candles, replay.snapshot, symbol, setMarket]);
+    if (replay.snapshot || !last) clearMarket();
+    else setMarket({ symbol, candle: last });
+  }, [candles, replay.snapshot, symbol, setMarket, clearMarket]);
 }

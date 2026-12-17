@@ -585,13 +585,6 @@
       ]
     },
     {
-      "path": "frontend/src/store/tradeStore.ts",
-      "sha256": "2a7d279a27337a9b443f54c15b2b2c7dbc51e476cf65df0ace63f7a3dc1240f1",
-      "suppress": [
-        "line-target"
-      ]
-    },
-    {
       "path": "frontend/src/store/uiStore.ts",
       "sha256": "81ca491e29a8fa6ad05a028be749841afdd0919364a3a5b519a16889548c80d9",
       "suppress": [

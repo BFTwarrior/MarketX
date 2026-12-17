@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { publicExchangeProxy } from "./vite.publicExchangeProxy.ts";
 
 const sourceDirectory = fileURLToPath(new URL("./src", import.meta.url));
 
@@ -26,6 +27,7 @@ export default defineConfig(({ mode }) => {
     cacheDir: mode === "development" && agentCache && isAbsolute(agentCache) ? agentCache : undefined,
     plugins: [
       react(),
+      publicExchangeProxy(),
       useLocalEntry && {
         name: "local-preview-entry",
         apply: "serve",

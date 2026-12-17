@@ -138,12 +138,12 @@ test("PineEditor matches TradingView gutter, font stack, and 465x509 settings mo
 test("menus and alert controls avoid blank backdrop blur and wrapping regressions", () => {
   const dropdown = readSrc("components/ui/Dropdown.tsx");
   const drawingToolbar = readSrc("components/toolbar/DrawingToolbar.tsx");
-  const alertDialog = readSrc("components/alerts/CreateAlertDialog.tsx");
+  const timing = readSrc("components/alerts/AlertTimingFields.tsx");
   const zh = readSrc("i18n/locales/zh.ts");
   assert.doesNotMatch(dropdown, /backdrop-blur-xl/);
   assert.doesNotMatch(drawingToolbar, /backdrop-blur-xl/);
   assert.match(drawingToolbar, /Escape/);
-  assert.match(alertDialog, /whitespace-nowrap/);
+  assert.match(timing, /whitespace-nowrap/);
   assert.match(zh, /"panel\.journal":\s*"交易日志"/);
   assert.match(zh, /"panel\.logs":\s*"运行日志"/);
 });

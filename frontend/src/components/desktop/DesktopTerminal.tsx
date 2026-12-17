@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { TerminalLayout } from "@/components/layout/TerminalLayout";
 import { TopToolbar } from "@/components/toolbar/TopToolbar";
@@ -10,12 +10,15 @@ import { ChartPerformanceProfiler } from "@/components/chart/ChartPerformancePro
 import { RightSidebar } from "@/components/layout/RightSidebar";
 import { RightToolRail } from "@/components/layout/RightToolRail";
 import { BottomPanel } from "@/components/layout/BottomPanel";
-import { TradeWorkspace } from "@/components/trade/TradeWorkspace";
 import {
   desktopWorkspaceAtom,
   desktopDrawingPanelVisibleAtom,
   syncDesktopWorkspaceFromLocationAtom,
 } from "@/store/uiStore";
+
+const TradeWorkspace = lazy(async () => ({
+  default: (await import("@/components/trade/TradeWorkspace")).TradeWorkspace,
+}));
 
 /**
  * Desktop-only presentation root. Domain stores and chart services remain
@@ -67,7 +70,9 @@ export function DesktopTerminal() {
           aria-hidden={workspace !== "trade"}
           data-testid="trade-workspace-layer"
         >
-          <TradeWorkspace />
+          <Suspense fallback={null}>
+            <TradeWorkspace />
+          </Suspense>
         </div>
       )}
     </div>

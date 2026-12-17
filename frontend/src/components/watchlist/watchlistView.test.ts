@@ -79,7 +79,7 @@ it("recognizes Shift+W while leaving editable fields alone", () => {
     ctrlKey: false,
     metaKey: false,
     target: document.body,
-  } as KeyboardEvent;
+  } satisfies Parameters<typeof matchesOpenListShortcut>[0];
   const inputShortcut = { ...shortcut, target: document.createElement("input") };
 
   expect(matchesOpenListShortcut(shortcut)).toBe(true);

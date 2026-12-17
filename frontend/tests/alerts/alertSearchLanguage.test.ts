@@ -38,7 +38,7 @@ test("the alert filter re-runs when the active language's copy changes", () => {
 });
 
 test("copy changes identity when the language changes", () => {
-  const source = readSource();
+  const source = readFileSync("src/components/alerts/useAlertPanelState.ts", "utf8");
   // The dependency only helps if `copy` is actually keyed on the language. A
   // fresh function every render would recompute the filter on every keystroke
   // of unrelated state; a never-changing one would not fix the bug at all.

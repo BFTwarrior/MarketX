@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { getDefaultStore, useAtomValue } from "jotai";
 import { getMarketDataState, marketDataTickAtom } from "@/store/marketDataStore";
 import {
@@ -26,7 +26,7 @@ import {
   BrowserAlertTriggerQueue,
   type BrowserAlertTriggerCandidate,
 } from "@/services/notifications/browserAlertTriggerQueue";
-import { workspaceReadyAtom } from "@/store/authStore";
+import { backendSessionAtom, workspaceReadyAtom } from "@/store/authStore";
 
 function latestPrice(symbol: string): { price: number; timestamp: number } | undefined {
   const marketData = getMarketDataState();
@@ -49,16 +49,10 @@ function revisionOf(alert: Alert): string {
   )}:${technicalTargetSignature(alert.technicalTarget)}`;
 }
 
-/** Evaluates alert revisions only from consecutive live MT5 prices. */
-export function useAlertEngine() {
-  const workspaceReady = useAtomValue(workspaceReadyAtom);
+type AlertPrices = Map<string, { price: number; timestamp: number }>;
+
+function useAlertSubscriptions(previousPriceRef: React.RefObject<AlertPrices>) {
   const marketSymbols = useAtomValue(marketSymbolsAtom);
-  const marketCatalogKey = marketSymbols
-    .map((symbol) =>
-      [symbol.id, symbol.base ?? "", symbol.quote ?? ""].join(":"),
-    )
-    .sort()
-    .join(",");
   const alertSymbolsKey = useAlertStore((state) => {
     const symbols = new Set(
       state.alerts.map((alert) => normalizeAlertSymbol(alert.symbol)),
@@ -66,9 +60,6 @@ export function useAlertEngine() {
     return [...symbols].sort().join(",");
   });
   const subscribedSymbolsRef = useRef<Set<string>>(new Set());
-  const previousPriceRef = useRef<Map<string, { price: number; timestamp: number }>>(new Map());
-  const revisionByAlertRef = useRef<Map<string, string>>(new Map());
-
   // Alerts own a ticker subscription even when their symbol is not charted or
   // watch-listed. marketDataStore reference-counts shared subscriptions.
   useEffect(() => {
@@ -91,7 +82,7 @@ export function useAlertEngine() {
       subscribed.delete(symbol);
       previousPriceRef.current.delete(symbol);
     }
-  }, [alertSymbolsKey, marketCatalogKey, marketSymbols]);
+  }, [alertSymbolsKey, marketSymbols]);
 
   useEffect(() => {
     const subscribed = subscribedSymbolsRef.current;
@@ -103,54 +94,61 @@ export function useAlertEngine() {
     };
   }, []);
 
-  /**
-   * The trigger queue outlives this engine's evaluation effect on purpose.
-   *
-   * Its job is to hold a crossing's evidence until PostgreSQL accepts or rejects
-   * it, so a brief API outage cannot silently consume the crossing. The effect
-   * below restarts whenever the market catalog changes, and disposing the queue
-   * there threw away exactly the pending evidence the queue exists to preserve.
-   *
-   * All three callbacks read live store state via `getAlertState()`, never the
-   * effect's closure, so one long-lived instance stays correct across restarts.
-   * Deduplication is handled by `enqueue`, which ignores a candidate whose
-   * revision is already pending - that is what keeps a re-evaluated crossing from
-   * being committed and notified twice.
-   */
-  const [triggerQueue] = useState(
-    () => {
-      const isCurrent = (candidate: BrowserAlertTriggerCandidate): boolean => {
-        const current = getAlertState().alerts.find(
-          (alert) => alert.id === candidate.alertId,
-        );
-        return Boolean(
-          current &&
-            current.enabled &&
-            current.status === "active" &&
-            revisionOf(current) === candidate.revision,
-        );
-      };
-      return new BrowserAlertTriggerQueue<Alert>({
-        isCurrent,
-        attempt: async (candidate) => {
-          if (!isCurrent(candidate)) return { status: "discarded" };
-          return getAlertState().triggerAlert(
-            candidate.alertId,
-            candidate.triggerPrice,
-            candidate.targetPrice,
-            candidate.evidence,
-          );
-        },
-        notify: (fired, candidate) => {
-          deliverAlert(fired, candidate.triggerPrice, getAlertState().settings);
-        },
-      });
+  return marketSymbols;
+}
+
+function createTriggerQueue() {
+  const isCurrent = (candidate: BrowserAlertTriggerCandidate): boolean => {
+    const current = getAlertState().alerts.find(
+      (alert) => alert.id === candidate.alertId,
+    );
+    return Boolean(
+      current &&
+        current.enabled &&
+        current.status === "active" &&
+        revisionOf(current) === candidate.revision,
+    );
+  };
+  return new BrowserAlertTriggerQueue<Alert>({
+    isCurrent,
+    attempt: async (candidate) => {
+      if (!isCurrent(candidate)) return { status: "discarded" };
+      return getAlertState().triggerAlert(
+        candidate.alertId,
+        candidate.triggerPrice,
+        candidate.targetPrice,
+        candidate.evidence,
+      );
     },
-  );
+    notify: (fired, candidate) => {
+      const settings = getAlertState().settings;
+      const local = { ...settings, push: false, telegram: false, discord: false };
+      deliverAlert(fired, candidate.triggerPrice, getDefaultStore().get(backendSessionAtom) ? settings : local);
+    },
+  });
+}
 
-  // Disposal belongs to the component lifetime, not to each effect restart.
-  useEffect(() => () => triggerQueue.dispose(), [triggerQueue]);
+/** Each mount owns a queue, including a Strict Mode remount. Catalog changes retain pending evidence. */
+function useTriggerQueue() {
+  const queue = useRef<BrowserAlertTriggerQueue<Alert> | null>(null);
+  useEffect(() => {
+    const current = createTriggerQueue();
+    queue.current = current;
+    return () => {
+      current.dispose();
+      queue.current = null;
+    };
+  }, []);
+  return queue;
+}
 
+/** Evaluate local alerts from public quotes and authenticated alerts from their selected feed. */
+export function useAlertEngine() {
+  const workspaceReady = useAtomValue(workspaceReadyAtom);
+  const previousPriceRef = useRef<AlertPrices>(new Map());
+  const revisionByAlertRef = useRef<Map<string, string>>(new Map());
+  const marketSymbols = useAlertSubscriptions(previousPriceRef);
+  const queue = useTriggerQueue();
   useEffect(() => {
     if (!workspaceReady) {
       previousPriceRef.current.clear();
@@ -158,6 +156,8 @@ export function useAlertEngine() {
       return;
     }
 
+    const triggerQueue = queue.current;
+    if (!triggerQueue) return;
     const evaluate = () => {
       const now = Date.now();
       // Scheduled expiry is independent of price and must be swept before any
@@ -236,9 +236,6 @@ export function useAlertEngine() {
     };
 
     evaluate();
-    const unsubscribe = getDefaultStore().sub(marketDataTickAtom, evaluate);
-    // Only the subscription is scoped to this effect. The trigger queue keeps
-    // its pending crossings across restarts; it is disposed on unmount instead.
-    return unsubscribe;
-  }, [marketCatalogKey, marketSymbols, triggerQueue, workspaceReady]);
+    return getDefaultStore().sub(marketDataTickAtom, evaluate);
+  }, [marketSymbols, queue, workspaceReady]);
 }

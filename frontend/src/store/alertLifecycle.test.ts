@@ -72,9 +72,9 @@ describe("alert lifecycle exports", () => {
   });
 
   it("preserves a newer edit while a trigger request is in flight", async () => {
-    let resolveTrigger!: (value: undefined) => void;
+    let resolveTrigger!: (value: Awaited<ReturnType<typeof triggerAlert>>) => void;
     vi.mocked(triggerAlert).mockImplementation(() => new Promise((resolve) => {
-      resolveTrigger = resolve as (value: undefined) => void;
+      resolveTrigger = resolve as (value: Awaited<ReturnType<typeof triggerAlert>>) => void;
     }));
     store.set(alertsAtom, [fixture]);
     store.set(backendSessionAtom, true);
@@ -83,7 +83,13 @@ describe("alert lifecycle exports", () => {
     await vi.waitFor(() => expect(triggerAlert).toHaveBeenCalledOnce());
     const edited = { ...fixture, armingRevision: 2, price: 110 };
     store.set(alertsAtom, [edited]);
-    resolveTrigger(undefined);
+    resolveTrigger({
+      event: {
+        id: "accepted-before-edit", alertId: fixture.id, symbol: fixture.symbol,
+        condition: fixture.condition, targetPrice: fixture.price, triggerPrice: 101,
+        triggeredAt: new Date(1_700_000_100_000).toISOString(), delivered: true, armingRevision: 1,
+      },
+    });
     const result = await pending;
 
     expect(result.status).toBe("committed");

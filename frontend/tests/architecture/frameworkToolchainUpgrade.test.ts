@@ -60,7 +60,18 @@ test("frontend config uses Tailwind v4 and checks types before the Vite build", 
   assert.match(vite, /plugins:\s*\[\s*react\(\)\s*[,\]]/);
   const { scripts } = JSON.parse(readSource("package.json"));
   assert.equal(scripts.build, "npm run typecheck && vite build");
-  assert.equal(scripts.typecheck, "node ./node_modules/typescript/bin/tsc --noEmit");
+  assert.equal(scripts.typecheck, "npm run typecheck:app && npm run typecheck:tests");
+  assert.equal(scripts["typecheck:app"], "node ./node_modules/typescript/bin/tsc --noEmit");
+  assert.equal(scripts["typecheck:tests"], "node ./node_modules/typescript/bin/tsc -p tests/tsconfig.json --noEmit");
+  const app = JSON.parse(readSource("tsconfig.json"));
+  const tests = JSON.parse(readSource("tests/tsconfig.json"));
+  assert.ok(app.include.includes("src/**/*.tsx"));
+  assert.ok(app.include.includes("src/**/*.ts"));
+  assert.equal(tests.extends, "../tsconfig.json");
+  assert.deepEqual(tests.exclude, []);
+  for (const glob of ["**/*.test.ts", "../src/**/*.test.ts", "../src/**/*.test.tsx"]) {
+    assert.ok(tests.include.includes(glob), glob);
+  }
 });
 
 test("both TypeScript entry points stay installed and separately addressable", () => {
