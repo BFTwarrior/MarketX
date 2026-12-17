@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type { UTCTimestamp } from "lightweight-charts";
 import type { IndicatorConfig, IndicatorDashboard, IndicatorResult } from "@/types";
 import { paneLegendTopsEqual, resolvePaneLegendTops } from "../paneLegendLayout";
@@ -29,35 +29,15 @@ interface UseChartIndicatorOverlaysOptions {
   showRightPanelTab: (tab: "pine") => void;
 }
 
-/**
- * Measures sub-pane legend positions and projects indicator labels and
- * dashboards onto the chart viewport.
- */
-export function useChartIndicatorOverlays(options: UseChartIndicatorOverlaysOptions) {
-  const {
-    rt,
-    ready,
-    version,
-    replayCutoff,
-    paneIndicators,
-    paneLayoutSignature,
-    overlayResults,
-    updateIndicator,
-    setEditingIndicator,
-    loadPineScript,
-    setPineEditorScriptId,
-    setPineEditorTitle,
-    setPineEditorSource,
-    showRightPanelTab,
-  } = options;
+type PaneLegendLayout = { signature: string; tops: Record<string, number> };
 
-  const [paneLegendLayout, setPaneLegendLayout] = useState<{
-    signature: string;
-    tops: Record<string, number>;
-  }>({ signature: "", tops: {} });
-  const [indicatorLabels, setIndicatorLabels] = useState<ProjectedIndicatorLabel[]>([]);
-  const [indicatorDashboards, setIndicatorDashboards] = useState<IndicatorDashboard[]>([]);
-
+function usePaneLegendLayout(
+  rt: ChartRuntimeRefs,
+  ready: boolean,
+  paneIndicators: IndicatorConfig[],
+  paneLayoutSignature: string,
+  setPaneLegendLayout: Dispatch<SetStateAction<PaneLegendLayout>>,
+) {
   useEffect(() => {
     const chart = rt.chart.current;
     const container = rt.container.current;
@@ -72,7 +52,6 @@ export function useChartIndicatorOverlays(options: UseChartIndicatorOverlaysOpti
 
     let disposed = false;
     let measurementFrame: number | null = null;
-
     const measure = () => {
       measurementFrame = null;
       if (disposed) return;
@@ -84,20 +63,15 @@ export function useChartIndicatorOverlays(options: UseChartIndicatorOverlaysOpti
           const paneElement = panes[index + 1]?.getHTMLElement();
           if (!paneElement) return [];
           const rect = paneElement.getBoundingClientRect();
-          return [{
-            id: indicator.id,
-            rect: { top: rect.top, height: rect.height },
-          }];
+          return [{ id: indicator.id, rect: { top: rect.top, height: rect.height } }];
         }),
       );
       setPaneLegendLayout((current) =>
-        current.signature === paneLayoutSignature &&
-        paneLegendTopsEqual(current.tops, tops)
+        current.signature === paneLayoutSignature && paneLegendTopsEqual(current.tops, tops)
           ? current
           : { signature: paneLayoutSignature, tops },
       );
     };
-
     const scheduleMeasurement = () => {
       if (disposed || measurementFrame != null) return;
       measurementFrame = requestAnimationFrame(measure);
@@ -125,7 +99,17 @@ export function useChartIndicatorOverlays(options: UseChartIndicatorOverlaysOpti
   // Refs come from the chart runtime and have stable identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paneIndicators, paneLayoutSignature, ready]);
+}
 
+function useIndicatorOverlayProjection(
+  rt: ChartRuntimeRefs,
+  ready: boolean,
+  version: number,
+  replayCutoff: number | null | undefined,
+  overlayResults: OverlayResultEntry[],
+  setIndicatorLabels: Dispatch<SetStateAction<ProjectedIndicatorLabel[]>>,
+  setIndicatorDashboards: Dispatch<SetStateAction<IndicatorDashboard[]>>,
+) {
   useEffect(() => {
     const chart = rt.chart.current;
     const series = rt.candleSeries.current;
@@ -141,9 +125,7 @@ export function useChartIndicatorOverlays(options: UseChartIndicatorOverlaysOpti
       const labels = overlayResults
         .flatMap(({ result }) => result.labels ?? [])
         .filter((label) =>
-          label.time == null ||
-          replayCutoff == null ||
-          label.time <= replayCutoff,
+          label.time == null || replayCutoff == null || label.time <= replayCutoff,
         );
       const dashboards = overlayResults.flatMap(({ result }) => (result.dashboard ? [result.dashboard] : []));
       const rightReserve = dashboards.length > 0 ? 238 : 96;
@@ -152,8 +134,7 @@ export function useChartIndicatorOverlays(options: UseChartIndicatorOverlaysOpti
           const y = series.priceToCoordinate(label.price);
           if (y == null) return [];
           const x = label.time == null ? width - 220 : chart.timeScale().timeToCoordinate(label.time as UTCTimestamp);
-          if (x == null) return [];
-          if (x < -80 || x > width + 80) return [];
+          if (x == null || x < -80 || x > width + 80) return [];
           return [{
             key: label.key,
             text: label.text,
@@ -173,18 +154,44 @@ export function useChartIndicatorOverlays(options: UseChartIndicatorOverlaysOpti
   // Refs come from the chart runtime and have stable identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replayCutoff, overlayResults, ready, version]);
+}
+
+export function useChartIndicatorOverlays(options: UseChartIndicatorOverlaysOptions) {
+  const {
+    rt,
+    ready,
+    version,
+    replayCutoff,
+    paneIndicators,
+    paneLayoutSignature,
+    overlayResults,
+    updateIndicator,
+    setEditingIndicator,
+    loadPineScript,
+    setPineEditorScriptId,
+    setPineEditorTitle,
+    setPineEditorSource,
+    showRightPanelTab,
+  } = options;
+  const [paneLegendLayout, setPaneLegendLayout] = useState<PaneLegendLayout>({ signature: "", tops: {} });
+  const [indicatorLabels, setIndicatorLabels] = useState<ProjectedIndicatorLabel[]>([]);
+  const [indicatorDashboards, setIndicatorDashboards] = useState<IndicatorDashboard[]>([]);
+
+  usePaneLegendLayout(rt, ready, paneIndicators, paneLayoutSignature, setPaneLegendLayout);
+  useIndicatorOverlayProjection(
+    rt,
+    ready,
+    version,
+    replayCutoff,
+    overlayResults,
+    setIndicatorLabels,
+    setIndicatorDashboards,
+  );
 
   const toggleIndicatorVisibility = (indicator: IndicatorConfig) => {
-    updateIndicator({
-      id: indicator.id,
-      patch: { visible: indicator.visible === false },
-    });
+    updateIndicator({ id: indicator.id, patch: { visible: indicator.visible === false } });
   };
-
-  const openIndicatorSettings = (indicator: IndicatorConfig) => {
-    setEditingIndicator(indicator.id);
-  };
-
+  const openIndicatorSettings = (indicator: IndicatorConfig) => setEditingIndicator(indicator.id);
   const openIndicatorSource = (indicator: IndicatorConfig) => {
     if (!indicator.sourceCode) return;
     if (indicator.scriptId) {

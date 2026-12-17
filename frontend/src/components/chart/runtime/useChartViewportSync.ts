@@ -31,26 +31,14 @@ interface UseChartViewportSyncOptions {
   setVersion: (updater: (v: number) => number) => void;
 }
 
-/**
- * Coordinates chart whitespace projection, RAF version bumps, market-switch
- * state resets, main-chart registration, and visibility-restored repaints.
- */
-export function useChartViewportSync(options: UseChartViewportSyncOptions) {
-  const {
-    rt,
-    candles,
-    onLoadMoreHistory,
-    symbol,
-    timeframe,
-    ready,
-    registerAsMain,
-    decorationsVisible,
-    interactiveRef,
-    setCrosshair,
-    setIndicatorViewport,
-    setVersion,
-  } = options;
+type ViewportSyncCallbacks = {
+  writeTimeScaleWhitespace: (source: readonly Candle[]) => void;
+  readRenderedCandle: () => Candle | null;
+  scheduleVersionBump: () => void;
+};
 
+function useViewportSyncCallbacks(options: UseChartViewportSyncOptions): ViewportSyncCallbacks {
+  const { rt, setIndicatorViewport, setVersion } = options;
   const writeTimeScaleWhitespace = useCallback((source: readonly Candle[]) => {
     const series = rt.timeScaleWhitespaceSeries.current;
     if (!series) return;
@@ -106,6 +94,11 @@ export function useChartViewportSync(options: UseChartViewportSyncOptions) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  return { writeTimeScaleWhitespace, readRenderedCandle, scheduleVersionBump };
+}
+
+function useMarketSwitchReset(options: UseChartViewportSyncOptions) {
+  const { rt, interactiveRef, setCrosshair, setIndicatorViewport, symbol, timeframe } = options;
   useLayoutEffect(() => {
     rt.loadMoreGeneration.current += 1;
     rt.loadMoreInFlight.current = false;
@@ -143,17 +136,25 @@ export function useChartViewportSync(options: UseChartViewportSyncOptions) {
   // Refs come from the chart runtime and have stable identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setCrosshair, symbol, timeframe]);
+}
 
+function useCandleAndHistoryRefs(options: UseChartViewportSyncOptions) {
+  const { rt, candles, onLoadMoreHistory } = options;
   useLayoutEffect(() => {
     rt.candles.current = candles;
+  // Refs come from the chart runtime and have stable identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candles]);
 
   useEffect(() => {
     rt.loadMoreHistory.current = onLoadMoreHistory;
+  // Refs come from the chart runtime and have stable identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onLoadMoreHistory]);
+}
 
+function useMainChartRegistration(options: UseChartViewportSyncOptions) {
+  const { rt, ready, registerAsMain, timeframe } = options;
   useLayoutEffect(() => {
     const chart = rt.chart.current;
     if (!ready || !registerAsMain || !chart) return;
@@ -163,7 +164,14 @@ export function useChartViewportSync(options: UseChartViewportSyncOptions) {
       if (getMainChart() === chart) setMainChart(null);
     };
   }, [rt.chart, ready, registerAsMain, timeframe]);
+}
 
+function useDecorationResizeSync(
+  options: UseChartViewportSyncOptions,
+  callbacks: ViewportSyncCallbacks,
+) {
+  const { rt, ready, decorationsVisible } = options;
+  const { scheduleVersionBump, writeTimeScaleWhitespace } = callbacks;
   useLayoutEffect(() => {
     const chart = rt.chart.current;
     const container = rt.container.current;
@@ -191,12 +199,16 @@ export function useChartViewportSync(options: UseChartViewportSyncOptions) {
       if (visibleRange) chart.timeScale().setVisibleLogicalRange(visibleRange);
     }
     scheduleVersionBump();
+  // Refs come from the chart runtime and have stable identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [decorationsVisible, ready, scheduleVersionBump, writeTimeScaleWhitespace]);
+}
 
-  return {
-    writeTimeScaleWhitespace,
-    readRenderedCandle,
-    scheduleVersionBump,
-  };
+export function useChartViewportSync(options: UseChartViewportSyncOptions) {
+  const callbacks = useViewportSyncCallbacks(options);
+  useMarketSwitchReset(options);
+  useCandleAndHistoryRefs(options);
+  useMainChartRegistration(options);
+  useDecorationResizeSync(options, callbacks);
+  return callbacks;
 }

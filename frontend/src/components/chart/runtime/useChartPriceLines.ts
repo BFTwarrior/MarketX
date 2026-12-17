@@ -20,34 +20,14 @@ export type ChartPriceLinesOptions = {
   setPriceMarker: (marker: CurrentPriceMarkerState | null) => void;
 };
 
-/**
- * The price-axis furniture that is *not* the series itself: the current-price
- * tag state, and the previous-close / high / low / bid / ask price lines.
- *
- * Kept out of the presentation hook because these depend on the quote stream and
- * on the paint version, and — critically — they must never re-create the series
- * or touch the viewport. Everything here is additive overlay work.
- */
-export function useChartPriceLines(
-  runtime: ChartRuntimeRefs,
-  options: ChartPriceLinesOptions,
-) {
+function useCurrentPriceTagState(runtime: ChartRuntimeRefs, options: ChartPriceLinesOptions) {
   const {
     chart: chartRef,
     candleSeries: candleSeriesRef,
     container: containerRef,
     renderedLatestCandle: renderedLatestCandleRef,
   } = runtime;
-  const {
-    ready,
-    theme,
-    chartSettings,
-    lastQuote,
-    candles,
-    countdown,
-    version,
-    setPriceMarker,
-  } = options;
+  const { ready, theme, chartSettings, candles, countdown, version, setPriceMarker } = options;
 
   // ---- Current-price tag state ----
   useLayoutEffect(() => {
@@ -101,6 +81,11 @@ export function useChartPriceLines(
     theme,
     version,
   ]);
+}
+
+function useReferencePriceLines(runtime: ChartRuntimeRefs, options: ChartPriceLinesOptions) {
+  const { candleSeries: candleSeriesRef } = runtime;
+  const { ready, chartSettings, lastQuote, version } = options;
 
   // ---- Previous-close / high / low / bid / ask lines ----
   useLayoutEffect(() => {
@@ -133,11 +118,35 @@ export function useChartPriceLines(
       chartSettings.scales.previousCloseLabelVisible,
     );
     const showHighLowLabels = chartSettings.scales.highLowMode !== "hidden";
-    addLine(lastQuote?.high, "High", chartSettings.scales.highLowColors.up, chartSettings.scales.highLowLineVisible, showHighLowLabels);
-    addLine(lastQuote?.low, "Low", chartSettings.scales.highLowColors.down, chartSettings.scales.highLowLineVisible, showHighLowLabels);
+    addLine(
+      lastQuote?.high,
+      "High",
+      chartSettings.scales.highLowColors.up,
+      chartSettings.scales.highLowLineVisible,
+      showHighLowLabels,
+    );
+    addLine(
+      lastQuote?.low,
+      "Low",
+      chartSettings.scales.highLowColors.down,
+      chartSettings.scales.highLowLineVisible,
+      showHighLowLabels,
+    );
     const showBidAskLabels = chartSettings.scales.bidAskMode !== "hidden";
-    addLine(lastQuote?.bid, "Bid", chartSettings.scales.bidAskColors.up, chartSettings.scales.bidAskLineVisible, showBidAskLabels);
-    addLine(lastQuote?.ask, "Ask", chartSettings.scales.bidAskColors.down, chartSettings.scales.bidAskLineVisible, showBidAskLabels);
+    addLine(
+      lastQuote?.bid,
+      "Bid",
+      chartSettings.scales.bidAskColors.up,
+      chartSettings.scales.bidAskLineVisible,
+      showBidAskLabels,
+    );
+    addLine(
+      lastQuote?.ask,
+      "Ask",
+      chartSettings.scales.bidAskColors.down,
+      chartSettings.scales.bidAskLineVisible,
+      showBidAskLabels,
+    );
     return () => lines.forEach((line) => series.removePriceLine(line));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -157,4 +166,9 @@ export function useChartPriceLines(
     ready,
     version,
   ]);
+}
+
+export function useChartPriceLines(runtime: ChartRuntimeRefs, options: ChartPriceLinesOptions) {
+  useCurrentPriceTagState(runtime, options);
+  useReferencePriceLines(runtime, options);
 }

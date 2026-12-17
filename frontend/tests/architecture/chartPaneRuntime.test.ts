@@ -16,11 +16,11 @@ test("desktop panes render one runtime with no mobile branch", () => {
 test("stable desktop chart separates local gestures from active sync source identity", () => {
   const pane = readFileSync("src/components/chart/ChartLayoutWorkspace.tsx", "utf8");
   const priceChart = readFileSync("src/components/chart/PriceChart.tsx", "utf8");
-  const instanceRuntime = readFileSync("src/components/chart/runtime/useChartInstance.ts", "utf8");
+  const instanceRuntime = readFileSync("src/components/chart/runtime/chartInstanceSetup.ts", "utf8");
   const viewportSync = readFileSync("src/components/chart/runtime/useChartViewportSync.ts", "utf8");
   const sync = readFileSync("src/components/chart/useChartSynchronization.ts", "utf8");
   const runtime = readFileSync("src/components/chart/chartSyncRuntime.ts", "utf8");
-  const instance = readFileSync("src/components/chart/runtime/useChartInstance.ts", "utf8");
+  const interactions = readFileSync("src/components/chart/runtime/chartInstanceInteractions.ts", "utf8");
   assert.match(pane, /onPointerDownCapture=\{\(\) => \{[\s\S]{0,100}hoverIntent\.activateImmediately\(pane\.slot\)/);
   assert.doesNotMatch(pane, /absolute inset-0 z-30 cursor-pointer bg-transparent/);
   assert.match(pane, /<PriceChart/);
@@ -32,8 +32,8 @@ test("stable desktop chart separates local gestures from active sync source iden
   assert.match(instanceRuntime, /chart-runtime-\$\{\+\+chartRuntimeInstanceSequence\}/);
   assert.match(sync, /isActiveSource/);
   assert.match(runtime, /isActiveSource\(\)/);
-  assert.match(instance, /pending\?\.sourceActive && isInteractive\(\)/);
-  assert.match(instance, /mouseWheel: localGestures/);
+  assert.match(interactions, /pending\?\.sourceActive && options\.isInteractive\(\)/);
+  assert.match(instanceRuntime, /mouseWheel: options\.localGestures/);
   assert.doesNotMatch(runtime, /if \(interactive\) chartSyncHub\.publish\(slot, \{ kind: "crosshair", time: null \}\)/);
 });
 
@@ -69,17 +69,22 @@ test("legacy global-to-pane effect guards stale captures and never reverses a pa
 });
 
 test("each chart instance exposes its own visible ranges in diagnostic DOM attributes", () => {
-  const instance = readFileSync("src/components/chart/runtime/useChartInstance.ts", "utf8");
+  const hook = readFileSync("src/components/chart/runtime/useChartInstance.ts", "utf8");
+  const instance = readFileSync("src/components/chart/runtime/chartInstanceSetup.ts", "utf8");
+  const cleanup = readFileSync("src/components/chart/runtime/chartInstanceCleanup.ts", "utf8");
+  assert.match(hook, /const setup = setupChartInstance\(/);
+  assert.match(hook, /const interactions = installChartInstanceInteractions\(/);
+  assert.match(hook, /return \(\) => cleanupChartInstance\(runtime, options, setup, interactions, stores\)/);
   assert.match(instance, /process\.env\.NODE_ENV !== "production"/);
   assert.match(instance, /const timeScale = chart\.timeScale\(\)/);
   assert.match(instance, /timeScale\.getVisibleRange\(\)/);
   assert.match(instance, /timeScale\.getVisibleLogicalRange\(\)/);
   assert.match(instance, /data-chart-visible-time-range/);
   assert.match(instance, /data-chart-visible-logical-range/);
-  assert.match(instance, /subscribeVisibleLogicalRangeChange\(syncVisibleRanges\)/);
-  assert.match(instance, /subscribeDataChanged\(syncVisibleRanges\)/);
-  assert.match(instance, /unsubscribeVisibleLogicalRangeChange\(syncVisibleRanges\)/);
-  assert.match(instance, /unsubscribeDataChanged\(syncVisibleRanges\)/);
+  assert.match(instance, /subscribeVisibleLogicalRangeChange\(shell\.syncVisibleRanges\)/);
+  assert.match(instance, /subscribeDataChanged\(shell\.syncVisibleRanges\)/);
+  assert.match(cleanup, /unsubscribeVisibleLogicalRangeChange\(syncVisibleRanges\)/);
+  assert.match(cleanup, /unsubscribeDataChanged\(syncVisibleRanges\)/);
 });
 
 test("desktop pane hover waits for stationary intent except replay selection and never intercepts input", () => {
