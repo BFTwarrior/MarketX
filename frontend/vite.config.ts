@@ -10,11 +10,6 @@ const sourceDirectory = fileURLToPath(new URL("./src", import.meta.url));
 
 export default defineConfig(({ mode }) => {
   const publicEnvironment = loadEnv(mode, process.cwd(), "NEXT_PUBLIC_");
-  const configuredApiBase = publicEnvironment.NEXT_PUBLIC_API_BASE_URL?.trim() ?? "";
-  const useViteOriginForApi =
-    publicEnvironment.NEXT_PUBLIC_DEV_API_PROXY ??
-    (mode === "development" && !configuredApiBase ? "true" : "false");
-
   const agentCache = process.env.MARKETX_VITE_CACHE_DIR;
 
   const localEntry = "local-preview/main.tsx";
@@ -46,7 +41,6 @@ export default defineConfig(({ mode }) => {
           define: {
             "process.env": JSON.stringify({
               ...publicEnvironment,
-              NEXT_PUBLIC_DEV_API_PROXY: useViteOriginForApi,
               NODE_ENV: mode,
             }),
           },

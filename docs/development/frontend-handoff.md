@@ -39,7 +39,17 @@ Watchlist previous close uses the previous completed daily candle. A missing
 reference leaves a gap. Earnings, dividends and news remain disabled. Custom
 source editing and deletion are local in the preview. Testing, enabling and
 activation require a backend session. Session loss invalidates pending results.
-The indicator catalog still requires a backend. Never substitute invented
+The indicator catalog still requires a backend. Without an explicit
+`NEXT_PUBLIC_API_BASE_URL`, browser JSON calls to the backend and guest
+bootstrap fail locally. Enable `NEXT_PUBLIC_DEV_API_PROXY=true` only when an external development
+reverse proxy already forwards `/api/v1/` to the intended backend and serves
+the UI on the same origin. This flag selects the browser origin and takes
+precedence over a base URL in development. Vite does not forward these
+requests itself. Leave the flag unset for a standalone Vite preview. Use
+an explicit backend address when directly targeting a separately hosted API.
+The loopback integration check uses an isolated reverse proxy and catalog
+upstream. It does not start a production backend or test WebSocket upgrades.
+Public market requests use their own route. Never substitute invented
 values or claim remote persistence from a local change.
 
 ## Guardrail review

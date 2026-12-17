@@ -35,14 +35,18 @@ test("network failures explain backend connectivity", () => {
   );
 
   assert.match(described.message, /Cannot connect to the backend API/);
-  assert.match(described.message, /NEXT_PUBLIC_API_BASE_URL/);
+  assert.match(described.message, /service connection and the configured API address/);
+  assert.doesNotMatch(described.message, /Go backend|NEXT_PUBLIC_API_BASE_URL/);
+  assert.equal(described.technical, "Failed to fetch");
 });
 
-test("timeouts explain backend and Rust execution gateway readiness", () => {
+test("timeouts keep the underlying error without assuming an execution gateway", () => {
   const timeout = new Error("Request timed out");
   timeout.name = "TimeoutError";
   const described = describeUserFacingError(timeout, "History load failed");
 
-  assert.match(described.message, /Go API and Rust execution gateway/);
+  assert.match(described.message, /did not respond in time/);
+  assert.doesNotMatch(described.message, /Go API|Rust execution gateway/);
+  assert.equal(described.technical, timeout.message);
 });
 

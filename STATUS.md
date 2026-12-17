@@ -72,7 +72,8 @@ These spot checks do not establish full browser parity or all venue paths.
   touch, alternate viewport sizes and service-dependent fixtures require
   capabilities beyond the current mouse checks. The operational MT5 test
   has not run.
-- The preview lacks an indicator catalog service. The production bundle
-  attempted the legacy loopback API when opening the indicator picker.
+- The indicator catalog needs a backend service. Without an explicit backend
+  the preview reports the missing connection locally. A configured catalog
+  remains outside the local verification scope.
 - Continue splitting historical functions by responsibility. Preserve
   the guardrail thresholds and review each remaining exception.

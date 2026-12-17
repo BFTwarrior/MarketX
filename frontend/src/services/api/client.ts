@@ -3,14 +3,9 @@ import { ApiError, type BackendErrorEnvelope } from "./errors";
 
 const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() ?? "";
 
-// Resolve the backend origin the browser should call.
-// A production bundle may be served both from localhost and from the machine's
-// LAN/public hostname. Keep localhost self-contained even when the bundle was
-// built with a LAN/public API URL; non-local hosts use the explicit deployment
-// URL from NEXT_PUBLIC_API_BASE_URL.
+// Public exchange requests use a separate read-only route. A local preview
+// has no account or indicator backend unless one is configured explicitly.
 function resolveApiBase(): string {
-  // The loopback development server forwards API requests and WebSocket upgrades.
-  // Keep cookies same-site without changing the production transport.
   if (
     process.env.NODE_ENV === "development" &&
     process.env.NEXT_PUBLIC_DEV_API_PROXY === "true" &&
@@ -18,33 +13,13 @@ function resolveApiBase(): string {
   ) {
     return window.location.origin;
   }
-  if (typeof window !== "undefined") {
-    const { hostname, protocol } = window.location;
-    if (hostname === "localhost" || hostname === "127.0.0.1") {
-      return `${protocol}//${hostname}:8080`;
-    }
+  return configuredApiBase.replace(/\/+$/, "");
+}
 
-    // When the local bundle is opened through a LAN address while its env
-    // still points at localhost, keep the API on the same host. This is
-    // important for browser cookie/site rules: localhost and 192.168.x.x are
-    // different sites even when they resolve to the same machine.
-    if (configuredApiBase) {
-      try {
-        const configured = new URL(configuredApiBase);
-        if (
-          configured.hostname === "localhost" ||
-          configured.hostname === "127.0.0.1"
-        ) {
-          return `${protocol}//${hostname}:8080`;
-        }
-      } catch {
-        // Fall through to the configured value below when it is malformed.
-      }
-    }
+function requireBrowserBackend(): void {
+  if (typeof window !== "undefined" && !isBackendApiConfigured()) {
+    throw new ApiError(0, "backend_unconfigured", "This feature requires a backend connection.");
   }
-  if (configuredApiBase) return configuredApiBase.replace(/\/+$/, "");
-  if (process.env.NODE_ENV === "development") return "http://localhost:8080";
-  return "";
 }
 
 function apiUrl(path: string): string {
@@ -148,7 +123,8 @@ function shouldAttemptSessionRecovery(path: string): boolean {
   );
 }
 
-export function bootstrapGuestSession<T>(): Promise<T> {
+export async function bootstrapGuestSession<T>(): Promise<T> {
+  requireBrowserBackend();
   guestSessionPromise ??= apiClient
     .post(apiUrl("auth/guest"), {
       retry: { limit: 0 },
@@ -181,6 +157,7 @@ async function withSessionRefresh<T>(
   path: string,
   request: () => Promise<T>,
 ): Promise<T> {
+  requireBrowserBackend();
   try {
     return await request();
   } catch (error) {
