@@ -78,8 +78,15 @@ layout documents and favorite IDs keep their existing keys.
 
 ## Guardrail review
 
-Run `npm run test:guardrails` and `npm run guardrails` at the repository root.
-Keep the 400-line target visible. Review 401–800 lines by responsibility. No
+All verification commands and scenarios in this guide follow the owner's
+[testing scope](../../AGENTS.md#running-the-checks). During a pause, review
+existing evidence only and keep unverified work pending. An authorized push
+can trigger CI independently of local testing.
+
+When authorized, run `npm run test:guardrails` and `npm run guardrails` at the repository root.
+The 400-line file and 80-line function targets are advisory. Length alone
+requires no repair up to and including the applicable limits of 800 lines
+for ordinary files and 120 lines for functions. Evaluate them separately. No
 legacy entry may suppress a file target or hard failure. The 1,200-line limit
 applies to qualifying tests only. A helper or production export cannot borrow
 that limit from a directory name. Compare every remaining legacy entry by
@@ -94,7 +101,7 @@ identifies the source revision. Recheck each vendor change individually.
 
 ## Test scope
 
-Run these commands from frontend under Ubuntu with Node 24.15 and installed dependencies.
+When authorized, run these commands from frontend under Ubuntu with Node 24.15 and installed dependencies.
 
 - Install the frontend lockfile with `npm ci` after dependency changes. `npm run build`
   runs `typecheck:app` and `typecheck:tests` with the pinned TypeScript 7 CLI before

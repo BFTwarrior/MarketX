@@ -1,11 +1,9 @@
 # MarketX — Agent Guide
 
-This file is the global prompt for every agent working in this repository.
-It states the project's non-negotiable rules. If a rule here conflicts with a
-habit, a template, or an upstream project's convention, this file wins.
-The founding charter (`docs/founding-charter.md`, in Chinese) is the decision
-record behind these rules; this file is the operational summary agents must
-follow day to day.
+This guide applies to the MarketX repository. The owner's current instructions
+take precedence. The [founding charter](docs/founding-charter.md) records
+decisions and their history. Use the current rules below for daily work.
+Keep both documents aligned when the owner changes a rule.
 
 ## What this project is
 
@@ -21,11 +19,22 @@ follow day to day.
   The upstream project (MarketLens by DEVfancybear) is severed completely:
   no merges, no tracking, no PRs. Only the MIT license notice is retained,
   as the license legally requires.
-- **GitHub is the single anchor of truth.** Code state is whatever is on
-  GitHub. Local and Drive copies are working copies. Unpushed changes count
-  as nonexistent.
+- **GitHub is the shared baseline.** Report the remote revision, local
+  commits and uncommitted changes separately. Preserve work in progress,
+  including changes from other conversations. Local commits do not
+  authorize a push.
 
-## Architecture: kernel and shell
+## Current milestone boundary
+
+- The current milestone is frontend migration. Vite and Edge provide a
+  development preview. The read-only public market-data proxy and isolated
+  acceptance routes are preview tooling. Keep them out of the desktop
+  shell/kernel interface and installer.
+- Never fabricate preview candles or quotes. Do not implement a Rust
+  backend, market-data service or persistence backend until explicitly
+  authorized by the owner.
+
+## Architecture: target desktop kernel and shell
 
 - **Kernel (Rust core)** owns data, computation, execution, and storage:
   market-data store, chart computation, Pine engine, MT5 execution,
@@ -60,17 +69,11 @@ follow day to day.
   in place; do not redesign or replace aligned parts. This is a targeted
   consistency refactor: preserve the icons the owner has compared, including
   their assets, sizes, and measured pixel positions.
-- Evidence precedence: the owner has visually confirmed most of X's frontend;
-  preserve those measured details as the strongest baseline. The current
-  owner-authored X implementation code is the primary source for its behavior
-  and appearance. Tests, behavior notes, and visual evidence are supporting
-  evidence and may be stale or wrong. Some areas may be difficult to inspect
-  visually or may not have been adjusted yet; do not assume every detail is
-  visually verified. For those areas, inspect the current X code first and use
-  owner-authored notes, tests, and the repository-local TradingView design-spec
-  skill as supporting references. If any reference conflicts with current X
-  code or an owner-confirmed detail, follow the code/confirmed detail and
-  review the conflicting reference. The skill is never the highest authority.
+- For inherited behavior, follow explicit owner decisions and verified
+  MarketX changes first. Preserve owner-confirmed measurements. Otherwise
+  inspect the current owner-authored X code. Tests, notes, screenshots and
+  the TradingView design-spec skill help resolve gaps. Investigate conflicts
+  before changing behavior or assertions.
 
 - Violet is explicitly rejected as the product's primary/brand color. Use the
   current X blue accent and measured TradingView-aligned values. The old
@@ -103,17 +106,12 @@ follow day to day.
   implementing them. Do not invent visual details or interactions.
 - Match the reference at pixel level. Compare at the same viewport and zoom,
   check controls in their relevant states and report any unverified differences.
-- Keep deferred or unsupported actions visible and disabled. Reuse the gray
+- Respect confirmed omissions. For deferred or unsupported controls that
+  belong in the layout, keep them visible and disabled. Reuse the gray
   treatment of the chart context menu, including its icons and labels. Keep
   the action name and any genuine shortcut. Omit availability badges, suffixes
   and explanatory tooltips in every language. Block pointer and keyboard
   activation and expose the disabled state to assistive technology.
-
-## Current milestone boundary
-
-- The owner-approved current milestone is frontend migration. Do not implement a Rust backend, market-data service, or persistence backend during this frontend-only phase.
-- Keep the Vite/Edge preview backend-free. Never create sample candles or quotes. Any later backend phase requires explicit owner direction and must honor the Tauri command boundary.
-- Keep development tooling separate from the application and installer.
 
 ## Naming
 
@@ -132,13 +130,21 @@ follow day to day.
   Existing X identifiers are owner-authored, not upstream residue. Migrate active
   storage namespaces only through a documented, data-preserving path.
 
-## Code size — the alarm, not the goal
+## Code size and hard limits
 
-- Hand-written files: target **≤ 400 lines**; 401–800 is the yellow zone
-  (review must ask whether a split by responsibility is due); **> 800 lines
-  must not merge**. Single function: target ≤ 80 lines, must split past 120.
-- Registered exemptions: generated code, i18n packs, data/constant tables,
-  DB migrations; tests relaxed to 1,200 lines.
+- **No length-only remediation within the applicable limit, including
+  equality.** Do not open a repair task, require split justification, block
+  delivery or refactor solely because a target is exceeded. A concrete
+  defect or an explicit owner request can still require a change.
+- Ordinary handwritten files target 400 lines. Up to and including 800
+  lines is allowed. Above 800, block merging unless a verified exception
+  applies. Only genuine test files have a 1,200-line file limit.
+- Evaluate functions independently, including those in tests. The target
+  is 80 lines and the inclusive limit is 120. Split new or changed
+  functions above 120. The exact historical baseline below still applies.
+- Existing registered exclusions cover verified generated code, static
+  language packs, data or constant tables and database migrations. Follow
+  the exception review below. An advisory warning needs no exemption.
 - Tiny pass-through fragment files are also bloat. Split by responsibility;
   the criterion is "one file, one clearly statable job". Line count is the
   alarm, not the purpose.
@@ -184,22 +190,31 @@ follow day to day.
    Reassess the file under normal rules. Never refresh hashes, reclassify
    files, broaden globs or raise thresholds to clear a failing check.
 4. Review classification and any unsupported file types manually. Check
-   every exclusion against the scope of its rule. Record the path, rule, evidence, reason and review
-   trigger for each claimed exception in task evidence. Explain any
-   401–800 line file's split decision. Resolve unjustified exceptions and
-   hard failures in scope before committing. Report unrelated blockers.
+   every exclusion against the scope of its rule. Record the path, rule,
+   evidence, reason and review trigger for each claimed exception.
+   Resolve unjustified exceptions and hard failures in scope before
+   committing. Report unrelated blockers.
    New or expanded exceptions require explicit owner approval and a
    charter amendment. Never bulk-register an import.
 
 ### Running the checks
 
+The owner's testing scope governs all commands below, including commands
+in linked guides and skills. While testing is paused, use read-only review
+of existing evidence. Do not start local suites, builds, guardrail runs or
+browser checks. Leave changes missing required verification pending.
+Prose-only edits can be verified by inspecting the text, links and diff.
+An authorized push can still trigger the repository's automatic CI.
+
 - Use a full Git checkout containing `46c6d1e` and install both root and
   frontend lockfiles. Run `npm run test:guardrails` and `npm run guardrails`
-  from the root. The scanner checks frontend and crate sources. Only five
+  from the root for code verification when tests are authorized. The
+  scanner checks frontend and crate sources. Only five
   named static locale packs currently qualify for automatic size exclusion.
   All product, test and locale directories participate in duplication checks.
-- Inspect every function warning. JS/TS use the TypeScript parser. Rust uses
-  lexical block matching and needs manual review for macros and complex syntax.
+- Distinguish advisory targets from hard violations and inherited debt.
+  JS/TS use the TypeScript parser. Rust uses lexical block matching and
+  needs manual review for macros and complex syntax.
   The check rejects new or changed functions past 120 lines. Identical function
   text at the same path in `46c6d1e` remains reported as existing debt, with
   occurrence counts bounded by that revision. Do not expand this baseline.
@@ -223,7 +238,7 @@ follow day to day.
 - **UI / chart work**: read the repository-local TradingView design-spec skill
   (tradingview-design-spec/SKILL.md) before touching any interface or chart.
   Use its measurements as a reference when they agree with the current X
-  implementation; it does not supersede the code.
+  implementation, subject to the evidence order in Frontend reference.
 
 - **Coding skills**: the `agent-skills` pack (Addy Osmani,
   `addyosmani/agent-skills`, pinned version) is this project's standard
@@ -235,27 +250,22 @@ follow day to day.
   - `debugging-and-error-recovery` — systematic debugging, no guessing.
   - `test-driven-development` — for logic work and bug fixes.
   The remaining skills in the pack are available on demand, not mandatory.
-- **Code graph**: codebase-memory is mandatory. Build the graph before
-  starting work, keep it in sync after changes, and commit the snapshot
-  (`.codebase-memory/`) with the code. A module whose graph and code
-  disagree is not done.
+- **Code graph**: build the codebase-memory index before code work. After changing
+  indexed inputs, refresh and commit the matching snapshot as described
+  above. Prose-only edits outside the index need no generated changes.
 
 ## Test integrity
 
-- Project code defines the behavior being verified. Tests are checks, not an
-  independent source of truth; their expectations may be stale, incomplete, or
-  wrong.
-- Before changing implementation to satisfy a failing assertion, inspect the
-  relevant source and compare it with the owner-approved behavior. If a test
-  conflicts with the current X implementation, follow the implementation,
-  confirm the mismatch, and correct the test. Never change verified code only
-  to make an unverified test pass.
+- Use the evidence order in [Frontend reference](#frontend-reference).
+  A failing test can reveal a product defect or a stale expectation.
+  Identify which one is wrong before editing. Never change verified behavior
+  to satisfy an unverified assertion, or weaken a valid check to get a pass.
 - Derive new and updated assertions from inspected implementation or an
   explicit owner decision. Do not copy expectations blindly from old tests,
   documentation, or a design-spec skill. Record confirmed test defects and
   their correction in docs/development/error-log.md.
 - Inspect the test runner configuration and report the actual files and test
-  count discovered. A scoped, single-file, or empty test run is not a full
+  count discovered when running tests. A scoped, single-file, or empty test run is not a full
   suite; never describe it as one.
 
 ## Guardrails — four layers, do not loosen
@@ -263,12 +273,14 @@ follow day to day.
 1. **Docs**: this file and the founding charter state the rules.
 2. **Scripts**: checks live in `tools/guardrails/` with thresholds in one
    config; line-count, duplication, and naming checks run from there.
-3. **CI**: GitHub Actions guardrail checks run automatically on PRs and
-   block merging when red (an explicit exception to the old repo's
-   manual-CI habit).
-4. **Platform**: branch protection requires the guardrail checks;
-   CODEOWNERS assigns `.github/workflows/`, `tools/guardrails/`, and this
-   file to the owner.
+3. **CI**: the Guardrails workflow runs on pull requests and pushes to
+   `main`. A failing required check blocks merging.
+4. **Platform**: require the checks in branch protection. CODEOWNERS lists
+   owner-reviewed paths, including this guide, workflows and guardrail tools.
+   The charter still requires owner approval for rule changes even though
+   it has no dedicated CODEOWNERS entry. Verify platform settings before
+   reporting enforcement.
+
 Agents must never loosen, delete, or route around a guardrail. Any change to
 a rule requires the owner's explicit approval and a charter amendment.
 Guardrails are in place before the first business module is written.
@@ -304,9 +316,11 @@ Guardrails are in place before the first business module is written.
   Git, builds, and tests. Windows paths are accessed through WSL mounts when
   needed. Windows is the first platform (MT5); do not spend founding-phase
   effort on cross-platform extras.
-- The owner's standing authorization covers verified local commits only.
-  Push only with explicit authorization after independent sensitive-data review. Never `git add .` blindly; verify file inventories (sizes/hashes)
-  before pushing, and read back after pushing.
-- The owner is the first user and the quality baseline. When a rule in this
-  file and the owner's direct instruction conflict, the owner's instruction
-  wins for that task — and the conflict gets recorded in the charter.
+- Commit verified, independently reviewed work locally by explicit path.
+  Inspect the staged diff and preserve other contributors' staged and
+  unstaged work. Never use an indiscriminate `git add .`.
+- Push only with explicit owner authorization after independent sensitive
+  data review of the outgoing history. Verify file inventories, sizes and
+  hashes before pushing. Read back the remote branch and compare commits.
+- When an owner instruction conflicts with this guide, the instruction
+  wins for that task. Record lasting rule changes in the charter.

@@ -5,10 +5,10 @@
 > HEAD 推进至 `a18f976` 并以此版本改名归档。
 > 2026-12-16 更新：本文现行条款中的 X 指所有者旧项目的只读前端
 > `F:\项目\MT5-trading view（旧项目）\源码\MarketLens\frontend`。目录名沿用 MarketLens，外部上游仍排除。
-> 旧项目当前核对版本为 `a18f9762`，导入登记保留原始版本。历史决定以第九节后续修订为准。
+> 2026-12-16 核对的旧项目版本为 `a18f9762`，导入登记保留原始版本。历史决定以第九节后续修订为准。
 > 本文所称前端实现优先，仅适用于判断继承行为。所有者明确决定、已验证的 MarketX 改动和现行架构边界优先于旧版实现。
 > Core decision: Build the Rust kernel and project scaffold from scratch. Current
-> owner-authored X implementation code is the highest authority. Make a targeted
+> owner-authored X code is the baseline for inherited behavior. Make a targeted
 > refactor to unify inconsistent styling while adapting it to Tauri/Rust. Preserve
 > owner-compared icons and their pixel placement, verified behavior, and existing
 > visual design. Tests and documentation are supporting evidence and may be wrong
@@ -87,7 +87,7 @@ TradingView 的图标、位置、尺寸与交互，只统一实际不一致的�
 
 | 资产 | 用途 |
 |---|---|
-| **Primary — current owner-authored X implementation code** | Highest authority for existing frontend behavior and visual design. |
+| **Primary — current owner-authored X implementation code** | Baseline for inherited behavior and visuals under principle 7 in section IV. |
 | **Supporting — X tests and documentation** | Corroborate the current implementation and help identify behavior; they may be wrong or stale and never override code. |
 | Repository-local TradingView design-spec skill/reference | Measurement guide only; use it to compare measured details, but never to override current X implementation code. |
 | Grid-alignment findings (nativeTimeGrid, uniformDistribution; commits aeecbc7 / 4c65ae0) | Supporting engineering evidence for chart-grid behavior; verify claims against current X code. |
@@ -105,23 +105,20 @@ DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
 
 1. **精益求精**：用最少的代码完成最多的功能；包体与安装体积能小则小；细节打磨到位。
    评审时主动指出臃肿、重复和将就。
-2. **证据优先**：行为开发走 RED→GREEN→REFACTOR；gauntlet 不过关不提交、不推送；
-   每项任务留 EVIDENCE。
+2. **证据优先**。行为开发遵循 RED→GREEN→REFACTOR，所需验证未通过的改动不得提交或推送。
+   所有者暂停测试时，不运行本地测试、构建、护栏或浏览器验收，保留待验证项。
+   纯文字修改以内容、链接和差异核对为依据。已授权的推送仍会按仓库配置触发 CI。
+   每项任务记录证据。
 3. **无自动推送**：Conventional Commits；只暂存本次真正改动的文件，禁止无脑 `git add .`。
 4. **行情红线**：不编造价格与 K 线；一个品种一条 WebSocket；单一中心化行情 store；
    不留 TODO 占位。
 5. **文档单一事实源**：一类状态只许一个文件说了算；新仓库从第一天起只建一套。
-6. **GitHub 唯一锚点**（2026-12-08 定）：代码状态永远以 GitHub 上的版本为准。
-   各设备上的本地副本、云盘副本都只是工作副本，不构成"版本"；出现分歧，
-   一律以 GitHub 为准对齐。没推上 GitHub 的改动，视为不存在 —— 这条同时是
-   对"代码散落多台设备、各版本不一致"的根治。
-7. **Frontend implementation authority**: Current owner-authored X implementation
-   code is the highest authority for existing frontend behavior and visuals. Tests
-   and documentation are supporting evidence and may be wrong or stale. If a test
-   conflicts with current code, follow the code and correct the test after confirming
-   the discrepancy. Do not change code merely to satisfy an unverified test. The
-   repository-local TradingView design-spec skill/reference is a measurement guide
-   only; the archived upstream is supplemental evidence.
+6. **GitHub 是共享版本的基准**。分开报告远端版本、本地提交和未提交工作。
+   保留其他会话和设备的未推送改动，发现分歧先核对来源，禁止直接覆盖。
+   本地提交授权不包含推送授权。
+7. **前端依据**。优先遵守所有者明确决定和已核实的 MarketX 改动，保留已确认的
+   视觉测量值。其余继承行为以当前所有者自写的 X 源码为依据。测试、文档和设计
+   规范用于辅助判断，先查明冲突再修正实现或断言。
 8. **文档语言分工**（2026-12-08 定）：给用户看的用中文（README、发布说明、用户手册）；
    给项目用的用英文（AGENTS.md、架构与设计文档、任务记录、状态文件）。文件名与目录名
    一律英文，不再出现中文目录名。
@@ -134,12 +131,13 @@ DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
 上限的目的不是限制生成 —— AI 写几千行不卡 —— 而是保住**可改、可验、省 token**：
 文件越大，后续修改的定位与误伤成本、人工验收成本、智能体重读上下文的成本越陡。
 
-- 普通手写文件：**目标 ≤ 400 行**；401–800 行为黄区，评审必须问一句"能不能按职责拆"；
-  **> 800 行红区，禁止合入**。
-- 单函数目标 ≤ 80 行，超过 120 行必须拆。
+- **适用红线以内（含上限）无需因行数整改**。目标值只作提醒，不能仅因超过目标值
+  要求拆分、说明拆分理由、登记豁免、列入整改清单或阻止交付。实际缺陷另行处理。
+- 普通手写文件目标 400 行，上限 800 行。超过适用上限且无有效豁免时禁止合入。
+- 函数单独判断，目标 80 行，上限 120 行，测试文件内的函数同样适用。
+  新增或改动的函数超过 120 行必须拆分。历史函数按既有精确基线逐项报告。
 - 例外（登记制，不计上限）：生成代码、i18n 语言包、数据/常量表、数据库迁移文件；
-  测试文件放宽至 1,200 行。X 中继承的所有者自写前端文件登记为既有基线，
-  不要求为迁移而整体拆分；新文件与实质性重写遵守本节规模线。
+  只有符合条件的测试文件上限放宽至 1,200 行。旧项目来源不能单独构成豁免。
 - 反向同样算臃肿：只有几十行、纯转发套娃的碎文件禁止 —— 拆分按职责拆，
   判据是"一个文件一个说得清的职责"，行数只是报警器。
 - **行数不是目标（2026-12-09 补）**：本专款管的是文件规模，不是鼓励把代码
@@ -148,7 +146,7 @@ DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
   不是更少的行数；清晰优先于聪明，禁止为了少几行把代码写得不工整、
   难读 —— 一行嵌套三元不比五行 if/else 更简单。规模线与可读性两条规矩
   并行，互不替代。
-- 执行：新仓脚手架阶段就把行数检查加进 CI/gauntlet，超线直接红，不靠自觉。
+- 执行时由 CI 报告行数。目标值提醒不阻止交付，硬上限和历史基线按第四节及后续修订执行。
 
 **豁免复核（2026-12-16）**：逐文件、逐规则核对内容和来源。目录名、扩展名、
 测试标记和继承关系均不能单独作为豁免依据。语言包与数据表中混入的手写业务逻辑
@@ -191,12 +189,11 @@ DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
 1. **文档层**（最弱，只作说明）：立项书 + 新仓 AGENTS.md 写明规则与数值。
 2. **脚本层**：行数检查、查重、命名扫描做成仓库内脚本（`tools/guardrails/`），
    阈值集中在一个配置文件里，脚本与阈值互为一体。
-3. **CI 层**：检查挂进 GitHub Actions，红了不许合入。注：现仓 CI 是手动触发制，
-   新仓这组"护栏检查"应为例外 —— 提 PR 自动跑，不靠人记得去点。
-4. **平台层**（真正的锁）：GitHub 分支保护/ruleset 设为"护栏检查必须通过才能合并"；
-   `.github/workflows/`、`tools/guardrails/`、AGENTS.md 三处用 CODEOWNERS 锁给
-   所有者 —— 改检查、改阈值、改规则文档，任何一处都要所有者本人审。
-   三处互相守：删脚本过不了 CI，改 CI 过不了 CODEOWNERS，绕过平台设置只有所有者能操作。
+3. **CI 层**。GitHub Actions 在拉取请求和推送到 `main` 时自动触发护栏检查。
+   必需检查失败时禁止合入。
+4. **平台层**。分支保护应要求护栏通过，是否已启用以实际平台设置为准。
+   由 `.github/CODEOWNERS` 指定评审路径，包括工作流、护栏工具和根目录 AGENTS.md。
+   本立项书未单独列入 CODEOWNERS，规则变更仍须所有者明确批准。
 
 如实说明：所有者本人永远有最高权限，这锁防的不是所有者，而是"智能体顺手把规则
 改松、删掉、或假装没看见" —— 任何松动都必须变成一次显式、留痕、经所有者批准的动作。
@@ -214,7 +211,7 @@ DEEPSEEK.md 便签、PR-LIST 流程、.claude 提示词仍不引入。
 | 代码图谱 | codebase-memory | 见图谱专款：先建图、改完同步更新 |
 | 查重 | jscpd 类 token 查重工具 | 见查重专款：跨仓对照旧仓快照、仓内自查，进 CI |
 | 护栏执行 | `tools/guardrails/` 脚本 + GitHub Actions + 分支保护/CODEOWNERS | 见底层化专款：四层锁 |
-| Alignment acceptance | Current X implementation code is authoritative; tests/docs, archive, and design measurements are supporting evidence | Preserve the current code's behavior and owner-compared visuals. When a test conflict is confirmed, correct the stale test; do not alter code to satisfy an unverified test. |
+| Alignment acceptance | Apply section IV, principle 7 to inherited behavior. Tests, documentation, the archive, and design measurements are supporting evidence | Preserve the current code's behavior and owner-compared visuals. When a test conflict is confirmed, correct the stale test; do not alter code to satisfy an unverified test. |
 
 ### 代码图谱专款（2026-12-08 定）
 
@@ -259,8 +256,7 @@ marketx，不新增 MarketLens 命名，不许中文名和 _v2 式后缀。X 中
 - **推论**：分层让外壳在架构上可以独立替换而不伤内核；本次从零建设 Rust
   内核与工程骨架，外壳以所有者自写的 X 前端为基线逐步适配。出 bug 先分层定位，
   不许跨层打补丁（与不堆积专款呼应）。Use the repository-local TradingView
-  design-spec skill/reference only as a measurement guide. Current X implementation
-  code is authoritative; tests and documentation support it and may be wrong or
+  design-spec skill/reference only as a measurement guide. Apply section IV, principle 7. Tests and documentation support it and may be wrong or
   stale. This is a targeted refactor to unify inconsistent styling while preserving
   owner-compared icons and their pixel placement, verified behavior, and existing
   visual design.
@@ -270,8 +266,7 @@ marketx，不新增 MarketLens 命名，不许中文名和 _v2 式后缀。X 中
 ## 五、建设与迁移的范围及顺序
 
 Build modules in dependency order and accept each against its own evidence. Build the
-Rust kernel and project scaffold from scratch. For the frontend, current owner-authored
-X implementation code is the highest authority. Tests and documentation are supporting
+Rust kernel and project scaffold from scratch. For frontend evidence, follow section IV, principle 7. Tests and documentation are supporting
 evidence and may be wrong or stale. The repository-local TradingView design-spec
 skill/reference is a measurement guide only; the archived upstream is supplemental.
 Perform a targeted refactor to unify inconsistent styling while preserving
@@ -284,8 +279,7 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
    `.codebase-memory/` 快照入库（旧仓已在归档前补上，新仓从第一天起持续入库）；
    以及规则底层化四层落地（护栏脚本、CI 强制、分支保护、CODEOWNERS，见第四节专款）
    —— 护栏必须在第一个业务模块之前就位，否则等于没锁。
-2. **Frontend targeted refactor and adaptation**: Current owner-authored X
-   implementation code is the highest authority. Tests and documentation are
+2. **Frontend targeted refactor and adaptation**: Follow section IV, principle 7. Tests and documentation are
    supporting evidence and may be wrong or stale. Unify inconsistent styling in
    thin slices while preserving owner-compared icons and pixel placement, verified
    behavior, and existing visual design, including X's blue accent (#2962ff).
@@ -339,15 +333,11 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
 
 ## 八、验收标准（总）
 
-1. Use the current owner-authored X implementation code as the highest authority
-   for frontend behavior and visual acceptance (charts, drawings, Pine, Replay, MT5
-   execution, and settings). Tests and documentation support it and may be wrong or
-   stale; archived tests are supplemental. Confirm discrepancies before correcting
-   stale tests, and do not change code merely to satisfy an unverified test.
+1. 图表、绘图、Pine、回放、MT5 执行及设置的行为与视觉验收均遵循第四节原则 7。
+   确认实现或断言哪一方有误后再修正。旧测试只作补充证据。
 2. CI 全绿、typecheck 0 error、全部回归测试通过；关键场景有新旧对比证据。
-3. 新写代码、新文件与新仓自有文档无 MarketLens 命名（含前端存储键与
-   设计系统目录，统一 `marketx` 命名空间）；LICENSE 中的 DEVfancybear
-   版权声明依法保留。
+3. 新产品标识、文件名和存储键使用 MarketX 命名规范。文档可准确引用旧目录和上游名称。
+   既有标识按兼容性要求迁移，保留 LICENSE 中的 DEVfancybear 版权声明。
 4. 文档只有一套事实源；`.codebase-memory/` 快照已入库。
 5. 安装包/产物体积按精益原则核查，无旧仓遗留的冗余依赖。
 
@@ -397,12 +387,11 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
   图谱与代码不一致视为未完成（见第四节专款）。
 - 2026-12-08 **Toolchain and roles**: Use the repository-local TradingView
   design-spec skill/reference as a UI/chart measurement guide, as qualified by the
-  latest X ownership decision: current X implementation code has highest authority;
-  tests and documentation are supporting evidence and may be wrong or stale. The
+  evidence order in section IV, principle 7.
+  Tests and documentation are supporting evidence and may be wrong or stale. The
   skill cannot override current code. Code-graph, duplication, and guardrail tools
   are specified in the toolchain section. Coding assignments remain for the owner.
-- 2026-12-08 **GitHub 唯一锚点**：代码状态永远以 GitHub 版本为准，本地与云盘副本
-  只是工作副本；没推上 GitHub 的改动视为不存在（见第四节原则 6）。
+- 2026-12-08 **GitHub 唯一锚点**。共享版本以 GitHub 为准。本地工作保护规则见第四节原则 6。
 - 2026-12-08 **绘图工具与形态结构**：今后新增的每个工具、每个 K 线形态单独
   一个文件夹，不再单文件实现；Pine 指标双形态 —— 源码拆分维护、对外分享打包 zip、
   兼容导入社区单文件 `.pine`；且 zip 为产品内包机制：存储/展示层是 zip 包，
@@ -412,7 +401,7 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
   其中现有绘图工具不用重写、现有 K 线形态不用重写，均随前端原样搬入。
   文件夹定式只适用于今后新增，不为此回头拆分、搬动或改造存量。
 - 2026-12-08 **前端保留**（历史决定；其保留方向由最新 X 前端迁移决定重申，
-  但须适配不一致风格与 Tauri/Rust 边界）：所有者明确"前端要保留，那是我花了大心思建立起来的"，
+  但须适配不一致风格与 Tauri/Rust 边界。下文所述整批豁免已由 2026-12-16 的逐项复核规则取代）：所有者明确"前端要保留，那是我花了大心思建立起来的"，
   口径定为**原样搬进新仓、代码不动**。由此产生的口径修正一并生效：
   ① "从零重写"的范围修正为**内核从零、外壳继承** —— 重写的是 Rust 内核与整体
   工程骨架，前端作为外壳整体搬入；② 前端存量代码登记为查重与代码规模两款的
@@ -450,11 +439,8 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
 - 2026-12-09 **X frontend ownership and migration (historical path, updated 2026-12-16)**: The owner clarified
   that MarketLens is the upstream project and the frontend in
   the reference X directory is owner-authored. X remains read-only; changes
-  are made in the MarketX workspace. Current owner-authored X implementation
-  code is the highest authority for frontend behavior and visual design. Tests
-  and documentation are supporting evidence and may be wrong or stale. If a test
-  conflicts with current code, follow the code and correct the test after
-  confirming the discrepancy; do not change code merely to satisfy an unverified
+  are made in the MarketX workspace. Apply section IV, principle 7 to inherited
+  behavior. Confirm any discrepancy before correcting a stale
   test. This is a targeted refactor to unify inconsistent styling while
   preserving owner-compared icons and their pixel placement, verified behavior,
   and existing visual design. Adapt Next.js, Go/HTTP, and browser-only boundaries
@@ -479,6 +465,10 @@ brand color. Adapt runtime boundaries to Tauri/Rust.
   跨仓检查对新增源码和旧项目 `a18f9762` 的源码进行连续五个词法单元的集合
   Jaccard 相似度比较，超过 40% 阻断。私仓比对在本机执行，CI 核对公开文件
   摘要，审查时须复核本机结果。图谱检查使用数据库内逐文件 SHA-256。
+
+- 2026-12-17 **规模与工作边界**。所有者确认适用行数上限以内无需因长度修理。
+  区分前端预览与桌面目标架构、共享版本与本地工作。沿用原硬上限和逐项豁免审查。
+  仅修改未纳入索引的说明文字时，无需重新生成图谱。测试暂停时保留缺失的验证项，不能标为通过。
 
 **待拍板**
 
