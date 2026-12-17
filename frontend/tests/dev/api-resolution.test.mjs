@@ -52,7 +52,9 @@ for (const mode of ['development', 'production']) {
     await assert.rejects(api.postJson('pine-scripts', {}), { code: 'backend_unconfigured' });
     await assert.rejects(api.bootstrapGuestSession(), { code: 'backend_unconfigured' });
     assert.deepEqual(api.calls, []);
-    assert.equal(api.apiWebSocketUrl('mt5/stream'), 'ws://127.0.0.1:4173/api/v1/mt5/stream');
+    for (const path of ['mt5/stream', 'replay/events']) {
+      assert.throws(() => api.apiWebSocketUrl(path), { code: 'backend_unconfigured' });
+    }
   });
 }
 

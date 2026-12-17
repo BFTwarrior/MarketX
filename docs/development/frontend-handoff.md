@@ -39,9 +39,13 @@ Watchlist previous close uses the previous completed daily candle. A missing
 reference leaves a gap. Earnings, dividends and news remain disabled. Custom
 source editing and deletion are local in the preview. Testing, enabling and
 activation require a backend session. Session loss invalidates pending results.
-The indicator catalog still requires a backend. Without an explicit
-`NEXT_PUBLIC_API_BASE_URL`, browser JSON calls to the backend and guest
-bootstrap fail locally. Enable `NEXT_PUBLIC_DEV_API_PROXY=true` only when an external development
+The indicator catalog requires a backend. Without an explicit base URL or
+development proxy, guest bootstrap, backend JSON calls and backend WebSocket
+connections fail locally. The MT5 provider does not retry an unconfigured stream.
+A prepared remote replay cannot replace the current snapshot in this state.
+Local bar replay and direct public exchange streams remain separate.
+Set `NEXT_PUBLIC_API_BASE_URL` to an explicit upstream. Enable
+`NEXT_PUBLIC_DEV_API_PROXY=true` only when an external development
 reverse proxy already forwards `/api/v1/` to the intended backend and serves
 the UI on the same origin. This flag selects the browser origin and takes
 precedence over a base URL in development. Vite does not forward these

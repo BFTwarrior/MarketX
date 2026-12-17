@@ -16,7 +16,7 @@ function resolveApiBase(): string {
   return configuredApiBase.replace(/\/+$/, "");
 }
 
-function requireBrowserBackend(): void {
+export function requireBrowserBackend(): void {
   if (typeof window !== "undefined" && !isBackendApiConfigured()) {
     throw new ApiError(0, "backend_unconfigured", "This feature requires a backend connection.");
   }
@@ -30,6 +30,7 @@ function apiUrl(path: string): string {
 }
 
 export function apiWebSocketUrl(path: string): string {
+  requireBrowserBackend();
   const cleanPath = path.replace(/^\/+/, "");
   const httpUrl = apiUrl(cleanPath);
   const base =

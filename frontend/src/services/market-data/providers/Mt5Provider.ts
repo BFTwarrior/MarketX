@@ -8,7 +8,7 @@
  * watchlist quotes should use this push path instead of polling. MT5 chart
  * candles still come from `/api/v1/mt5/history`.
  */
-import { apiWebSocketUrl } from "@/services/api/client";
+import { apiWebSocketUrl, isBackendApiConfigured } from "@/services/api/client";
 import {
   RECONNECT_BACKOFF_MS,
   type MarketDataEvent,
@@ -76,6 +76,10 @@ export class Mt5Provider implements MarketDataServiceBinding {
       (this.ws.readyState === WebSocket.OPEN ||
         this.ws.readyState === WebSocket.CONNECTING)
     ) {
+      return;
+    }
+    if (!isBackendApiConfigured()) {
+      this.emitStatus("error", "MT5 requires a backend connection");
       return;
     }
     if (typeof WebSocket === "undefined") {

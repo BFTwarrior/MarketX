@@ -1,4 +1,4 @@
-import { apiWebSocketUrl } from "@/services/api/client";
+import { apiWebSocketUrl, isBackendApiConfigured, requireBrowserBackend } from "@/services/api/client";
 import {
   closeReplaySession,
   createReplaySession,
@@ -109,6 +109,7 @@ export class ReplaySocket {
     this.stopped = false;
     this.store.setConnection("connecting");
     try {
+      requireBrowserBackend();
       const projection = prepared ?? await prepareReplayProjection(
         await getReplaySession(this.sessionId),
       );
@@ -206,7 +207,7 @@ export class ReplaySocket {
       this.open(projection.snapshot);
     } catch (error) {
       this.store.setConnection("error", replayErrorMessage(error, "Replay reconnect failed"));
-      this.scheduleReconnect();
+      if (isBackendApiConfigured()) this.scheduleReconnect();
     }
   }
 
